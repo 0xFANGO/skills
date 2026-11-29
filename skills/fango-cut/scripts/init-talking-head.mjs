@@ -160,6 +160,8 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
   beauty = undefined,
   handle = undefined,
   cta = undefined,
+  sticker = undefined,
+  avatar = undefined,
   transcriptPath = null,
   cleanNoise = false,
   skipTranscribe = false,
@@ -222,8 +224,8 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
     beauty: beauty !== undefined ? beauty : config.beauty,
     handle: handle !== undefined ? handle : config.handle,
     cta: cta !== undefined ? cta : config.cta,
-    sticker: config.sticker,
-    avatar: config.avatar,
+    sticker: sticker !== undefined ? sticker : config.sticker,
+    avatar: avatar !== undefined ? avatar : config.avatar,
     videoRel,
     transcriptRel: existsSync(targetTranscript) ? './transcript.json' : undefined,
     fixesRel: './fixes.json',
@@ -247,6 +249,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
     duration: vid.duration,
     bgmEnterAt: episode.audio.bgmEnterAt,
     sceneCount: episode.scenes.length,
+    usesDemoMascot: episode.sticker === undefined || episode.avatar === undefined,
   };
 }
 
@@ -272,6 +275,9 @@ function main() {
       '  --mood <name>           Audio bed mood (default: config or workflow)',
       '  --handle "<@name>"      Creator handle for signoff card (default: config or empty)',
       '  --cta "<text>"          Signoff CTA label (default: config or empty)',
+      '  --sticker <path|false>  Custom mascot sticker image path, or false to disable',
+      '  --avatar <path|false>   Custom avatar image path, or false to disable',
+      '  --no-mascot             Disable built-in demo mascot and avatar (clean text progress bar)',
       '  --transcript <path>     Reuse an existing transcript.json',
       '  --clean-noise           Run mouth-noise cleanup before scaffolding',
       '  --skip-transcribe       Skip Whisper ASR',
@@ -280,6 +286,13 @@ function main() {
     ].join('\n'));
     process.exit(has('--help') || has('-h') ? 0 : 1);
   }
+  const parseAssetFlag = (flag) => {
+    if (has('--no-mascot')) return false;
+    const val = opt(flag);
+    if (val === null) return undefined;
+    if (['false', 'off', 'none'].includes(val.trim().toLowerCase())) return false;
+    return val;
+  };
   const res = scaffoldTalkingHeadEpisode(videoArg, {
     outDir: opt('--out-dir'),
     slug: opt('--slug'),
@@ -289,6 +302,8 @@ function main() {
     beauty: has('--no-beauty') ? 'off' : (opt('--beauty') !== null ? opt('--beauty') : undefined),
     handle: opt('--handle') !== null ? opt('--handle') : undefined,
     cta: opt('--cta') !== null ? opt('--cta') : undefined,
+    sticker: parseAssetFlag('--sticker'),
+    avatar: parseAssetFlag('--avatar'),
     transcriptPath: opt('--transcript'),
     cleanNoise: has('--clean-noise'),
     skipTranscribe: has('--skip-transcribe'),
@@ -298,6 +313,9 @@ function main() {
   console.log(JSON.stringify({
     ...res,
     beautyCheck: 'Inspect raw footage before rendering: if camera/app beauty smoothing is already sufficient, set beauty to "off" (or pass --no-beauty) to avoid double-smoothing.',
+    ...(res.usesDemoMascot ? {
+      mascotCheck: 'framed-ip currently falls back to the built-in 0xFANGO demo mascot/avatar (demo use only). Before publishing, ask the user whether to plug in their own IP/logo (--sticker/--avatar or .fango-cut.json) or disable them (--no-mascot / "sticker": false, "avatar": false).',
+    } : {}),
     nextSteps: [
       `node ${join(SCRIPT_DIR, 'compose.mjs')} ${res.epPath} --check`,
       `node ${join(SCRIPT_DIR, 'compose.mjs')} ${res.epPath} --audio-preview ${join(res.workDir, 'audio-preview.mp3')}`,

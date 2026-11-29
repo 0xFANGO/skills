@@ -56,7 +56,14 @@ Example `.fango-cut.json` (place in a content repo to render directly into your 
 }
 ```
 
-Set `"sticker": false` or `"avatar": false` in `.fango-cut.json` or `episode.json` to disable the built-in demo mascot and avatar in `framed-ip`.
+### Built-in Demo Mascot & Derivative Use
+
+- **Code & themes (MIT)**: all scripts, themes, frame geometry, progress bar, and motion templates in `fango-cut` are MIT-licensed and free to fork, remix, or use commercially.
+- **Bundled mascot artwork (0xFANGO IP)**: the default `framed-ip` mascot (`themes/framed-ip/assets/fango-sticker.png`) and avatar (`themes/framed-ip/assets/fango-avatar.jpg`) belong to the author (0xFANGO) and are bundled solely so first-time test renders work out of the box.
+- **Agent rule before publishable renders**: when using `framed-ip`, check whether `.fango-cut.json` or `episode.json` explicitly configures `sticker` and `avatar`. If either is unset, ask the user before rendering a publishable cut whether they want to:
+  1. Plug in their own IP mascot, logo, or avatar via `.fango-cut.json` (`sticker` / `avatar`) or CLI (`--sticker` / `--avatar`);
+  2. Disable both (`--no-mascot`, or `"sticker": false` and `"avatar": false`) for a clean text-only progress bar; or
+  3. Keep the built-in demo mascot for a local test preview only.
 
 ## Workflow (Three Gates)
 
@@ -71,7 +78,7 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
   --mood workflow
 ```
 
-Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
+Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--sticker <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
 
 ### Gate 1: Transcribe & Plan Storyboard
 
@@ -102,7 +109,8 @@ Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `-
    npx --prefix "$SKILL" hyperframes preview _work/hyperframes
    ```
 4. Check raw footage finishing before rendering: `framed-ip` defaults to `"beauty": "natural"` for unretouched camera footage. When the source video already has enough in-camera or app beauty smoothing, set `"beauty": "off"` directly in `episode.json` before rendering (or pass `--no-beauty` / set `"beauty": "off"` in `.fango-cut.json` when scaffolding new episodes with `init-talking-head.mjs`) to avoid double-smoothing facial detail.
-5. Render a contact sheet with real footage, subtitles, and PiP cutout for visual inspection:
+5. Check brand assets before rendering: if `framed-ip` has no explicit `sticker` / `avatar` configured in `.fango-cut.json` or `episode.json`, confirm with the user whether to replace the built-in 0xFANGO demo mascot with their own artwork or disable it (`"sticker": false`, `"avatar": false` / `--no-mascot`) before producing a publishable video.
+6. Render a contact sheet with real footage, subtitles, and PiP cutout for visual inspection:
    ```bash
    node "$SKILL/scripts/compose.mjs" _work/episode.json --sheet _work/sheet.jpg
    ```

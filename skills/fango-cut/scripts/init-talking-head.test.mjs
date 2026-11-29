@@ -116,3 +116,45 @@ test('buildTalkingHeadSkeleton keeps framed-ip beauty default natural and suppor
   const falseEp = buildTalkingHeadSkeleton({ title: 'Skip Beauty Bool', duration: 10, beauty: false });
   assert.equal(falseEp.beauty, 'off');
 });
+
+test('scaffoldTalkingHeadEpisode reports usesDemoMascot and respects sticker/avatar overrides without demo warning', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'init-th-mascot-'));
+  try {
+    const mp4 = join(dir, 'talk.mp4');
+    execFileSync('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'color=c=0x554433:s=216x384:r=10:d=8',
+      '-f', 'lavfi', '-i', 'sine=frequency=220:sample_rate=44100:duration=8,volume=0.06',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      mp4,
+    ]);
+
+    const resDefault = scaffoldTalkingHeadEpisode(mp4, {
+      outDir: join(dir, 'ep-default'),
+      title: 'Default Demo Mascot',
+      skipTranscribe: true,
+    });
+    assert.equal(resDefault.usesDemoMascot, true);
+    const epDefault = JSON.parse(readFileSync(resDefault.epPath, 'utf8'));
+    const valDefault = validateEpisode(epDefault, { duration: 8, width: 1080, height: 1920 }, resDefault.workDir, { dryAudio: true });
+    assert.deepEqual(valDefault.errors, []);
+    assert.ok(valDefault.warnings.some(w => w.includes('demo mascot/avatar')));
+
+    const resDisabled = scaffoldTalkingHeadEpisode(mp4, {
+      outDir: join(dir, 'ep-no-mascot'),
+      title: 'No Mascot Episode',
+      sticker: false,
+      avatar: false,
+      skipTranscribe: true,
+    });
+    assert.equal(resDisabled.usesDemoMascot, false);
+    const epDisabled = JSON.parse(readFileSync(resDisabled.epPath, 'utf8'));
+    assert.equal(epDisabled.sticker, false);
+    assert.equal(epDisabled.avatar, false);
+    const valDisabled = validateEpisode(epDisabled, { duration: 8, width: 1080, height: 1920 }, resDisabled.workDir, { dryAudio: true });
+    assert.deepEqual(valDisabled.errors, []);
+    assert.equal(valDisabled.warnings.some(w => w.includes('demo mascot/avatar')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

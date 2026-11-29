@@ -371,6 +371,9 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   try {
     themeJson = loadTheme(resolveDefaultThemeId(episode, orientation || 'portrait')).theme;
   } catch {}
+  if (themeJson.id === 'framed-ip' && (episode.sticker === undefined || episode.avatar === undefined)) {
+    warnings.push('framed-ip is using the built-in 0xFANGO demo mascot/avatar (demo use only); before publishing, set custom "sticker"/"avatar" in .fango-cut.json or episode.json, or set them to false.');
+  }
   const audioVal = validateEpisodeAudio(episode, {
     themeJson,
     orientation: orientation || 'portrait',

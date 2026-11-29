@@ -73,7 +73,7 @@ All code and skill documentation in this repository are open-source under MIT. F
 
 ## License
 
-Code and documentation are licensed under the [MIT License](LICENSE). The creator mascot artwork and showcase media (`assets/fango-mascot.png`, `assets/fango-cut-before-after.gif`, and default demo assets in `skills/fango-cut/themes/framed-ip/assets/`) are © 0xFANGO for repository showcase and demo use; see the Artwork Notice in [LICENSE](LICENSE).
+Code and documentation are licensed under the [MIT License](LICENSE). The creator mascot artwork and showcase media (`assets/fango-mascot.png`, `assets/fango-cut-before-after.gif`, `assets/fango-cut-landscape-before-after.gif`, and default demo assets in `skills/fango-cut/themes/framed-ip/assets/`) are © 0xFANGO for repository showcase and demo use; see the Artwork Notice in [LICENSE](LICENSE).
 
 ---
 

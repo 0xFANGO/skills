@@ -73,7 +73,7 @@ npx skills update
 
 ## 许可证
 
-代码与文档采用 [MIT 许可证](LICENSE)。创作者 IP 形象与对比演示素材（`assets/fango-mascot.png`、`assets/fango-cut-before-after.gif` 及 `skills/fango-cut/themes/framed-ip/assets/` 中的默认示例素材）版权归 0xFANGO 所有，仅用于仓库展示与默认示例渲染，详见 [LICENSE](LICENSE) 中的 Artwork Notice。
+代码与文档采用 [MIT 许可证](LICENSE)。创作者 IP 形象与对比演示素材（`assets/fango-mascot.png`、`assets/fango-cut-before-after.gif`、`assets/fango-cut-landscape-before-after.gif` 及 `skills/fango-cut/themes/framed-ip/assets/` 中的默认示例素材）版权归 0xFANGO 所有，仅用于仓库展示与默认示例渲染，详见 [LICENSE](LICENSE) 中的 Artwork Notice。
 
 ---
 

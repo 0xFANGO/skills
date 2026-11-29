@@ -1,0 +1,109 @@
+{
+  "id": "paper-lantern",
+  "name": "背光纸雕光盒 (Paper Lantern)",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "暖琥珀背光影盒 + 深咖多层纸雕剪影 + 透光眼镜标识，适合层层过滤、安全护栏、纵深架构与思想提炼。",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "palette": {
+    "paper": "#241107",
+    "gridLine": "#47210D",
+    "paperCard": "#33170A",
+    "paperMuted": "#431F0E",
+    "frameBorder": "#F4A949",
+    "ink": "#FFF4D6",
+    "inkMuted": "#F3C98B",
+    "accent": "#F4A949",
+    "accentSoft": "#592A0F",
+    "ok": "#FDE68A",
+    "okSoft": "#4D2A0D",
+    "border": "#B86524",
+    "videoTitle": "#FFF4D6"
+  },
+  "fonts": {
+    "serif": "'Noto Sans CJK SC', sans-serif",
+    "display": "'Noto Sans CJK SC', sans-serif",
+    "subnote": "'Noto Sans CJK SC', sans-serif",
+    "mono": "'Maple Mono NF CN', ui-monospace, monospace",
+    "licenses": {
+      "LXGW Marker Gothic": "SIL OFL 1.1",
+      "Noto Serif CJK SC": "SIL OFL 1.1",
+      "Noto Sans CJK SC": "SIL OFL 1.1",
+      "Maple Mono NF CN": "SIL OFL 1.1"
+    }
+  },
+  "layout": {
+    "headerY": [
+      0.082,
+      0.165
+    ],
+    "subnoteY": [
+      0.17,
+      0.22
+    ],
+    "stageBox": [
+      0.055,
+      0.22,
+      0.945,
+      0.68
+    ],
+    "subtitleBox": [
+      0.055,
+      0.705,
+      0.945,
+      0.79
+    ],
+    "railBox": [
+      0.855,
+      0.44,
+      1,
+      0.88
+    ],
+    "pip": {
+      "left": {
+        "x": -0.04,
+        "y": 0.64,
+        "w": 0.46,
+        "h": 0.42,
+        "bottomBleedPx": 196
+      },
+      "right": {
+        "x": 0.58,
+        "y": 0.64,
+        "w": 0.46,
+        "h": 0.42,
+        "bottomBleedPx": 196
+      }
+    }
+  },
+  "subtitlePreset": "s2-clean-shadow",
+  "animDemo": {
+    "entry": "demo.html",
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "aspect": "16:9",
+    "mode": "broll-full"
+  },
+  "category": "04 Traditional Crafts",
+  "orientations": {
+    "portrait": {
+      "canvas": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      }
+    },
+    "landscape": {
+      "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30
+      }
+    }
+  }
+}

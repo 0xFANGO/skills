@@ -1,0 +1,153 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
+@font-face{font-family:'ZCOOL KuaiLe';src:url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype');}
+@font-face{font-family:'JetBrains Mono';src:url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype');font-weight:700;}
+html,body{margin:0;background:#D6B792;overflow:hidden}canvas{display:block;width:100vw;height:100vh}
+</style></head><body><canvas id="c" width="1280" height="720"></canvas><script type="module">
+import { clamp, easeOutBack, easeOutCubic } from '/motion.js';
+import { drawFangoV2, drawAgentBot } from '/fango-actor.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+window.DUR = 6.2;
+
+function drawPopupCard(cx, baseY, foldP, drawFn) {
+  if (foldP <= 0.01) return;
+  const sY = Math.max(0.02, easeOutBack(foldP));
+  // Real directional cast shadow onto the open paper page
+  ctx.save();
+  ctx.translate(cx, baseY);
+  ctx.fillStyle = `rgba(92, 62, 34, ${0.18 * clamp(foldP, 0, 1)})`;
+  ctx.beginPath(); ctx.ellipse(26, 8, 92 * clamp(foldP, 0, 1), 16, 0.08, 0, Math.PI * 2); ctx.fill();
+  // Fold up smoothly from bottom crease!
+  ctx.scale(1, sY);
+  drawFn();
+  ctx.restore();
+}
+
+window.render = function(t) {
+  // === WARM OAK STUDIO DESK ===
+  const wood = ctx.createLinearGradient(0, 0, 0, 720);
+  wood.addColorStop(0, '#DFC3A0'); wood.addColorStop(1, '#C49E72');
+  ctx.fillStyle = wood; ctx.fillRect(0, 0, 1280, 720);
+  // Subtle wood grain lines
+  ctx.strokeStyle = 'rgba(110, 74, 38, 0.08)'; ctx.lineWidth = 2;
+  for (let y = 30; y < 720; y += 44) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(420, y + 12, 860, y - 12, 1280, y + 4); ctx.stroke();
+  }
+
+  // Minimal corner embossed tag
+  ctx.fillStyle = 'rgba(72, 46, 22, 0.14)';
+  ctx.beginPath(); ctx.roundRect(46, 34, 212, 42, 21); ctx.fill();
+  ctx.fillStyle = '#4A2F16'; ctx.font = '700 20px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+  ctx.fillText('Vibe Coding 3 步', 152, 62);
+
+  // === OPEN 3D HARDCOVER POP-UP BOOK ===
+  const bookP = easeOutCubic(clamp(t / 0.65, 0, 1));
+  ctx.save(); ctx.translate(640, 560); ctx.scale(0.88 + bookP * 0.12, 0.88 + bookP * 0.12);
+  // Book drop shadow
+  ctx.fillStyle = 'rgba(58, 36, 18, 0.28)';
+  ctx.beginPath(); ctx.roundRect(-555, -24, 1110, 128, 18); ctx.fill();
+  // Navy linen hardcover boards
+  ctx.fillStyle = '#24344D';
+  ctx.beginPath(); ctx.roundRect(-545, -36, 1090, 116, 14); ctx.fill();
+  // Thick stacked cream paper pages (left & right spreads in perspective!)
+  ctx.fillStyle = '#EFE6D5';
+  ctx.beginPath();
+  ctx.moveTo(-522, -26); ctx.lineTo(-10, -14); ctx.lineTo(-10, 62); ctx.lineTo(-522, 48); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(522, -26); ctx.lineTo(10, -14); ctx.lineTo(10, 62); ctx.lineTo(522, 48); ctx.closePath(); ctx.fill();
+  // Top bright paper surface
+  ctx.fillStyle = '#FBF7EE';
+  ctx.beginPath();
+  ctx.moveTo(-520, -165); ctx.lineTo(-8, -145); ctx.lineTo(-8, 42); ctx.lineTo(-520, 28); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(520, -165); ctx.lineTo(8, -145); ctx.lineTo(8, 42); ctx.lineTo(520, 28); ctx.closePath(); ctx.fill();
+  // Center spine crease shadow
+  const spg = ctx.createLinearGradient(-28, 0, 28, 0);
+  spg.addColorStop(0, 'rgba(92,68,44,0)'); spg.addColorStop(0.5, 'rgba(92,68,44,0.24)'); spg.addColorStop(1, 'rgba(92,68,44,0)');
+  ctx.fillStyle = spg; ctx.fillRect(-28, -146, 56, 192);
+  ctx.restore();
+
+  // === 3 POP-UP STAGES FOLDING UP BACK-TO-FRONT ===
+  const p1 = clamp((t - 0.65) / 0.75, 0, 1);
+  const p2 = clamp((t - 2.05) / 0.85, 0, 1);
+  const p3 = clamp((t - 3.65) / 0.85, 0, 1);
+
+  // STAGE 01: Sketch Card + Paper Cutout Fango (left page)
+  drawPopupCard(285, 515, p1, () => {
+    // Cardstock standee backing
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#D9CBB6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-122, -310, 244, 310, 16); ctx.fill(); ctx.stroke();
+    // Wireframe sketch block
+    ctx.fillStyle = '#EFF6FF'; ctx.strokeStyle = '#3B82F6'; ctx.lineWidth = 3; ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.roundRect(-95, -285, 190, 108, 10); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3B82F6'; ctx.fillRect(-74, -264, 72, 14);
+    ctx.fillStyle = '#93C5FD'; ctx.fillRect(-74, -238, 148, 12); ctx.fillRect(-74, -216, 110, 12);
+    // Paper Fango cutout
+    drawFangoV2(ctx, 0, -92, 0.92, { style: 'cel', expr: 'determined', pose: 'point', t, outfit: 'orange' });
+    // Folded number tab
+    ctx.fillStyle = '#24344D'; ctx.beginPath(); ctx.roundRect(-54, -26, 108, 30, 8); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '700 17px "ZCOOL KuaiLe", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('01 画草图', 0, -5);
+  });
+
+  // STAGE 02: Center 3D Miniature App House + 2 Paper Bots stacking blocks!
+  drawPopupCard(640, 525, p2, () => {
+    ctx.fillStyle = '#FFFDF9'; ctx.strokeStyle = '#D9CBB6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-135, -355, 270, 355, 18); ctx.fill(); ctx.stroke();
+    // Mini 3D app card building itself block-by-block
+    const bProg = easeOutCubic(clamp((t - 2.35) / 1.0, 0, 1));
+    const blocks = [
+      { y: -155, col: '#F59E0B', w: 168 },
+      { y: -215, col: '#8B5CF6', w: 168 },
+      { y: -275, col: '#3B82F6', w: 168 },
+    ];
+    blocks.forEach((b, i) => {
+      const bp = easeOutBack(clamp((bProg - i * 0.22) / 0.45, 0, 1));
+      if (bp <= 0) return;
+      ctx.save(); ctx.translate(0, b.y - (1 - bp) * 60);
+      ctx.fillStyle = b.col; ctx.beginPath(); ctx.roundRect(-b.w / 2, -42, b.w, 46, 10); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-b.w / 2 + 16, -24, 64, 10);
+      ctx.restore();
+    });
+    // Two cute paper bots flanking the build
+    drawAgentBot(ctx, -78, -68, 0.78, { color: '#3B82F6', state: 'ok', t, style: 'cel' });
+    drawAgentBot(ctx, 78, -68, 0.78, { color: '#8B5CF6', state: 'ok', t: t + 1, style: 'cel' });
+    ctx.fillStyle = '#EA5622'; ctx.beginPath(); ctx.roundRect(-58, -26, 116, 30, 8); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '700 17px "ZCOOL KuaiLe", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('02 AI 拼装', 0, -5);
+  });
+
+  // STAGE 03: Launch Play Button + Happy Paper Fango + Confetti Burst (right page)
+  drawPopupCard(995, 515, p3, () => {
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#D9CBB6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-122, -310, 244, 310, 16); ctx.fill(); ctx.stroke();
+    const pressed = t > 4.65;
+    // Big emerald ▶ Play button
+    ctx.fillStyle = pressed ? '#10B981' : '#34D399';
+    ctx.beginPath(); ctx.arc(0, -252, pressed ? 40 : 36, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.moveTo(-10, -267); ctx.lineTo(19, -252); ctx.lineTo(-10, -237); ctx.closePath(); ctx.fill();
+    // Paper confetti burst once pressed!
+    if (pressed) {
+      const cp = clamp((t - 4.65) / 1.0, 0, 1);
+      const cols = ['#EA5622', '#F59E0B', '#3B82F6', '#10B981', '#EC4899'];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = 54 + easeOutCubic(cp) * 78;
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.save(); ctx.translate(Math.cos(a) * r, -252 + Math.sin(a) * r);
+        ctx.rotate(cp * 4 + i); ctx.fillRect(-5, -5, 10, 10); ctx.restore();
+      }
+    }
+    drawFangoV2(ctx, 0, -92, 0.92, {
+      style: 'cel', expr: pressed ? 'happy' : 'surprised', pose: pressed ? 'cheer' : 'press',
+      t, outfit: 'orange'
+    });
+    ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.roundRect(-56, -26, 112, 30, 8); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '700 17px "ZCOOL KuaiLe", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('03 一键跑通', 0, -5);
+  });
+};
+document.fonts.ready.then(() => { window.render(0); window.READY = true; });
+</script></body></html>

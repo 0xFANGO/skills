@@ -1,0 +1,211 @@
+{
+  "id": "editorial-zine",
+  "name": "复古独立刊物 (Editorial Zine)",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "暖米白特种纸 + 炭墨黑 + 单朱砂红强调 + 胶带微倾卡片，支持竖屏口播（9:16）与横屏录屏聚焦（16:9）双方向统一视觉语言，100% SIL OFL 开源可商用字体。",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "palette": {
+    "paper": "#EFEAE0",
+    "paperCard": "#FBF9F4",
+    "paperMuted": "#E5DFD3",
+    "ink": "#1B1A18",
+    "inkMuted": "#6B645A",
+    "accent": "#B53B27",
+    "accentSoft": "#F5DFD9",
+    "ok": "#2B6A49",
+    "okSoft": "#DFEDE4",
+    "tape": "#E4CFA2",
+    "border": "#CFC6B6"
+  },
+  "fonts": {
+    "display": "'LXGW Marker Gothic', 'Noto Sans CJK SC', 'PingFang SC', sans-serif",
+    "subnote": "'LXGW Marker Gothic', 'Noto Sans CJK SC', 'PingFang SC', sans-serif",
+    "mono": "'Maple Mono NF CN', 'JetBrains Mono', ui-monospace, monospace",
+    "licenses": {
+      "LXGW Marker Gothic": "SIL OFL 1.1",
+      "Maple Mono NF CN": "SIL OFL 1.1",
+      "Noto Sans CJK SC": "SIL OFL 1.1"
+    }
+  },
+  "layout": {
+    "headerY": [
+      0.052,
+      0.12
+    ],
+    "subnoteY": [
+      0.128,
+      0.195
+    ],
+    "stageBox": [
+      0.065,
+      0.215,
+      0.935,
+      0.695
+    ],
+    "subtitleBox": [
+      0.055,
+      0.715,
+      0.945,
+      0.815
+    ],
+    "railBox": [
+      0.855,
+      0.44,
+      1,
+      0.88
+    ],
+    "pip": {
+      "left": {
+        "x": -0.04,
+        "y": 0.64,
+        "w": 0.46,
+        "h": 0.42,
+        "bottomBleedPx": 196
+      },
+      "right": {
+        "x": 0.58,
+        "y": 0.64,
+        "w": 0.46,
+        "h": 0.42,
+        "bottomBleedPx": 196
+      }
+    }
+  },
+  "subtitlePreset": "f1-cream-round",
+  "orientations": {
+    "portrait": {
+      "canvas": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "layout": {
+        "headerY": [
+          0.052,
+          0.12
+        ],
+        "subnoteY": [
+          0.128,
+          0.195
+        ],
+        "stageBox": [
+          0.065,
+          0.215,
+          0.935,
+          0.695
+        ],
+        "subtitleBox": [
+          0.055,
+          0.715,
+          0.945,
+          0.815
+        ],
+        "railBox": [
+          0.855,
+          0.44,
+          1,
+          0.88
+        ],
+        "pip": {
+          "left": {
+            "x": -0.04,
+            "y": 0.64,
+            "w": 0.46,
+            "h": 0.42,
+            "bottomBleedPx": 196
+          },
+          "right": {
+            "x": 0.58,
+            "y": 0.64,
+            "w": 0.46,
+            "h": 0.42,
+            "bottomBleedPx": 196
+          }
+        },
+        "minFontSize": 26
+      }
+    },
+    "landscape": {
+      "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30
+      },
+      "layout": {
+        "safeStageBox": [
+          0.022,
+          0.098,
+          0.785,
+          0.895
+        ],
+        "fullStageBox": [
+          0.022,
+          0.098,
+          0.978,
+          0.895
+        ],
+        "subtitleBox": [
+          0.06,
+          0.905,
+          0.94,
+          0.985
+        ],
+        "cameraPip": {
+          "x": 1552,
+          "y": 28,
+          "w": 336,
+          "h": 186,
+          "radius": 12,
+          "border": 3
+        },
+        "minFontSize": 14
+      }
+    }
+  },
+  "audio": {
+    "bgm": "focus-tech/lofi-rhodes-boombap-86bpm",
+    "moodPresets": {
+      "workflow": "focus-tech/lofi-rhodes-boombap-86bpm",
+      "default": "focus-tech/lofi-rhodes-boombap-86bpm",
+      "story": "warm-story/acoustic-warm-bass-84bpm",
+      "personal": "warm-story/acoustic-warm-bass-84bpm",
+      "chat": "warm-story/neosoul-guitar-brush-78bpm",
+      "chill": "warm-story/neosoul-guitar-brush-78bpm",
+      "jazz": "warm-story/cafe-jazz-piano-90bpm",
+      "acoustic": "focus-tech/clean-acoustic-shaker-92bpm",
+      "tech": "focus-tech/warm-synth-pulse-98bpm",
+      "deep": "focus-tech/warm-synth-pulse-98bpm",
+      "curious": "tension-curious/marimba-pluck-inquiry-90bpm",
+      "pitfall": "tension-curious/marimba-pluck-inquiry-90bpm",
+      "groove": "upbeat-groove/rhodes-workbench-96bpm",
+      "demo": "upbeat-groove/rhodes-workbench-96bpm"
+    },
+    "fallbackMoods": [
+      "focus-tech",
+      "warm-story",
+      "upbeat-groove"
+    ],
+    "useBedStem": true,
+    "bgmEnterAt": 1.8,
+    "bgmFadeInSec": 0.75,
+    "bgmFadeOutSec": 1.3,
+    "bgmUnderVoiceDb": -15.5,
+    "duckingDb": 4.0,
+    "sfxPack": "zine-foley",
+    "sfxDensity": "normal",
+    "sfxMasterGainDb": -1.5,
+    "targetLufs": -14,
+    "truePeakDb": -1.5,
+    "landscape": {
+      "bgmUnderVoiceDb": -16.5,
+      "sfxPack": "landscape-screencast",
+      "sfxDensity": "normal",
+      "targetLufs": -16
+    }
+  }
+}

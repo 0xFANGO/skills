@@ -1,0 +1,56 @@
+{
+  "name": "f1-cream-round",
+  "description": "F1 圆润黑体 + Maple Mono 中英混排 · 58px 奶油暖白 #FFF9EB + 加粗炭棕描边 #1B1611（S1 清晰版，100% SIL OFL 开源字体路线）",
+  "fontFamily": "'Resource Han Rounded CN', 'STYuanti-SC-Bold', 'STYuanti', 'Yuanti SC', 'Hiragino Maru Gothic ProN', 'Noto Sans CJK SC', sans-serif",
+  "monoFamily": "'Maple Mono NF CN', 'JetBrains Mono', 'SF Mono', monospace",
+  "fontWeight": 800,
+  "fontSizeRatio": 0.054,
+  "monoScale": 0.94,
+  "color": "#FFF9EB",
+  "strokeColor": "#1B1611",
+  "strokeWidthRatio": 0.0108,
+  "shadow": "0 4px 14px rgba(15, 11, 8, 0.55)",
+  "letterSpacing": "0.03em",
+  "yRatio": 0.735,
+  "maxCharsPerLine": 12,
+  "pipOffset": {
+    "left": {
+      "left": 0.37,
+      "right": 0.04
+    },
+    "right": {
+      "left": 0.04,
+      "right": 0.37
+    },
+    "none": {
+      "left": 0.06,
+      "right": 0.06
+    }
+  },
+  "licenses": [
+    "Resource Han Rounded CN: SIL Open Font License 1.1",
+    "Maple Mono NF CN: SIL Open Font License 1.1",
+    "Noto Sans CJK SC: SIL Open Font License 1.1"
+  ],
+  "landscape": {
+    "fontSizeRatio": 0.022,
+    "strokeWidthRatio": 0.0042,
+    "shadow": "0 3px 10px rgba(15, 11, 8, 0.45)",
+    "yRatio": 0.916,
+    "maxCharsPerLine": 22,
+    "pipOffset": {
+      "left": {
+        "left": 0.06,
+        "right": 0.06
+      },
+      "right": {
+        "left": 0.06,
+        "right": 0.06
+      },
+      "none": {
+        "left": 0.06,
+        "right": 0.06
+      }
+    }
+  }
+}

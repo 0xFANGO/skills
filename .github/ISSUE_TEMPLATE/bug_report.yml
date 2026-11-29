@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a broken script, rendering defect, or skill instruction issue
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      options:
+        - fango-cut
+        - open-source-polish
+        - repository / packaging
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: Command run, input files or minimal fixture, and full error output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "OS, Node.js version, FFmpeg version, agent client (Claude Code / Codex / Cursor)"
+    validations:
+      required: true

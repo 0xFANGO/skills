@@ -1,0 +1,63 @@
+{
+  "name": "h1-hannotate-soft",
+  "description": "H1 手札体粗体 + 柔焦炭褐外描边 · 松弛手写笔触，搭配画框口播底栏蜡笔进度条与花字完全同源（macOS 原生提取 Hannotate SC Bold，跨平台自动回退开源圆体）",
+  "fontFamily": "'Hannotate SC', 'Resource Han Rounded CN', 'LXGW Marker Gothic', 'Noto Sans CJK SC', sans-serif",
+  "monoFamily": "'Maple Mono NF CN', 'JetBrains Mono', 'SF Mono', monospace",
+  "fontWeight": 700,
+  "fontSizeRatio": 0.056,
+  "monoScale": 0.9,
+  "color": "#FFFDF7",
+  "strokeColor": "rgba(26, 20, 15, 0.80)",
+  "strokeWidthRatio": 0.0102,
+  "shadow": "0 4px 14px rgba(18, 14, 10, 0.52)",
+  "letterSpacing": "0.025em",
+  "yRatio": 0.722,
+  "maxCharsPerLine": 12,
+  "onLight": {
+    "color": "#231F1B",
+    "strokeColor": "rgba(255, 253, 248, 0.94)",
+    "strokeWidthRatio": 0.0085,
+    "shadow": "0 2px 10px rgba(255, 253, 248, 0.88)"
+  },
+  "pipOffset": {
+    "left": {
+      "left": 0.37,
+      "right": 0.06
+    },
+    "right": {
+      "left": 0.06,
+      "right": 0.37
+    },
+    "none": {
+      "left": 0.075,
+      "right": 0.075
+    }
+  },
+  "licenses": [
+    "Hannotate SC: macOS system font extracted locally at runtime (never redistributed)",
+    "Resource Han Rounded CN: SIL Open Font License 1.1 (cross-platform fallback)",
+    "LXGW Marker Gothic: SIL Open Font License 1.1 (cross-platform fallback)",
+    "Maple Mono NF CN: SIL Open Font License 1.1"
+  ],
+  "landscape": {
+    "fontSizeRatio": 0.022,
+    "strokeWidthRatio": 0.0042,
+    "shadow": "0 3px 10px rgba(15, 11, 8, 0.45)",
+    "yRatio": 0.916,
+    "maxCharsPerLine": 22,
+    "pipOffset": {
+      "left": {
+        "left": 0.06,
+        "right": 0.06
+      },
+      "right": {
+        "left": 0.06,
+        "right": 0.06
+      },
+      "none": {
+        "left": 0.06,
+        "right": 0.06
+      }
+    }
+  }
+}

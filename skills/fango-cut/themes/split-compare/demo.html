@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
+@font-face{font-family:'ZCOOL KuaiLe';src:url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype');}
+@font-face{font-family:'JetBrains Mono';src:url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype');font-weight:700;}
+html,body{margin:0;background:#0F131D;overflow:hidden}canvas{display:block;width:100vw;height:100vh}
+</style></head><body><canvas id="c" width="1280" height="720"></canvas><script type="module">
+import { clamp, easeOutBack, easeOutCubic } from '/motion.js';
+import { drawFangoV2 } from '/fango-actor.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+window.DUR = 6.2;
+
+window.render = function(t) {
+  // === EDITORIAL DOCUMENTARY SPLIT-SCREEN ===
+  // Left half: warm danger tint (No Spec / Chaos)
+  ctx.fillStyle = '#1C1116'; ctx.fillRect(0, 0, 640, 720);
+  // Right half: calm emerald tint (With Spec / Clean)
+  ctx.fillStyle = '#0D1C19'; ctx.fillRect(640, 0, 640, 720);
+
+  // Subtle editorial studio grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+  for (let x = 64; x < 1280; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 720); ctx.stroke(); }
+  for (let y = 64; y < 720; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1280, y); ctx.stroke(); }
+
+  // Center sleek divider
+  ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(639, 0, 2, 720);
+
+  // Top split headers (concise 3-4 char badges!)
+  ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(48, 38, 178, 44, 10); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = '700 22px "ZCOOL KuaiLe", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('A · 凭感觉写', 137, 68);
+
+  ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.roundRect(1054, 38, 178, 44, 10); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.fillText('B · 先写规范', 1143, 68);
+
+  // === LEFT VISUAL: Tangled red spaghetti graph + error X loops + climbing 68% meter ===
+  const leftP = easeOutCubic(clamp(t / 2.2, 0, 1));
+  ctx.save();
+  // Chaotic looping path
+  ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  const ptsL = [[110, 240], [260, 180], [210, 320], [390, 220], [310, 360], [160, 340], [450, 290], [270, 250]];
+  const maxIdx = Math.floor(leftP * (ptsL.length - 1));
+  for (let i = 0; i <= maxIdx; i++) {
+    if (i === 0) ctx.moveTo(ptsL[i][0], ptsL[i][1]); else ctx.lineTo(ptsL[i][0], ptsL[i][1]);
+  }
+  ctx.stroke();
+
+  // Blinking red ✕ error nodes
+  const errNodes = [[260, 180], [390, 220], [310, 360], [160, 340]];
+  errNodes.forEach(([ex, ey], i) => {
+    const ep = easeOutBack(clamp((t - 0.5 - i * 0.35) / 0.35, 0, 1));
+    if (ep <= 0) return;
+    ctx.save(); ctx.translate(ex, ey); ctx.scale(ep, ep);
+    ctx.fillStyle = '#7F1D1D'; ctx.strokeStyle = '#F87171'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#FCA5A5'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-8, -8); ctx.lineTo(8, 8); ctx.moveTo(8, -8); ctx.lineTo(-8, 8); ctx.stroke();
+    ctx.restore();
+  });
+
+  // Left live rework meter: 68%
+  const pctL = Math.round(leftP * 68);
+  ctx.fillStyle = '#F87171'; ctx.font = '700 64px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+  ctx.fillText(`${pctL}%`, 68, 565);
+  ctx.fillStyle = '#FCA5A5'; ctx.font = '700 22px "ZCOOL KuaiLe", sans-serif';
+  ctx.fillText('返工率', 225, 558);
+  ctx.fillStyle = 'rgba(239,68,68,0.22)'; ctx.beginPath(); ctx.roundRect(68, 588, 390, 24, 12); ctx.fill();
+  ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(68, 588, 390 * (pctL / 100), 24, 12); ctx.fill();
+  ctx.restore();
+
+  // === RIGHT VISUAL: Razor-clean 3-node straight pipeline + green ✓ + 12% meter ===
+  const rightP = easeOutCubic(clamp((t - 2.35) / 1.9, 0, 1));
+  ctx.save();
+  // Clean straight emerald path
+  ctx.strokeStyle = '#10B981'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(760, 275); ctx.lineTo(760 + rightP * 400, 275); ctx.stroke();
+
+  const okNodes = [
+    { x: 790, lbl: '规范' },
+    { x: 960, lbl: '生成' },
+    { x: 1130, lbl: '验收' },
+  ];
+  okNodes.forEach((n, i) => {
+    const np = easeOutBack(clamp((t - 2.55 - i * 0.42) / 0.4, 0, 1));
+    if (np <= 0) return;
+    ctx.save(); ctx.translate(n.x, 275); ctx.scale(np, np);
+    ctx.fillStyle = '#064E3B'; ctx.strokeStyle = '#34D399'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#6EE7B7'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-12, 2); ctx.lineTo(-2, 12); ctx.lineTo(14, -10); ctx.stroke();
+    ctx.fillStyle = '#D1FAE5'; ctx.font = '700 20px "ZCOOL KuaiLe", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(n.lbl, 0, 62);
+    ctx.restore();
+  });
+
+  // Right live rework meter: 12%
+  const pctR = Math.round(rightP * 12);
+  ctx.fillStyle = '#34D399'; ctx.font = '700 64px "JetBrains Mono", monospace'; ctx.textAlign = 'right';
+  ctx.fillText(`${pctR}%`, 1212, 565);
+  ctx.fillStyle = '#A7F3D0'; ctx.font = '700 22px "ZCOOL KuaiLe", sans-serif';
+  ctx.fillText('返工率', 1055, 558);
+  ctx.fillStyle = 'rgba(16,185,129,0.20)'; ctx.beginPath(); ctx.roundRect(822, 588, 390, 24, 12); ctx.fill();
+  ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.roundRect(822, 588, 390 * (pctR / 100), 24, 12); ctx.fill();
+  ctx.restore();
+
+  // === CENTER FANGO REACTING LIVE TO LEFT VS RIGHT! ===
+  // 0.0-2.5: looks left at chaos -> deadpan 一_一
+  // 2.5-3.8: turns right -> surprised
+  // 3.8-6.2: approves right side -> happy ^ ^ + iced coffee!
+  let facing = -0.55, expr = 'deadpan', pose = 'idle';
+  if (t >= 2.5 && t < 3.9) { facing = 0.55; expr = 'surprised'; pose = 'think'; }
+  else if (t >= 3.9) { facing = 0.55; expr = 'happy'; pose = 'coffee'; }
+
+  // Crisp studio spotlight ring behind Fango so he anchors the split cleanly
+  ctx.fillStyle = '#141926'; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(640, 495, 132, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  drawFangoV2(ctx, 640, 505, 1.18, {
+    style: 'soft-3d', expr, pose, facing, t, outfit: 'studio'
+  });
+};
+document.fonts.ready.then(() => { window.render(0); window.READY = true; });
+</script></body></html>

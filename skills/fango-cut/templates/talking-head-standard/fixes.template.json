@@ -1,0 +1,50 @@
+[
+  {
+    "from": "\\bgithub\\b",
+    "to": "GitHub",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\bclaude\\b",
+    "to": "Claude",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\bcodex\\b",
+    "to": "Codex",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\bagent\\b",
+    "to": "Agent",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\bskill\\b",
+    "to": "Skill",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\bprompt\\b",
+    "to": "Prompt",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\bapi\\b",
+    "to": "API",
+    "regex": true,
+    "caseInsensitive": true
+  },
+  {
+    "from": "\\blufs\\b",
+    "to": "LUFS",
+    "regex": true,
+    "caseInsensitive": true
+  }
+]

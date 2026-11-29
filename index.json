@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/0xFANGO/skills",
+  "owner": "0xFANGO",
+  "license": "MIT",
+  "installAll": "npx skills add 0xFANGO/skills",
+  "skills": [
+    {
+      "name": "fango-cut",
+      "path": "skills/fango-cut",
+      "summary": "Edit talking-head and screencast videos end-to-end with HyperFrames, Whisper, custom-font subtitles, 21 themes, and FFmpeg.",
+      "install": "npx skills add 0xFANGO/skills --skill fango-cut",
+      "setup": "npm --prefix .agents/skills/fango-cut install"
+    },
+    {
+      "name": "open-source-polish",
+      "path": "skills/open-source-polish",
+      "summary": "Audit and polish an open-source repository as a first-time visitor across README, API, releases, CI, and community files.",
+      "install": "npx skills add 0xFANGO/skills --skill open-source-polish"
+    }
+  ]
+}

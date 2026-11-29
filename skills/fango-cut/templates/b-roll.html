@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>fango-cut</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #141518; }
+  body { display: grid; place-items: center; font: 13px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: #d4d7df; }
+  #stage { position: relative; width: min(94vw, calc(86vh * var(--ar))); aspect-ratio: var(--ar); background: #000; }
+  #stage video, #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bar { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000c; padding: 5px 12px; border-radius: 6px; white-space: nowrap; }
+  #scrub { position: fixed; left: 2vw; right: 2vw; bottom: 36px; height: 14px; background: #2d3038; cursor: pointer; border-radius: 4px; }
+  #scrub span { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+  #scrub i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; }
+</style>
+</head>
+<body>
+<div id="stage"><video playsinline preload="auto"></video><canvas></canvas></div>
+<div id="scrub"></div>
+<div id="bar">空格: 播放/暂停 · ←/→: 1秒 (Shift: 1帧) · 点击进度条跳转 · Z: 安全区辅助线</div>
+<script>
+// ─── 1. 录播视频参数（由 transcribe.mjs 产出） ───────────────────────────────
+const VIDEO = 'talk.mp4';            // 相对本文件的路径；渲染时不裁切原声与原画面
+const W = 1080, H = 1920;            // 默认 9:16 竖屏；横屏改为 1920, 1080
+const FPS = 30, DURATION = 12;       // 帧率与总时长（秒）
+const VISUAL_LEAD_FRAMES = 6;        // 结构提前量（帧）：框架提前约 0.2s，关键事实用 s.audioNow 卡原声词点；0 为完全零提前
+
+// 9:16 保护区 [left, top, right, bottom]（比例坐标 0–1）
+// 先跑 `render.mjs page.html zones --stills 2s --zones` 按真实人像校准 ZONES.face
+const ZONES = {
+  face: [0.24, 0.14, 0.76, 0.56],      // 主播人脸与头发
+  subtitle: [0.00, 0.72, 1.00, 1.00],  // 底部剪映字幕 + 平台标题简介区
+  rail: [0.84, 0.42, 1.00, 0.88],      // 平台右侧点赞/评论互动栏
+};
+const FACE = ZONES.face;
+
+// ─── 2. 本地实机截图预加载（按需填写相对路径，渲染前会自动等待解码完成） ────────
+const IMAGES = {
+  // example: '../必拍1-根目录规则文件-AGENTS与CLAUDE.png',
+};
+
+// ─── 3. 视觉风格（默认浅色纸感 + 无外网依赖的本机中文字体栈） ───────────────────
+const LOOK = {
+  display: '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif',
+  body: '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif',
+  mono: '"SF Mono", "JetBrains Mono", Menlo, monospace',
+  paper: '#F5F2EB',
+  card: '#FFFFFF',
+  ink: '#1A1D24',
+  soft: '#686E7A',
+  line: '#E4DFD5',
+  accent: '#2F6DF6',
+  danger: '#D9383A',
+  ok: '#1E8E5A',
+};
+const FONTS = []; // 使用自定义 @font-face 时可填入 ['700 MyFont'] 做加载校验
+
+// ─── 4. 分镜编排（A 纯人像不用写；只写 B overlay 和 C cover） ──────────────────
+// from / to 填 transcript.json 里的原声词间秒数；绘制时钟自动应用一次 VISUAL_LEAD_FRAMES。
+const SCENES = [
+  { from: 2.0, to: 5.0, kind: 'overlay', draw: overlayCard({ title: 'AGENTS.md', note: '项目根目录规则文件', said: 2.0 }) },
+  { from: 6.2, to: 10.0, kind: 'cover', draw: metricCover({ value: '20 行', label: '规则文件写四块就够', said: 6.8 }) },
+];
+
+// ─── 引擎核心（保持不动） ────────────────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+const SCALE = Number(params.get('scale')) || 1;
+document.documentElement.style.setProperty('--ar', W / H);
+const canvas = document.querySelector('canvas');
+canvas.width = Math.round(W * SCALE);
+canvas.height = Math.round(H * SCALE);
+const ctx = canvas.getContext('2d');
+const loadedImages = {};
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const ease = {
+  out: t => 1 - Math.pow(1 - t, 3),
+  inOut: t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  in: t => t * t * t,
+};
+const move = (t, start, len, fn = ease.out) => fn(clamp((t - start) / Math.max(1e-6, len)));
+const awaySide = () => ((FACE[0] + FACE[2]) / 2 > 0.5 ? 'left' : 'right');
+
+function fit(text, weight, family, maxSize, maxWidth) {
+  let s = maxSize;
+  ctx.font = `${weight} ${s}px ${family}`;
+  while (s > 14 && ctx.measureText(text).width > maxWidth) {
+    s -= 2;
+    ctx.font = `${weight} ${s}px ${family}`;
+  }
+  return s;
+}
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+// ─── 内置场景构造器 ──────────────────────────────────────────────────────────
+
+// B. 少字轻叠卡：自动避开 9:16 人脸 / 字幕 / 右侧互动栏（单卡 ≤ 15 字）
+function overlayCard({ title, note = '', said, x, y, width, accent = LOOK.accent }) {
+  return (t, s) => {
+    const portrait = H > W;
+    const cardW = width ?? (portrait ? Math.round(W * 0.68) : Math.round(W * 0.30));
+    const padX = 34, padY = 26;
+    const titleSize = fit(title, 700, LOOK.display, portrait ? 46 : 56, cardW - padX * 2 - 18);
+    const noteSize = note ? fit(note, 500, LOOK.body, portrait ? 28 : 30, cardW - padX * 2 - 18) : 0;
+    const cardH = Math.round(padY * 2 + titleSize * 1.15 + (note ? noteSize * 1.35 + 10 : 0));
+
+    // 默认锚点：竖屏放在 FACE 上方安全带（或紧贴顶部安全边距），横屏放 awaySide()
+    const defaultX = portrait ? Math.round(W * 0.07) : (awaySide() === 'left' ? Math.round(W * 0.06) : Math.round(W * 0.94 - cardW));
+    const faceTopPx = Math.round(ZONES.face[1] * H);
+    const defaultY = portrait
+      ? Math.max(Math.round(H * 0.045), Math.min(faceTopPx - cardH - 28, Math.round(H * 0.06)))
+      : Math.round(H * 0.44 - cardH / 2);
+
+    const cx = x ?? defaultX;
+    const cy = (y ?? defaultY) + (1 - s.in) * 20;
+    const alpha = Math.min(s.in, s.out);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(20, 24, 34, 0.14)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    roundRectPath(cx, cy, cardW, cardH, 20);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    ctx.strokeStyle = 'rgba(26, 29, 36, 0.08)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    roundRectPath(cx + 16, cy + 20, 7, cardH - 40, 4);
+    ctx.fill();
+
+    if (s.audioNow >= (said ?? s.from)) {
+      ctx.fillStyle = LOOK.ink;
+      ctx.textBaseline = 'top';
+      ctx.font = `700 ${titleSize}px ${LOOK.display}`;
+      ctx.fillText(title, cx + padX + 8, cy + padY);
+      if (note) {
+        ctx.fillStyle = LOOK.soft;
+        ctx.font = `500 ${noteSize}px ${LOOK.body}`;
+        ctx.fillText(note, cx + padX + 8, cy + padY + titleSize * 1.18 + 8);
+      }
+    }
+    ctx.restore();
+  };
+}
+
+// C1. 实机截图景深虚化 + 平滑局部聚焦（用于一切软件界面证据）
+// focus: [fx, fy, fw, fh] 为截图内部 0–1 比例区域
+function screenshotFocus({ image, focus = [0.1, 0.3, 0.8, 0.25], label = '', said, highlightColor = LOOK.danger, zoom = 1.24, dim = 0.48, blurPx = 5 }) {
+  return (t, s) => {
+    const img = loadedImages[image];
+    const wipe = Math.min(s.in, s.out);
+    const focusP = move(t, 0.45, 0.75, ease.inOut);
+    const curZoom = lerp(1.0, zoom, focusP);
+
+    ctx.save();
+    // 整屏柔和淡入/淡出，保证保持期 100% 不透明覆盖主播
+    ctx.globalAlpha = 1;
+    if (wipe < 0.999) {
+      const h = H * wipe;
+      ctx.beginPath();
+      ctx.rect(0, (H - h) / 2, W, h);
+      ctx.clip();
+    }
+
+    ctx.fillStyle = LOOK.paper;
+    ctx.fillRect(0, 0, W, H);
+
+    if (img && img.naturalWidth > 0) {
+      // 将真实截图装入竖屏中上部安全窗口（留出底部字幕安全区 y < 0.72）
+      const safeBottom = H > W ? H * 0.70 : H * 0.90;
+      const safeTop = H > W ? H * 0.10 : H * 0.10;
+      const boxW = W * 0.88;
+      const boxH = safeBottom - safeTop;
+      const fitScale = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
+      const baseW = img.naturalWidth * fitScale;
+      const baseH = img.naturalHeight * fitScale;
+      const bx = (W - baseW) / 2;
+      const by = safeTop + (boxH - baseH) / 2;
+
+      const [fx, fy, fw, fh] = focus;
+      const fCx = bx + (fx + fw / 2) * baseW;
+      const fCy = by + (fy + fh / 2) * baseH;
+      const targetCx = W / 2;
+      const targetCy = safeTop + boxH * 0.48;
+      const tx = lerp(0, targetCx - fCx, focusP);
+      const ty = lerp(0, targetCy - fCy, focusP);
+
+      // 外层卡片裁剪（让真实窗口边缘利落）
+      const frameX = W * 0.055;
+      const frameY = safeTop;
+      const frameW = W * 0.89;
+      const frameH = boxH;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(20, 24, 34, 0.12)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 12;
+      ctx.fillStyle = '#FFFFFF';
+      roundRectPath(frameX, frameY, frameW, frameH, 24);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.clip();
+
+      const drawTransformed = (applyBlur) => {
+        ctx.save();
+        ctx.translate(targetCx, targetCy);
+        ctx.scale(curZoom, curZoom);
+        ctx.translate(-targetCx + tx, -targetCy + ty);
+        if (applyBlur && blurPx > 0 && focusP > 0.02) {
+          ctx.filter = `blur(${(blurPx * focusP).toFixed(1)}px)`;
+        }
+        ctx.drawImage(img, bx, by, baseW, baseH);
+        ctx.restore();
+      };
+
+      // 1) 背景整图（随聚焦推进轻度虚化）
+      drawTransformed(true);
+
+      // 2) 非焦点区域压暗
+      if (focusP > 0.02) {
+        ctx.fillStyle = `rgba(18, 22, 30, ${(dim * focusP).toFixed(3)})`;
+        ctx.fillRect(frameX, frameY, frameW, frameH);
+
+        // 3) 焦点窗口高清锐利重绘 + 红框
+        ctx.save();
+        ctx.translate(targetCx, targetCy);
+        ctx.scale(curZoom, curZoom);
+        ctx.translate(-targetCx + tx, -targetCy + ty);
+        const rx = bx + fx * baseW;
+        const ry = by + fy * baseH;
+        const rw = fw * baseW;
+        const rh = fh * baseH;
+        roundRectPath(rx, ry, rw, rh, 12);
+        ctx.clip();
+        ctx.drawImage(img, bx, by, baseW, baseH);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(targetCx, targetCy);
+        ctx.scale(curZoom, curZoom);
+        ctx.translate(-targetCx + tx, -targetCy + ty);
+        ctx.strokeStyle = highlightColor;
+        ctx.lineWidth = Math.max(3, 5 / curZoom);
+        roundRectPath(rx, ry, rw, rh, 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // 可选极短标签（≤ 6 字），严格在原声词点落地
+      if (label && s.audioNow >= (said ?? s.from)) {
+        const pillFont = fit(label, 700, LOOK.display, 34, W * 0.65);
+        ctx.font = `700 ${pillFont}px ${LOOK.display}`;
+        const tw = ctx.measureText(label).width;
+        const pw = tw + 56, ph = pillFont + 30;
+        const px = (W - pw) / 2;
+        const py = Math.min(safeBottom + 28, H * 0.70 + 18);
+        ctx.fillStyle = highlightColor;
+        roundRectPath(px, py, pw, ph, ph / 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, W / 2, py + ph / 2 + 1);
+        ctx.textAlign = 'left';
+      }
+    }
+    ctx.restore();
+  };
+}
+
+// C2. 极简核心数据/结论全屏卡（示例结构，正式机制场景请写具象图解）
+function metricCover({ value, label, said, accent = LOOK.accent }) {
+  return (t, s) => {
+    const wipe = Math.min(s.in, s.out);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, H * (1 - wipe), W, H * wipe);
+    ctx.clip();
+    ctx.fillStyle = LOOK.paper;
+    ctx.fillRect(0, 0, W, H);
+
+    const anchorY = H > W ? H * 0.42 : H * 0.50;
+    if (s.audioNow >= (said ?? s.from)) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      const vSize = fit(value, 800, LOOK.display, H > W ? 150 : 220, W * 0.80);
+      ctx.fillStyle = accent;
+      ctx.font = `800 ${vSize}px ${LOOK.display}`;
+      ctx.fillText(value, W / 2, anchorY);
+
+      if (label) {
+        const lSize = fit(label, 600, LOOK.body, 42, W * 0.78);
+        ctx.fillStyle = LOOK.ink;
+        ctx.font = `600 ${lSize}px ${LOOK.body}`;
+        ctx.fillText(label, W / 2, anchorY + 76);
+      }
+    }
+    ctx.restore();
+    ctx.textAlign = 'left';
+  };
+}
+
+// ─── 帧调度与文本边界追踪（保持不动） ─────────────────────────────────────────
+const IN = 0.45, OUT = 0.35;
+let showZones = params.has('zones') || params.has('face');
+
+function draw(frame) {
+  const t = (frame + VISUAL_LEAD_FRAMES) / FPS;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  for (const sc of SCENES) {
+    if (t < sc.from || t >= sc.to) continue;
+    const dur = sc.to - sc.from;
+    const lt = t - sc.from;
+    const s = {
+      audioNow: frame / FPS,
+      now: t,
+      dur,
+      from: sc.from,
+      to: sc.to,
+      in: move(lt, 0, IN),
+      out: 1 - move(lt, dur - OUT, OUT, ease.in),
+    };
+    ctx.save();
+    sc.draw(lt, s);
+    ctx.restore();
+  }
+  if (showZones && !SCENES.some(sc => t >= sc.from && t < sc.to && sc.kind === 'cover')) {
+    const palette = { face: '#ff2d55', subtitle: '#f59e0b', rail: '#2563eb' };
+    for (const [name, box] of Object.entries(ZONES)) {
+      if (!box) continue;
+      ctx.save();
+      ctx.setLineDash([14, 10]);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = palette[name] || '#10b981';
+      ctx.strokeRect(box[0] * W, box[1] * H, (box[2] - box[0]) * W, (box[3] - box[1]) * H);
+      ctx.restore();
+    }
+  }
+}
+
+const __fillText = ctx.fillText.bind(ctx);
+ctx.fillText = (text, x, y, maxWidth) => {
+  if (window.__texts && ctx.globalAlpha > 0.5 && String(text).trim()) {
+    const m = ctx.measureText(text);
+    const T = ctx.getTransform();
+    const pts = [
+      [x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent],
+      [x + m.actualBoundingBoxRight, y + m.actualBoundingBoxDescent],
+    ].map(([px, py]) => [(T.a * px + T.c * py + T.e) / SCALE, (T.b * px + T.d * py + T.f) / SCALE]);
+    window.__texts.push({
+      text: String(text),
+      box: [Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])],
+    });
+  }
+  return __fillText(text, x, y, maxWidth);
+};
+
+window.draw = draw;
+window.FPS = FPS;
+window.FRAMES = Math.round(DURATION * FPS);
+window.SCENES = SCENES.map(({ from, to, kind }) => ({
+  from: Math.max(0, from - VISUAL_LEAD_FRAMES / FPS),
+  to: Math.min(DURATION, to - VISUAL_LEAD_FRAMES / FPS),
+  speechFrom: from,
+  speechTo: to,
+  kind,
+})).filter(sc => sc.to > sc.from);
+window.VISUAL_LEAD_FRAMES = VISUAL_LEAD_FRAMES;
+Object.assign(window, { VIDEO, FACE, ZONES, W, H, IN, OUT });
+
+const fontReady = Promise.all(FONTS.map(async f => {
+  const m = f.match(/^(italic )?(\d+) (.+)$/);
+  if (!m) return;
+  const [, italic, weight, family] = m;
+  const faces = await document.fonts.load(`${italic || ''}${weight} 40px "${family}"`);
+  if (!faces.length) console.warn('font not loaded: ' + f);
+})).then(() => document.fonts.ready);
+
+const imgReady = Promise.all(Object.entries(IMAGES).map(([key, src]) => new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => { loadedImages[key] = img; res(); };
+  img.onerror = () => rej(new Error(`failed to load IMAGES.${key}: ${src}`));
+  img.src = src;
+})));
+
+window.ready = Promise.all([fontReady, imgReady]);
+
+// ─── 浏览器交互预览（渲染模式跳过） ──────────────────────────────────────────
+if (!params.has('render')) {
+  const video = document.querySelector('video');
+  const scrub = document.getElementById('scrub');
+  video.src = VIDEO;
+  const colors = { overlay: '#2f6df6aa', cover: '#f59e0baa' };
+  for (const sc of window.SCENES) {
+    const el = document.createElement('span');
+    el.style.cssText = `left:${(sc.from / DURATION) * 100}%;width:${((sc.to - sc.from) / DURATION) * 100}%;background:${colors[sc.kind]}`;
+    el.title = `${sc.kind} ${sc.from.toFixed(2)}–${sc.to.toFixed(2)}s`;
+    scrub.appendChild(el);
+  }
+  const head = document.createElement('i');
+  scrub.appendChild(head);
+  scrub.onclick = e => {
+    const r = scrub.getBoundingClientRect();
+    video.currentTime = ((e.clientX - r.left) / r.width) * DURATION;
+  };
+  addEventListener('keydown', e => {
+    if (e.key === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+    else if (e.key === 'ArrowRight') { video.pause(); video.currentTime = Math.min(DURATION, video.currentTime + (e.shiftKey ? 1 / FPS : 1)); }
+    else if (e.key === 'ArrowLeft') { video.pause(); video.currentTime = Math.max(0, video.currentTime - (e.shiftKey ? 1 / FPS : 1)); }
+    else if (e.key === 'z' || e.key === 'Z' || e.key === 'f' || e.key === 'F') showZones = !showZones;
+  });
+  window.ready.then(() => (function tick() {
+    draw(Math.round(video.currentTime * FPS));
+    head.style.left = `${(video.currentTime / DURATION) * 100}%`;
+    requestAnimationFrame(tick);
+  })());
+}
+</script>
+</body>
+</html>

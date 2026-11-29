@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fango Cut"
+  short_description: "Edit talking-head and screencast videos with HyperFrames, Whisper, and FFmpeg"
+  default_prompt: "Use $fango-cut to scaffold, subtitle, and render this video into the configured output directory."

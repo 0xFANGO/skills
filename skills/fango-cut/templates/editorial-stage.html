@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta id="vp-meta" name="viewport" content="width=1080, initial-scale=1" />
+  <title>fango-cut stage</title>
+  <style>/* FANGO_FONTS */</style>
+  <link rel="stylesheet" href="../themes/warm-grid/float-visual.css" />
+  <style>/* FANGO_THEME */</style>
+  <style id="stage-runtime-css">
+    #preview-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      z-index: 1;
+    }
+    #layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+    }
+    #preview-pip {
+      position: absolute;
+      display: none;
+      z-index: 25;
+      pointer-events: none;
+    }
+    #preview-camera-pip {
+      position: absolute;
+      display: none;
+      z-index: 30;
+      overflow: hidden;
+      border: 3px solid #FBF9F4;
+      box-shadow: 0 14px 34px rgba(27, 26, 24, 0.22), 0 0 0 1px #CBBFA9;
+      pointer-events: none;
+    }
+    #preview-camera-pip img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    /* Universal 16:9 Landscape (1920x1080) runtime support for all themes */
+    html.orient-landscape,
+    body.orient-landscape,
+    body.orient-landscape #stage,
+    body.orient-landscape #preview-bg {
+      width: 1920px !important;
+      height: 1080px !important;
+    }
+    body.orient-landscape .wg-grid-stage {
+      top: 72px !important;
+      bottom: 130px !important;
+      left: 160px !important;
+      right: 160px !important;
+      gap: 24px !important;
+    }
+    body.orient-landscape .wg-grid-title { font-size: 58px !important; }
+    body.orient-landscape .wg-grid-sub { font-size: 28px !important; margin-top: -8px !important; }
+    body.orient-landscape .wg-serif-wrap,
+    body.orient-landscape .wg-pair-wrap { top: 82px !important; }
+    body.orient-landscape .wg-framed-title-wrap { top: 76px !important; }
+    body.orient-landscape .wg-float-kicker { top: 64px !important; }
+    body.orient-landscape .wg-concept-float-card { top: 150px !important; left: 260px !important; right: 260px !important; }
+    body.orient-landscape .wg-concept-float-card.no-kicker { top: 110px !important; }
+    body.orient-landscape .wg-banner-wrap { top: 56px !important; left: 220px !important; right: 220px !important; }
+    body.orient-landscape .wg-corner-card { top: 56px !important; }
+
+    #preview-sub {
+      position: absolute;
+      display: none;
+      z-index: 40;
+      text-align: center;
+      line-height: 1.32;
+      white-space: pre-wrap;
+      word-break: keep-all;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <img id="preview-bg" alt="" />
+    <div id="layer"></div>
+    <img id="preview-pip" alt="" />
+    <div id="preview-camera-pip"><img alt="" /></div>
+    <div id="preview-sub"></div>
+  </div>
+  <script>
+  (() => {
+    let THEME = null;
+    let SCENE_MOD = null;
+    let openingTheme;
+    let EPISODE = null;
+    let SUB_PRESET = null;
+    let ORIENTATION = 'portrait';
+    let CANVAS = { width: 1080, height: 1920, fps: 30 };
+    let DURATION = 10;
+    let LAYOUT = {};
+    let FOCUS_GEOS = {};
+
+    function parseRgb(str) {
+      const m = String(str || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
+    }
+
+    function relLum({ r, g, b }) {
+      const f = v => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    }
+
+    function contrastRatio(fg, bg) {
+      const l1 = relLum(fg);
+      const l2 = relLum(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '#EFEAE0').replace('#', '');
+      const n = parseInt(clean, 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 };
+    }
+
+    function effectiveBg(el, fallbackHex = '#EFEAE0') {
+      let cur = el;
+      while (cur && cur !== document.documentElement) {
+        if (cur.dataset && cur.dataset.qaBg) return hexToRgb(cur.dataset.qaBg);
+        const c = parseRgb(getComputedStyle(cur).backgroundColor);
+        if (c && c.a > 0.75) return c;
+        cur = cur.parentElement;
+      }
+      return hexToRgb(fallbackHex);
+    }
+
+    function boxesIntersect(a, b) {
+      const x1 = Math.max(a.left, b.left);
+      const y1 = Math.max(a.top, b.top);
+      const x2 = Math.min(a.right, b.right);
+      const y2 = Math.min(a.bottom, b.bottom);
+      if (x2 <= x1 || y2 <= y1) return 0;
+      const inter = (x2 - x1) * (y2 - y1);
+      const areaA = Math.max(1, (a.right - a.left) * (a.bottom - a.top));
+      return inter / areaA;
+    }
+
+    function resolveSubPreset(preset) {
+      if (!preset) return null;
+      if (CANVAS.width > CANVAS.height && preset.landscape) {
+        return {
+          ...preset,
+          ...preset.landscape,
+          onLight: preset.landscape.onLight
+            ? { ...(preset.onLight || {}), ...preset.landscape.onLight }
+            : preset.onLight,
+          pipOffset: preset.landscape.pipOffset || preset.pipOffset,
+        };
+      }
+      return preset;
+    }
+
+    function buildSubPresetCss(preset) {
+      const eff = resolveSubPreset(preset);
+      if (!eff) return '';
+      const W = CANVAS.width || 1080;
+      const H = CANVAS.height || 1920;
+      const fs = Math.round(W * (eff.fontSizeRatio || 0.041));
+      const ms = Math.round(fs * (eff.monoScale || 0.94));
+      const sr = eff.strokeWidthRatio === undefined ? 0.0056 : eff.strokeWidthRatio;
+      const sw = sr > 0 ? Math.max(1, Number((W * sr).toFixed(1))) : 0;
+      const yPx = Math.round(H * (eff.yRatio || 0.725));
+      let css = `
+        #preview-sub {
+          top: ${yPx}px;
+          font-family: ${eff.fontFamily};
+          font-weight: ${eff.fontWeight || 700};
+          font-size: ${fs}px;
+          color: ${eff.color || '#FFF9EB'};
+          letter-spacing: ${eff.letterSpacing || '0.03em'};
+          -webkit-text-stroke: ${sw}px ${eff.strokeColor || '#2B221B'};
+          paint-order: stroke fill;
+          text-shadow: ${eff.shadow || '0 4px 14px rgba(20,15,10,0.52)'};
+        }
+        #preview-sub code {
+          font-family: ${eff.monoFamily};
+          font-size: ${ms}px;
+          font-weight: 700;
+        }
+      `;
+      if (eff.onLight) {
+        const lsr = eff.onLight.strokeWidthRatio === undefined ? sr : eff.onLight.strokeWidthRatio;
+        const lsw = lsr > 0 ? Math.max(1, Number((W * lsr).toFixed(1))) : 0;
+        css += `
+          #preview-sub.on-light {
+            color: ${eff.onLight.color || '#2B2520'};
+            -webkit-text-stroke: ${lsw}px ${eff.onLight.strokeColor || 'rgba(255,251,248,0.92)'};
+            text-shadow: ${eff.onLight.shadow || '0 2px 10px rgba(255,251,248,0.88)'};
+          }
+        `;
+      }
+      return css;
+    }
+
+    window.initStage = async function ({
+      themeJson,
+      scenesJs,
+      openingScenesJs,
+      episode,
+      subtitlePreset = null,
+      orientation = 'portrait',
+      canvas = null,
+      layout = null,
+      focusGeometries = {},
+      duration = 10,
+    }) {
+      THEME = themeJson;
+      EPISODE = episode;
+      SUB_PRESET = subtitlePreset;
+      ORIENTATION = orientation || 'portrait';
+      CANVAS = canvas || themeJson?.canvas || { width: 1080, height: 1920, fps: 30 };
+      LAYOUT = layout || themeJson?.layout || {};
+      FOCUS_GEOS = focusGeometries || {};
+      DURATION = Number(duration) > 0 ? Number(duration) : 10;
+
+      const subtitleTop = LAYOUT.subtitleBox?.[1] ?? 0.715;
+      document.documentElement.style.setProperty('--opening-subtitle-inset', `${CANVAS.height * (1 - subtitleTop) + 4}px`);
+      document.documentElement.style.setProperty('--stage-w', `${CANVAS.width}px`);
+      document.documentElement.style.setProperty('--stage-h', `${CANVAS.height}px`);
+      document.documentElement.classList.remove('orient-portrait', 'orient-landscape');
+      document.body.classList.remove('orient-portrait', 'orient-landscape');
+      document.documentElement.classList.add(`orient-${ORIENTATION}`);
+      document.body.classList.add(`orient-${ORIENTATION}`);
+      const vpMeta = document.getElementById('vp-meta');
+      if (vpMeta) vpMeta.setAttribute('content', `width=${CANVAS.width}, initial-scale=1`);
+
+      const subtitleStyle = document.createElement('style');
+      subtitleStyle.textContent = buildSubPresetCss(subtitlePreset);
+      document.head.appendChild(subtitleStyle);
+      async function importScenes(source) {
+        const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+        try { return await import(url); }
+        finally { URL.revokeObjectURL(url); }
+      }
+      SCENE_MOD = await importScenes(scenesJs);
+      openingTheme = openingScenesJs ? await importScenes(openingScenesJs) : SCENE_MOD;
+      await document.fonts.ready;
+      return { templates: SCENE_MOD.listTemplates() };
+    };
+
+    function activeSceneAt(t) {
+      if (!EPISODE?.scenes) return null;
+      for (const sc of EPISODE.scenes) {
+        if (t >= sc.from && t < sc.to) return sc;
+      }
+      return null;
+    }
+
+    function effectiveTemplate(sc) {
+      if (!sc) return null;
+      if (sc.template) return sc.template;
+      if (sc.mode === 'screen-focus') return 'screenFocus';
+      return null;
+    }
+
+    function activeOpeningAt(t) {
+      const opening = EPISODE?.scenes?.[0]?.opening;
+      if (!opening || t < 0 || opening.card?.precomposed === true) return null;
+      const plateVisible = Boolean(opening.titlePlate?.title) && t < 3;
+      const card = opening.card;
+      const cardVisible = Boolean(card && Array.isArray(opening.keyPoints) && opening.keyPoints.length && t >= card.from && t < card.to);
+      return (plateVisible || cardVisible) ? opening : null;
+    }
+
+    window.seek = function (t, preview = null) {
+      const layer = document.getElementById('layer');
+      const bgImg = document.getElementById('preview-bg');
+      const pipImg = document.getElementById('preview-pip');
+      const camPipWrap = document.getElementById('preview-camera-pip');
+      const camPipImg = camPipWrap.querySelector('img');
+      const subEl = document.getElementById('preview-sub');
+
+      const sc = activeSceneAt(t);
+      const idx = sc ? EPISODE.scenes.indexOf(sc) : -1;
+      const tpl = effectiveTemplate(sc);
+      const scForRender = sc && tpl ? { ...sc, template: tpl } : sc;
+      const ctx = {
+        prevScene: idx > 0 ? EPISODE.scenes[idx - 1] : null,
+        nextScene: idx >= 0 && idx < EPISODE.scenes.length - 1 ? EPISODE.scenes[idx + 1] : null,
+        orientation: ORIENTATION,
+        canvas: CANVAS,
+        layout: LAYOUT,
+        focusGeometry: (sc && sc.id && FOCUS_GEOS[sc.id]) ? FOCUS_GEOS[sc.id] : null,
+        episode: EPISODE,
+        duration: DURATION,
+        theme: THEME,
+      };
+      layer.innerHTML = scForRender && scForRender.template ? SCENE_MOD.renderSceneHtml(scForRender, t, ctx) : '';
+      if (typeof SCENE_MOD.renderFrameChromeHtml === 'function') {
+        layer.insertAdjacentHTML('afterbegin', SCENE_MOD.renderFrameChromeHtml(scForRender, t, ctx));
+      }
+
+      const opening = activeOpeningAt(t);
+      if (opening) {
+        const card = opening.card;
+        layer.insertAdjacentHTML('beforeend', openingTheme.renderSceneHtml({
+          template: card?.template || 'floatVisual',
+          from: card?.from ?? 0,
+          to: card?.to ?? 0,
+          opening,
+        }, t, ctx));
+      }
+
+      const W = CANVAS.width;
+      const effSub = resolveSubPreset(SUB_PRESET);
+
+      if (preview) {
+        if (preview.bgUrl && (!sc || sc.mode === 'speaker' || sc.mode === 'chapter-lead' || sc.mode === 'screen-focus')) {
+          bgImg.src = preview.bgUrl;
+          bgImg.style.display = 'block';
+        } else {
+          bgImg.style.display = 'none';
+        }
+
+        if (preview.pipUrl && sc && sc.mode === 'broll-pip' && (sc.pip === 'left' || sc.pip === 'right')) {
+          const spec = (LAYOUT.pip || THEME.layout.pip)[sc.pip];
+          pipImg.src = preview.pipUrl;
+          pipImg.style.display = 'block';
+          pipImg.style.width = `${Math.round(W * spec.w)}px`;
+          pipImg.style.height = 'auto';
+          pipImg.style.left = sc.pip === 'left' ? `${Math.round(W * spec.x)}px` : 'auto';
+          pipImg.style.right = sc.pip === 'right' ? `${Math.round(W * (1 - spec.x - spec.w))}px` : 'auto';
+          pipImg.style.bottom = `${-(spec.bottomBleedPx || 36)}px`;
+        } else {
+          pipImg.style.display = 'none';
+        }
+
+        if (preview.cameraPipUrl && preview.cameraPipDest) {
+          const d = preview.cameraPipDest;
+          camPipImg.src = preview.cameraPipUrl;
+          camPipWrap.style.left = `${Math.round(d.x)}px`;
+          camPipWrap.style.top = `${Math.round(d.y)}px`;
+          camPipWrap.style.width = `${Math.round(d.w)}px`;
+          camPipWrap.style.height = `${Math.round(d.h)}px`;
+          camPipWrap.style.borderRadius = `${d.radius ?? 12}px`;
+          camPipWrap.style.display = 'block';
+        } else {
+          camPipWrap.style.display = 'none';
+        }
+
+        if (preview.subtitleHtml && !preview.hideSubtitle) {
+          if (typeof preview.subtitleTopPx === 'number') subEl.style.top = `${Math.round(preview.subtitleTopPx)}px`;
+          else if (effSub) subEl.style.top = `${Math.round(CANVAS.height * (effSub.yRatio || 0.725))}px`;
+          subEl.innerHTML = preview.subtitleHtml;
+          subEl.style.display = 'block';
+          const isLight = Boolean(preview.isLight ?? (sc && (typeof sc.lightBg === 'boolean' ? sc.lightBg : sc.mode === 'broll-full')));
+          subEl.classList.toggle('on-light', Boolean(isLight && effSub?.onLight));
+          if (ORIENTATION === 'portrait' && sc?.mode === 'broll-pip' && sc.pip === 'left') {
+            subEl.style.left = `${Math.round(W * 0.34)}px`;
+            subEl.style.right = `${Math.round(W * 0.05)}px`;
+          } else if (ORIENTATION === 'portrait' && sc?.mode === 'broll-pip' && sc.pip === 'right') {
+            subEl.style.left = `${Math.round(W * 0.05)}px`;
+            subEl.style.right = `${Math.round(W * 0.34)}px`;
+          } else {
+            subEl.style.left = `${Math.round(W * 0.06)}px`;
+            subEl.style.right = `${Math.round(W * 0.06)}px`;
+          }
+        } else {
+          subEl.style.display = 'none';
+        }
+      } else {
+        bgImg.style.display = 'none';
+        pipImg.style.display = 'none';
+        camPipWrap.style.display = 'none';
+        subEl.style.display = 'none';
+      }
+
+      return sc ? { id: sc.id, mode: sc.mode, template: tpl } : null;
+    };
+
+    window.__qaAudit = function (t) {
+      window.seek(t, null);
+      const sc = activeSceneAt(t);
+      const issues = [];
+      const tpl = effectiveTemplate(sc);
+      const opening = activeOpeningAt(t);
+      const hasFrameChrome = typeof SCENE_MOD?.renderFrameChromeHtml === 'function' && ORIENTATION === 'portrait' && EPISODE?.frameChrome !== false;
+      if (!sc || (!tpl && !opening && !hasFrameChrome)) return { t, scene: sc?.id || null, issues };
+
+      const layer = document.getElementById('layer');
+      const W = CANVAS.width;
+      const H = CANVAS.height;
+      const subRatio = LAYOUT.subtitleBox || THEME.layout.subtitleBox || [0.055, 0.715, 0.945, 0.815];
+      const subZone = {
+        left: W * subRatio[0],
+        top: H * subRatio[1],
+        right: W * subRatio[2],
+        bottom: H * subRatio[3],
+      };
+
+      let camPipZone = null;
+      if (ORIENTATION === 'landscape' && EPISODE?.cameraPip && sc.keepPip !== false) {
+        const d = EPISODE.cameraPip.dest || LAYOUT.cameraPip;
+        if (d) {
+          camPipZone = { left: d.x, top: d.y, right: d.x + d.w, bottom: d.y + d.h };
+        }
+      }
+
+      if (opening && opening.titlePlate?.title && t >= 0 && t < 3) {
+        const plate = layer.querySelector('.wg-opening-title');
+        const rect = plate?.getBoundingClientRect();
+        if (plate?.querySelector('span')?.textContent !== opening.titlePlate.episode ||
+            plate?.querySelector('strong')?.textContent !== opening.titlePlate.title ||
+            !rect || !rect.width || !rect.height || rect.left >= W / 2 || rect.top >= H / 2) {
+          issues.push({ kind: 'opening-title-missing-or-misplaced', scene: sc.id, t });
+        }
+      }
+      if (opening?.card && opening.card.precomposed !== true && t >= opening.card.from && t < opening.card.to) {
+        const rows = [...layer.querySelectorAll('.wg-points li')].map(el => el.textContent);
+        if (rows.length !== opening.keyPoints.length || rows.some((row, i) => row !== opening.keyPoints[i].text.trim())) {
+          issues.push({ kind: 'opening-points-missing', scene: sc.id, t });
+        }
+      }
+
+      const cards = layer.querySelectorAll('[data-qa="card"], .ez-speaker-plate, .ez-ls-chap, .ez-ls-slip, .ez-ls-step-card');
+      const seenCards = new Set();
+      for (const el of cards) {
+        if (seenCards.has(el)) continue;
+        seenCards.add(el);
+        const st = getComputedStyle(el);
+        if (parseFloat(st.opacity) < 0.05) continue;
+        const r = el.getBoundingClientRect();
+        if (r.left < 12 || r.right > W - 12 || r.top < 12 || r.bottom > H - 12) {
+          issues.push({ kind: 'viewport-clip', scene: sc.id, t, rect: { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) } });
+        }
+        const hasOverhang = Boolean(el.querySelector('[data-qa-overhang="true"]'));
+        let hasOverflow = false;
+        if (!hasOverhang) {
+          hasOverflow = el.scrollWidth > el.clientWidth + 4 || el.scrollHeight > el.clientHeight + 4;
+        } else {
+          for (const ch of el.children) {
+            if (ch.dataset && ch.dataset.qaOverhang === 'true') continue;
+            const cr = ch.getBoundingClientRect();
+            if (cr.right > r.right + 4 || cr.bottom > r.bottom + 4 || ch.scrollWidth > ch.clientWidth + 4) {
+              hasOverflow = true;
+              break;
+            }
+          }
+        }
+        if (hasOverflow) {
+          issues.push({ kind: 'overflow', scene: sc.id, t, text: el.textContent.trim().slice(0, 40) });
+        }
+        if (boxesIntersect(r, subZone) > (el.classList.contains('wg-points') ? 0 : 0.05)) {
+          issues.push({ kind: 'subtitle-collision', scene: sc.id, t, rect: { b: Math.round(r.bottom), subTop: Math.round(subZone.top) } });
+        }
+        if (camPipZone && boxesIntersect(r, camPipZone) > 0.05) {
+          issues.push({ kind: 'camera-pip-collision', scene: sc.id, t, rect: { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) } });
+        }
+      }
+
+      const minFontSize = LAYOUT.minFontSize ?? (ORIENTATION === 'landscape' ? 14 : 26);
+      const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+      const checked = new Set();
+      let node;
+      while ((node = walker.nextNode())) {
+        const txt = (node.nodeValue || '').trim();
+        if (!txt) continue;
+        const el = node.parentElement;
+        if (!el || checked.has(el)) continue;
+        checked.add(el);
+        let vis = true;
+        let decorative = false;
+        for (let cur = el; cur && cur !== layer; cur = cur.parentElement) {
+          if (cur.dataset && cur.dataset.qaDecorative === 'true') { decorative = true; break; }
+          if (parseFloat(getComputedStyle(cur).opacity) < 0.12) { vis = false; break; }
+        }
+        if (!vis || decorative) continue;
+        const st = getComputedStyle(el);
+        const fs = parseFloat(st.fontSize);
+        if (fs < minFontSize) {
+          issues.push({ kind: 'font-too-small', scene: sc.id, t, fontSize: fs, minFontSize, text: txt.slice(0, 30) });
+        }
+        const fg = parseRgb(st.color);
+        const bg = effectiveBg(el, THEME.palette.paper);
+        if (fg && bg) {
+          const ratio = contrastRatio(fg, bg);
+          const minRatio = fs >= (ORIENTATION === 'landscape' ? 28 : 42) ? 3.0 : 4.5;
+          if (ratio < minRatio) {
+            issues.push({ kind: 'low-contrast', scene: sc.id, t, ratio: Number(ratio.toFixed(2)), minRatio, text: txt.slice(0, 30) });
+          }
+        }
+      }
+
+      return { t, scene: sc.id, issues };
+    };
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+{
+  "$comment": "Standardized vertical talking-head episode template (framed-ip + studio-warm bokeh + framed-editorial restrained audio). Scaffold with: node scripts/init-talking-head.mjs <talk.mp4> --out-dir <episode-dir>",
+  "title": "在这里写 14~18 字以内的主标题",
+  "theme": "framed-ip",
+  "orientation": "portrait",
+  "palette": "Y1",
+  "beauty": "natural",
+  "autoReframe": true,
+  "backgroundBokeh": true,
+  "backgroundStyle": "studio-warm",
+  "handle": "@yourhandle",
+  "cta": "关注不走丢",
+  "video": "./talk.mp4",
+  "transcript": "./transcript.json",
+  "fixes": "./fixes.json",
+  "audio": {
+    "mood": "workflow",
+    "bgmEnterAt": 2.2,
+    "bgmFadeInSec": 0.85,
+    "bgmFadeOutSec": 1.4,
+    "bgmUnderVoiceDb": -15.5,
+    "duckingDb": 4.0,
+    "autoMuteOnBeats": true,
+    "sfxPack": "framed-editorial",
+    "sfxDensity": "normal",
+    "sfxMasterGainDb": -1.5,
+    "targetLufs": -14,
+    "truePeakDb": -1.5
+  },
+  "scenes": [
+    {
+      "id": "S01",
+      "from": 0,
+      "to": 2.5,
+      "mode": "speaker",
+      "note": "开场钩子：前 1.8~2.5s 干声抓耳，第一句话说完后 BGM 渐入"
+    },
+    {
+      "id": "S02",
+      "from": 2.5,
+      "to": 14.5,
+      "mode": "speaker",
+      "note": "正文主讲保持统一干净的 framed 画框，不强插多余花哨模板"
+    },
+    {
+      "id": "S03",
+      "from": 14.5,
+      "to": 17.5,
+      "mode": "speaker",
+      "template": "frostedBeat",
+      "num": "01.",
+      "title": "",
+      "bgmPause": true,
+      "note": "唯一真实转折点：抽停音乐 0.85s + 毡锤钢琴点睛；若需小标题必须取自说话原话，不写 AI 空洞总结"
+    },
+    {
+      "id": "S04",
+      "from": 17.5,
+      "to": 33.0,
+      "mode": "speaker",
+      "note": "回到稳定口播画框，如有真实演示截图再按需换 splitStage"
+    },
+    {
+      "id": "S05",
+      "from": 33.0,
+      "to": 36.0,
+      "mode": "speaker",
+      "template": "irisSignoff",
+      "handle": "@yourhandle",
+      "cta": "下期见",
+      "note": "全片真正收尾时使用虹膜收束 + 音乐自然淡出"
+    }
+  ]
+}

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Isometric Infographic — 一个 AI Agent 的 4 块积木</title>
+<style>
+  @font-face { font-family: 'SansCN'; src: url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype'); font-weight: 700; }
+  @font-face { font-family: 'MonoCN'; src: url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #F4EFE7; }
+  canvas { display: block; width: 1280px; height: 720px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script type="module">
+import { clamp, lerp, seg, ss, eo, eio, back, spring } from '/motion.js';
+
+const W = 1280, H = 720;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+window.DUR = 7.5;
+window.READY = false;
+
+const BG = '#F4EFE7';
+const INK = '#26232A';
+
+function hexToRgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function mixCol(h1, h2, u) {
+  const a = hexToRgb(h1), b = hexToRgb(h2);
+  return `rgb(${Math.round(lerp(a[0], b[0], u))},${Math.round(lerp(a[1], b[1], u))},${Math.round(lerp(a[2], b[2], u))})`;
+}
+// Derive Monument-Valley three flat tones from one base hue (top +20% warm white, left base, right +24% cool dark)
+function tri(baseHex) {
+  return {
+    top: mixCol(baseHex, '#FFFBF4', 0.22),
+    left: baseHex,
+    right: mixCol(baseHex, '#231A2C', 0.26),
+    raw: baseHex,
+  };
+}
+
+const HUE = {
+  plinth: tri('#DDD4C6'),
+  strata: tri('#B9AC9A'),
+  hub:    tri('#474C59'),
+  llm:    tri('#3D7CD6'), // Blue: LLM Brain
+  mem:    tri('#E6A637'), // Amber: Memory
+  tool:   tri('#2C9A86'), // Teal: Tools
+  skill:  tri('#E56A43'), // Coral: Skills
+};
+
+// Faint isometric dot lattice backdrop (pre-baked)
+const bgCv = document.createElement('canvas');
+bgCv.width = W; bgCv.height = H;
+{
+  const g = bgCv.getContext('2d');
+  g.fillStyle = BG;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(38, 35, 42, 0.08)';
+  const sp = 36;
+  for (let row = -2; row < H / (sp * 0.5) + 4; row++) {
+    for (let col = -2; col < W / (sp * 0.866) + 4; col++) {
+      const x = col * sp * 0.866 + (row % 2 ? sp * 0.433 : 0);
+      const y = row * sp * 0.5;
+      g.beginPath(); g.arc(x, y, 1.3, 0, Math.PI * 2); g.fill();
+    }
+  }
+}
+
+// True isometric orthographic projection (no perspective!)
+const COS30 = Math.cos(Math.PI / 6);
+function iso(x, y, z, cx = 640, cy = 418, k = 1.95) {
+  return [
+    cx + (x - y) * COS30 * k,
+    cy + ((x + y) * 0.5 - z) * k,
+  ];
+}
+
+// Queue of depth-sorted isometric items (painter's order by x+y+z!)
+let queue = [];
+function qBox(x, y, z, dx, dy, dz, palette, { bias = 0, topDetail = null } = {}) {
+  const depth = (x + dx * 0.5) + (y + dy * 0.5) + (z + dz * 0.1) + bias;
+  queue.push({
+    depth,
+    draw: (cx, cy, k) => {
+      const P = (ax, ay, az) => iso(x + ax, y + ay, z + az, cx, cy, k);
+      const p000 = P(0, 0, 0), p100 = P(dx, 0, 0), p110 = P(dx, dy, 0), p010 = P(0, dy, 0);
+      const p001 = P(0, 0, dz), p101 = P(dx, 0, dz), p111 = P(dx, dy, dz), p011 = P(0, dy, dz);
+
+      const face = (pts, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fill();
+      };
+      // NO outlines on solids — pure Monument-Valley three-tone separation!
+      face([p010, p110, p111, p011], palette.left);
+      face([p100, p110, p111, p101], palette.right);
+      face([p001, p101, p111, p011], palette.top);
+
+      if (topDetail) topDetail(P, dx, dy, dz);
+    },
+  });
+}
+
+// Isometric world-space polyline route (ink/accent dashed line)
+function isoRoute(worldPts, prog, { color = INK, lw = 3.5, dash = null, cx = 640, cy = 418, k = 1.95 } = {}) {
+  if (prog <= 0) return;
+  const pts = worldPts.map(([x, y, z]) => iso(x, y, z, cx, cy, k));
+  const lens = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lens.push(total);
+  }
+  const target = total * clamp(prog);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    if (lens[i] <= target) ctx.lineTo(pts[i][0], pts[i][1]);
+    else {
+      const u = (target - lens[i - 1]) / (lens[i] - lens[i - 1] || 1);
+      ctx.lineTo(lerp(pts[i - 1][0], pts[i][0], u), lerp(pts[i - 1][1], pts[i][1], u));
+      break;
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Travelling glowing data pulse along world polyline
+function isoPulse(worldPts, u, color, cx = 640, cy = 418, k = 1.95) {
+  if (u <= 0 || u >= 1) return;
+  const pts = worldPts.map(([x, y, z]) => iso(x, y, z, cx, cy, k));
+  const lens = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lens.push(total);
+  }
+  const target = total * u;
+  let px = pts[0][0], py = pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (lens[i] >= target) {
+      const f = (target - lens[i - 1]) / (lens[i] - lens[i - 1] || 1);
+      px = lerp(pts[i - 1][0], pts[i][0], f);
+      py = lerp(pts[i - 1][1], pts[i][1], f);
+      break;
+    }
+  }
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(px, py, 7.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#FFFDF8';
+  ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// Infographic Label Pin: dot -> vertical -> horizontal rule -> text with ground halo
+function labelPin(sx, sy, { dirX = 1, riseY = -56, armX = 130, title, sub, chipCol, prog = 1 } = {}) {
+  if (prog <= 0) return;
+  const pLine = eo(seg(prog, 0.0, 0.65));
+  const pTxt = eo(seg(prog, 0.45, 1.0));
+  const midY = sy + riseY;
+  const endX = sx + dirX * armX;
+
+  ctx.save();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Vertical + Horizontal leader
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  if (pLine < 0.5) {
+    ctx.lineTo(sx, lerp(sy, midY, pLine * 2));
+  } else {
+    ctx.lineTo(sx, midY);
+    ctx.lineTo(lerp(sx, endX, (pLine - 0.5) * 2), midY);
+  }
+  ctx.stroke();
+
+  // Anchor dot
+  ctx.fillStyle = BG;
+  ctx.beginPath(); ctx.arc(sx, sy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  if (pTxt > 0) {
+    ctx.globalAlpha = pTxt;
+    const align = dirX > 0 ? 'left' : 'right';
+    const tx = endX + dirX * 14;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+
+    // Colour chip dot
+    ctx.fillStyle = chipCol;
+    ctx.beginPath();
+    ctx.arc(endX + dirX * 2, midY, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ground-colour halo behind text so it reads over any edge
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = BG;
+    ctx.font = '700 24px SansCN, sans-serif';
+    ctx.strokeText(title, tx, midY - 2);
+    ctx.fillStyle = INK;
+    ctx.fillText(title, tx, midY - 2);
+
+    ctx.font = '700 16px MonoCN, SansCN, sans-serif';
+    ctx.strokeText(sub, tx, midY + 26);
+    ctx.fillStyle = '#6B635B';
+    ctx.fillText(sub, tx, midY + 26);
+  }
+  ctx.restore();
+}
+
+// Drop + 18% landing squash physics (motion only, NO ghost alpha!)
+function dropAnim(t, t0, dur = 0.62) {
+  const dt = t - t0;
+  if (dt < 0) return null;
+  const u = clamp(dt / dur);
+  if (u < 0.65) {
+    // Falling with gravity ease-in
+    const f = u / 0.65;
+    return { zOff: lerp(155, 0, f * f), hScale: 1.0 + f * 0.08 };
+  }
+  // Landing squash (~18%) and spring settle!
+  const s = (u - 0.65) / 0.35;
+  const squash = Math.sin(s * Math.PI * 1.5) * Math.exp(-s * 3.5) * 0.18;
+  return { zOff: 0, hScale: 1.0 - squash };
+}
+
+function render(t) {
+  ctx.drawImage(bgCv, 0, 0);
+
+  // Subtle log zoom pull-back at the end to reveal full infographic
+  const pull = eio(seg(t, 5.8, 6.8));
+  const k = lerp(1.74, 1.66, pull);
+  const cx = 640, cy = lerp(420, 412, pull);
+
+  // --- SOFT FLOATING BOARD SHADOW ON GROUND ---
+  const pBoard = eo(seg(t, 0.0, 0.65));
+  const bZ = lerp(-24, 0, pBoard);
+  {
+    const sPts = [
+      iso(-135, -135, -36, cx, cy + 28, k),
+      iso(135, -135, -36, cx, cy + 28, k),
+      iso(135, 135, -36, cx, cy + 28, k),
+      iso(-135, 135, -36, cx, cy + 28, k),
+    ];
+    ctx.save();
+    ctx.filter = 'blur(18px)';
+    ctx.fillStyle = 'rgba(38, 30, 44, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(sPts[0][0], sPts[0][1]);
+    for (let i = 1; i < 4; i++) ctx.lineTo(sPts[i][0], sPts[i][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // --- BUILD DEPTH-SORTED WORLD QUEUE ---
+  queue = [];
+
+  // 1) Floating Diorama Plinth with 2 visible soil/system strata
+  qBox(-136, -136, bZ - 26, 272, 272, 12, HUE.strata, { bias: -400 });
+  qBox(-136, -136, bZ - 14, 272, 272, 14, HUE.plinth, { bias: -300 });
+
+  // 2) Central AGENT Core Hub (rises from plinth at t=0.45..0.95s)
+  const hubH = 26 * back(seg(t, 0.45, 0.98), 1.3);
+  if (hubH > 1) {
+    qBox(-32, -32, bZ, 64, 64, hubH, HUE.hub, {
+      topDetail: (P, dx, dy, dz) => {
+        const m = P(dx * 0.5, dy * 0.5, dz);
+        ctx.fillStyle = '#FFFDF8';
+        ctx.font = '700 16px MonoCN, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('AGENT', m[0], m[1]);
+      },
+    });
+  }
+
+  // 3) Four Modular Agent Blocks dropping in rhythm!
+  const blocks = [
+    {
+      id: 'llm', tDrop: 0.95, x: -112, y: -112, dx: 64, dy: 64, dz: 56, hue: HUE.llm,
+      tag: 'LLM', title: '01 · LLM 大脑', sub: '推理规划 · 生成代码',
+      pinDir: -1, pinRise: -14, pinArm: 145, anchorOff: [0.15, 0.5],
+      route: [[-80, -48, 2], [-80, 0, 2], [-32, 0, 2]],
+    },
+    {
+      id: 'mem', tDrop: 1.90, x: 48, y: -112, dx: 64, dy: 64, dz: 44, hue: HUE.mem,
+      tag: 'MEM', title: '02 · Memory 记忆', sub: '上下文窗口 · 历史存档',
+      pinDir: 1, pinRise: -54, pinArm: 76, anchorOff: [0.85, 0.25],
+      route: [[48, -80, 2], [0, -80, 2], [0, -32, 2]],
+    },
+    {
+      id: 'tool', tDrop: 2.85, x: -112, y: 48, dx: 64, dy: 64, dz: 48, hue: HUE.tool,
+      tag: 'TOOL', title: '03 · Tools 工具', sub: '读写文件 · 终端 · 浏览器',
+      pinDir: -1, pinRise: 20, pinArm: 68, anchorOff: [0.15, 0.8],
+      route: [[-48, 80, 2], [0, 80, 2], [0, 32, 2]],
+    },
+    {
+      id: 'skill', tDrop: 3.80, x: 48, y: 48, dx: 64, dy: 64, dz: 52, hue: HUE.skill,
+      tag: 'SKILL', title: '04 · Skills 规矩', sub: '工作流手册 · 防止乱改',
+      pinDir: 1, pinRise: 30, pinArm: 148, anchorOff: [0.85, 0.8],
+      route: [[80, 48, 2], [80, 0, 2], [32, 0, 2]],
+    },
+  ];
+
+  // Draw dashed target footprints on plinth slightly BEFORE each block drops!
+  // Flush plinth first so routes & footprints sit cleanly on top of plinth, beneath blocks!
+  const plinthItems = queue.splice(0, 2);
+  plinthItems.sort((a, b) => a.depth - b.depth).forEach(it => it.draw(cx, cy, k));
+
+  // Footprints + Isometric Routes on plinth top surface (z = bZ + 1)
+  blocks.forEach((b, idx) => {
+    const pFoot = eo(seg(t, b.tDrop - 0.35, b.tDrop));
+    if (pFoot > 0) {
+      const fp = [
+        [b.x, b.y, bZ + 0.5], [b.x + b.dx, b.y, bZ + 0.5],
+        [b.x + b.dx, b.y + b.dy, bZ + 0.5], [b.x, b.y + b.dy, bZ + 0.5],
+        [b.x, b.y, bZ + 0.5],
+      ];
+      isoRoute(fp, pFoot, { color: 'rgba(38,35,42,0.35)', lw: 2, dash: [6, 6], cx, cy, k });
+    }
+    // Connecting data route lights up right after block lands!
+    const pRoute = eo(seg(t, b.tDrop + 0.55, b.tDrop + 1.05));
+    if (pRoute > 0) {
+      isoRoute(b.route, pRoute, { color: b.hue.raw, lw: 4.5, cx, cy, k });
+    }
+  });
+
+  // Queue the 4 blocks + hub in true painter's order!
+  blocks.forEach(b => {
+    const anim = dropAnim(t, b.tDrop);
+    if (!anim) return;
+    const hNow = b.dz * anim.hScale;
+    const zNow = bZ + anim.zOff;
+    qBox(b.x, b.y, zNow, b.dx, b.dy, hNow, b.hue, {
+      topDetail: (P, dx, dy, dz) => {
+        // Subtle isometric raised cap detail + clean monospace tag
+        const m = P(dx * 0.5, dy * 0.5, dz);
+        ctx.fillStyle = '#FFFDF8';
+        ctx.font = '700 18px MonoCN, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(b.tag, m[0], m[1]);
+      },
+    });
+  });
+
+  queue.sort((a, b) => a.depth - b.depth).forEach(it => it.draw(cx, cy, k));
+
+  // Travelling energy pulses converging into central AGENT hub after t=4.65s!
+  if (t >= 4.65) {
+    blocks.forEach((b, idx) => {
+      const u = ((t - 4.65) * 0.85 + idx * 0.25) % 1.0;
+      isoPulse(b.route, u, b.hue.raw, cx, cy, k);
+    });
+    // Pulsing tracking ring around central AGENT hub
+    const hubTop = iso(0, 0, bZ + hubH, cx, cy, k);
+    const pulse = (t * 1.4) % 1;
+    ctx.save();
+    ctx.globalAlpha = (1 - pulse) * 0.7;
+    ctx.strokeStyle = HUE.skill.raw;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(hubTop[0], hubTop[1] + 6, 36 + pulse * 48, 20 + pulse * 26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- INFOGRAPHIC LABEL PINS (pointing outwards into clean margins, ZERO overlap!) ---
+  blocks.forEach(b => {
+    const pPin = seg(t, b.tDrop + 0.45, b.tDrop + 1.05);
+    if (pPin <= 0) return;
+    const [ax, ay] = b.anchorOff || [0.5, 0.5];
+    const anchor = iso(b.x + b.dx * ax, b.y + b.dy * ay, bZ + b.dz, cx, cy, k);
+    labelPin(anchor[0], anchor[1] - 4, {
+      dirX: b.pinDir,
+      riseY: b.pinRise,
+      armX: b.pinArm,
+      title: b.title,
+      sub: b.sub,
+      chipCol: b.hue.raw,
+      prog: pPin,
+    });
+  });
+
+  // --- TOP-LEFT EDITORIAL TITLE + BOTTOM-RIGHT LEGEND CARD ---
+  ctx.save();
+  ctx.globalAlpha = eo(seg(t, 0.05, 0.55));
+  ctx.fillStyle = INK;
+  ctx.font = '700 34px SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('一个 AI Agent 的 4 块积木', 44, 34);
+  ctx.fillStyle = '#756C63';
+  ctx.font = '700 17px MonoCN, SansCN, sans-serif';
+  ctx.fillText('AGENT ARCHITECTURE  ·  LLM + MEMORY + TOOLS + SKILLS', 44, 80);
+  ctx.restore();
+
+  // Bottom summary pill (slides in at t=5.55s)
+  const pLeg = eo(seg(t, 5.55, 6.25));
+  if (pLeg > 0) {
+    const ly = lerp(740, 636, pLeg);
+    ctx.save();
+    ctx.fillStyle = '#FFFDF9';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.roundRect(352, ly, 576, 54, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = HUE.skill.raw;
+    ctx.fillRect(368, ly + 17, 18, 18);
+    ctx.fillStyle = INK;
+    ctx.font = '700 22px SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('模型只是大脑 · 装上工具和规矩才算 Agent', 400, ly + 28);
+    ctx.restore();
+  }
+}
+
+window.render = render;
+document.fonts.ready.then(() => {
+  render(0);
+  window.READY = true;
+});
+</script>
+</body>
+</html>

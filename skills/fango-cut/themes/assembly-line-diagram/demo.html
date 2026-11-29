@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>EP07 Assembly-Line Diagram — 单 AI 直连 vs 多角色传话</title>
+<style>
+  @font-face { font-family: 'SansCN'; src: url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype'); font-weight: 700; }
+  @font-face { font-family: 'MonoCN'; src: url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #F2ECE0; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+import { clamp, lerp, seg, ss, eo, eio, back, spring, mulberry } from '/motion.js';
+
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+window.DUR = 7.5;
+window.READY = false;
+
+const C = {
+  paper: '#F2ECE0',
+  ink: '#1D2030',
+  ground: '#24345A',
+  groundDark: '#192440',
+  wall: '#FBF7EE',
+  body: '#EE9F87',
+  teal: '#2E8D87',
+  tealL: '#7ED0CA',
+  ochre: '#F3B23A',
+  ochreL: '#FCE09B',
+  red: '#E04A2F',
+  redL: '#F7A18E',
+  shadow: '#D5CBB9',
+  shadowDark: '#141D35',
+  steel: '#8A96AC',
+};
+
+const grainCv = document.createElement('canvas');
+grainCv.width = W; grainCv.height = H;
+{
+  const g = grainCv.getContext('2d');
+  const r = mulberry(7072026);
+  for (let i = 0; i < 6000; i++) {
+    const x = r() * W, y = r() * H;
+    g.fillStyle = `rgba(30, 26, 20, ${0.018 + r() * 0.028})`;
+    g.fillRect(x, y, 2, 2);
+  }
+  g.strokeStyle = 'rgba(110, 96, 78, 0.04)';
+  g.lineWidth = 1;
+  for (let i = 0; i < 280; i++) {
+    const x = r() * W, y = r() * H, a = r() * Math.PI * 2, l = 8 + r() * 18;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+}
+
+const MX = 1.6, MY = 1.3;
+
+function rRect(x, y, w, h, r, { fill, stroke = C.ink, lw = 3.5, shadow = null, shOx = 6, shOy = 6, misreg = true } = {}) {
+  if (shadow) {
+    ctx.fillStyle = shadow;
+    ctx.beginPath();
+    ctx.roundRect(x + shOx, y + shOy, w, h, r);
+    ctx.fill();
+  }
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x + (misreg ? MX : 0), y + (misreg ? MY : 0), w, h, r);
+    ctx.fill();
+  }
+  if (stroke && lw > 0) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.stroke();
+  }
+}
+
+function drawPipe(pts, width, col, colHi, { dashOffset = null, flowDotCol = null } = {}) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const trace = (ox = 0, oy = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] + ox, pts[0][1] + oy);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] + ox, pts[i][1] + oy);
+    ctx.stroke();
+  };
+  ctx.strokeStyle = C.ink; ctx.lineWidth = width + 7; trace();
+  ctx.strokeStyle = col; ctx.lineWidth = width; trace(MX * 0.5, MY * 0.5);
+  ctx.strokeStyle = colHi; ctx.lineWidth = Math.max(3, width * 0.22); trace(-width * 0.18, -width * 0.18);
+  if (dashOffset !== null && flowDotCol) {
+    ctx.strokeStyle = flowDotCol;
+    ctx.lineWidth = Math.max(4, width * 0.32);
+    ctx.setLineDash([10, 18]);
+    ctx.lineDashOffset = dashOffset;
+    trace();
+  }
+  ctx.restore();
+}
+
+function drawFlange(x, y, vertical = true, len = 28) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (!vertical) ctx.rotate(Math.PI / 2);
+  rRect(-5, -len / 2, 10, len, 3, { fill: C.steel, stroke: C.ink, lw: 3, misreg: false });
+  ctx.restore();
+}
+
+function drawBelt(x, y, w, t, speed = 1, active = true) {
+  const h = 22;
+  rRect(x, y, w, h, 11, { fill: C.steel, stroke: C.ink, lw: 3.5, misreg: false });
+  ctx.save();
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2.5;
+  const shift = active ? ((t * 90 * speed) % 24 + 24) % 24 : 0;
+  for (let rx = x + 12 + shift; rx < x + w - 10; rx += 24) {
+    ctx.beginPath(); ctx.moveTo(rx, y + 2); ctx.lineTo(rx, y + 7); ctx.stroke();
+  }
+  const nRoll = Math.max(2, Math.floor((w - 24) / 48));
+  for (let i = 0; i <= nRoll; i++) {
+    const cx = lerp(x + 14, x + w - 14, i / nRoll);
+    const cy = y + h / 2;
+    ctx.fillStyle = C.wall;
+    ctx.beginPath(); ctx.arc(cx, cy, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const ang = active ? t * 4.5 * speed : 0;
+    ctx.beginPath();
+    ctx.moveTo(cx - Math.cos(ang) * 5, cy - Math.sin(ang) * 5);
+    ctx.lineTo(cx + Math.cos(ang) * 5, cy + Math.sin(ang) * 5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawGear(cx, cy, r, teeth, rot, col) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.fillStyle = col;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const rr = i % 2 === 0 ? r + 6 : r - 2;
+    const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = C.wall;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawWorker(x, y, { scale = 1, coat = C.wall, cap = C.teal, armL = -0.4, armR = 0.4, stopSign = false, flagText = null } = {}) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(-6, -24); ctx.lineTo(-8, 0);
+  ctx.moveTo(6, -24); ctx.lineTo(8, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = coat;
+  ctx.beginPath(); ctx.roundRect(-13, -52, 26, 30, 6); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#F7DFC4';
+  ctx.beginPath(); ctx.arc(0, -64, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = cap;
+  ctx.beginPath(); ctx.arc(0, -66, 11, Math.PI, 0); ctx.lineTo(15, -66); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(-12, -46); ctx.lineTo(-12 + Math.cos(armL) * 20, -46 + Math.sin(armL) * 20);
+  ctx.stroke();
+
+  const rx = 12 + Math.cos(armR) * 22, ry = -46 + Math.sin(armR) * 22;
+  ctx.beginPath(); ctx.moveTo(12, -46); ctx.lineTo(rx, ry); ctx.stroke();
+
+  if (stopSign) {
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx, ry - 34); ctx.stroke();
+    rRect(rx - 28, ry - 62, 56, 30, 6, { fill: C.red, stroke: C.ink, lw: 3, misreg: false });
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 15px MonoCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('STOP', rx, ry - 47);
+  }
+  if (flagText) {
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx, ry - 30); ctx.stroke();
+    // Shift flag slightly left so it stays strictly inside Room C!
+    rRect(rx - 64, ry - 58, 92, 28, 6, { fill: C.red, stroke: C.ink, lw: 2.8, misreg: false });
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 15px SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(flagText, rx - 18, ry - 44);
+  }
+  ctx.restore();
+}
+
+function drawPlaque(x, y, num, en, zh, { filled = true, numCol = C.ochre, pop = 1 } = {}) {
+  ctx.save();
+  ctx.font = '700 22px MonoCN, SansCN, sans-serif';
+  const wEn = ctx.measureText(en).width;
+  ctx.font = '700 24px SansCN, sans-serif';
+  const wZh = ctx.measureText(zh).width;
+  const pw = 62 + wEn + 22 + wZh + 24;
+  const ph = 46;
+
+  rRect(x, y, pw, ph, 6, { fill: C.wall, stroke: C.ink, lw: 3, shadow: C.shadowDark, shOx: 5, shOy: 5, misreg: false });
+
+  ctx.save();
+  ctx.translate(x + 28, y + ph / 2);
+  ctx.scale(pop, pop);
+  ctx.fillStyle = filled ? numCol : C.wall;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = filled && numCol === C.red ? '#FFFDF8' : C.ink;
+  ctx.font = '700 20px MonoCN, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(num), 0, 1);
+  ctx.restore();
+
+  ctx.fillStyle = C.ink;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 21px MonoCN, sans-serif';
+  ctx.fillText(en, x + 54, y + ph / 2 + 1);
+  ctx.fillStyle = '#9E9382';
+  ctx.fillText('|', x + 54 + wEn + 6, y + ph / 2);
+  ctx.fillStyle = C.ink;
+  ctx.font = '700 24px SansCN, sans-serif';
+  ctx.fillText(zh, x + 54 + wEn + 22, y + ph / 2 + 1);
+  ctx.restore();
+}
+
+function drawCrate(cx, cy, label, fill, hiCol, { w = 86, h = 54, rot = 0, badge = null } = {}) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  rRect(-w / 2, -h / 2, w, h, 8, { fill, stroke: C.ink, lw: 3.4, shadow: 'rgba(20,24,42,0.22)', shOx: 4, shOy: 4 });
+  ctx.fillStyle = hiCol;
+  ctx.fillRect(-w / 2 + 6, -h / 2 + 5, w - 12, 7);
+  ctx.fillStyle = fill === C.ochre ? C.ink : '#FFFDF8';
+  ctx.font = '700 21px SansCN, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 0, 5);
+  if (badge) {
+    ctx.fillStyle = '#FFFDF8';
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(w / 2 - 4, -h / 2 + 4, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = fill === C.red ? C.red : C.teal;
+    ctx.font = '700 17px MonoCN, SansCN, sans-serif';
+    ctx.fillText(badge, w / 2 - 4, -h / 2 + 5);
+  }
+  ctx.restore();
+}
+
+function drawClock(cx, cy, r, t, spinSpeed = 1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = C.wall;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (r - 8), Math.sin(a) * (r - 8));
+    ctx.lineTo(Math.cos(a) * (r - 3), Math.sin(a) * (r - 3));
+    ctx.stroke();
+  }
+  const mAng = -Math.PI / 2 + t * 5.2 * spinSpeed;
+  const hAng = -Math.PI / 2 + t * 0.7 * spinSpeed;
+  ctx.strokeStyle = C.red; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(mAng) * (r - 10), Math.sin(mAng) * (r - 10)); ctx.stroke();
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hAng) * (r - 16), Math.sin(hAng) * (r - 16)); ctx.stroke();
+  ctx.fillStyle = C.ink;
+  ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function render(t) {
+  ctx.fillStyle = C.paper;
+  ctx.fillRect(0, 0, W, H);
+
+  // Balanced factory silhouette centered around x=506 (x = 80..932, w = 852, clear of right rail & y > 1360!)
+  const fx = 80, fw = 852;
+
+  // --- GANTRY TITLE SIGN ---
+  const pSign = spring(Math.max(0, t - 0.04), 7.5, 0.42);
+  const signY = lerp(-120, 122, clamp(pSign, -0.2, 1.15));
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 4;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(fx + 108, 0); ctx.lineTo(fx + 108, signY);
+  ctx.moveTo(fx + fw - 108, 0); ctx.lineTo(fx + fw - 108, signY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  rRect(fx + 28, signY, fw - 56, 102, 10, { fill: C.wall, stroke: C.ink, lw: 4.2, shadow: C.shadow, shOx: 8, shOy: 8, misreg: false });
+  rRect(fx + 44, signY + 16, 114, 70, 6, { fill: C.ochre, stroke: C.ink, lw: 3.2, misreg: false });
+  ctx.fillStyle = C.ink;
+  ctx.font = '700 31px MonoCN, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('EP07', fx + 44 + 57, signY + 52);
+
+  ctx.textAlign = 'left';
+  ctx.font = '700 39px SansCN, sans-serif';
+  ctx.fillText('新手别急着搭「AI 团队」', fx + 182, signY + 41);
+  ctx.fillStyle = '#5C5852';
+  ctx.font = '700 22px MonoCN, SansCN, sans-serif';
+  ctx.fillText('WORKFLOW · 单 AI 直连 vs 多角色传话', fx + 182, signY + 80);
+
+  // --- CUT-AWAY FACTORY SILHOUETTE (y = 256..1192) ---
+  const fy = 256, fh = 936;
+  rRect(fx, fy, fw, fh, 30, { fill: C.body, stroke: C.ink, lw: 4.5, shadow: C.shadow, shOx: 12, shOy: 12, misreg: false });
+
+  const gx = fx + 24, gy = fy + 24, gw = fw - 48, gh = fh - 48; // gw = 804
+  rRect(gx, gy, gw, gh, 16, { fill: C.ground, stroke: C.ink, lw: 4, misreg: false });
+
+  // Riveted floor slab at y = 636..670
+  const slabY = 636, slabH = 34;
+  rRect(fx + 10, slabY, fw - 20, slabH, 4, { fill: C.body, stroke: C.ink, lw: 3.8, misreg: false });
+  for (let rx = fx + 44; rx <= fx + fw - 44; rx += 56) {
+    ctx.fillStyle = C.wall; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(rx, slabY + slabH / 2, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  // =========================================================================
+  // FLOOR 1 (y = 280..636): ① DIRECT | 单 AI 直连 (Room widened to 564px -> ZERO text/worker collision!)
+  // =========================================================================
+  const f1RoomX = gx + 120, f1RoomY = gy + 90, f1RoomW = 564, f1RoomH = 224;
+  rRect(fx - 4, f1RoomY + 128, 32, 72, 4, { fill: C.ground, stroke: C.ink, lw: 3.5, misreg: false });
+  rRect(fx + fw - 28, f1RoomY + 128, 32, 72, 4, { fill: C.ground, stroke: C.ink, lw: 3.5, misreg: false });
+
+  rRect(f1RoomX, f1RoomY, f1RoomW, f1RoomH, 12, { fill: C.teal, stroke: C.ink, lw: 4, shadow: C.shadowDark, shOx: 8, shOy: 8 });
+  rRect(f1RoomX + 12, f1RoomY + 12, f1RoomW - 24, f1RoomH - 24, 6, { fill: C.wall, stroke: C.ink, lw: 3, misreg: false });
+  ctx.fillStyle = '#E6DFD1';
+  ctx.fillRect(f1RoomX + 14, f1RoomY + f1RoomH - 34, f1RoomW - 28, 20);
+
+  drawPipe([[f1RoomX + f1RoomW - 4, f1RoomY + 164], [fx + fw + 6, f1RoomY + 164]], 20, C.teal, C.tealL, {
+    dashOffset: -t * 48, flowDotCol: '#FFFDF8',
+  });
+  drawFlange(f1RoomX + f1RoomW + 22, f1RoomY + 164, true, 32);
+
+  drawPipe([[fx - 6, f1RoomY + 164], [f1RoomX + 4, f1RoomY + 164]], 20, C.teal, C.tealL, {
+    dashOffset: -t * 48, flowDotCol: '#FFFDF8',
+  });
+  drawFlange(f1RoomX - 22, f1RoomY + 164, true, 32);
+
+  drawBelt(f1RoomX + 26, f1RoomY + 164, f1RoomW - 52, t, 1.15, true);
+
+  const f1Active = t >= 0.65;
+  const gRot1 = f1Active ? (t - 0.65) * 2.4 : 0;
+  drawGear(f1RoomX + 82, f1RoomY + 78, 28, 8, gRot1, C.ochre);
+  drawGear(f1RoomX + 134, f1RoomY + 100, 20, 7, -gRot1 * 1.25, C.tealL);
+
+  ctx.fillStyle = C.ink;
+  ctx.font = '700 28px SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('1 个主 AI · 直接出活', f1RoomX + 178, f1RoomY + 66);
+  ctx.fillStyle = C.teal;
+  ctx.font = '700 22px SansCN, sans-serif';
+  ctx.fillText('不传话 · 上下文完整', f1RoomX + 178, f1RoomY + 104);
+
+  const leverSwing = f1Active ? Math.sin(t * 4.5) * 0.35 : 0;
+  drawWorker(f1RoomX + 506, f1RoomY + 162, { scale: 0.9, coat: C.wall, cap: C.teal, armL: -2.2 + leverSwing, armR: 0.35 });
+
+  const drawF1Cargo = (tStart) => {
+    const p = seg(t, tStart, tStart + 2.35);
+    if (p <= 0 || p >= 1) return;
+    const cx = lerp(fx + 10, fx + fw - 44, p);
+    const processed = p > 0.56;
+    drawCrate(cx, f1RoomY + 134, processed ? '原型' : '需求', C.teal, C.tealL, {
+      w: 88, h: 52, badge: processed ? '✓' : null,
+    });
+  };
+  drawF1Cargo(0.35);
+  drawF1Cargo(3.55);
+
+  const f1Pop = t >= 0.7 ? spring(t - 0.7, 9, 0.4) : 1;
+  drawPlaque(gx + 20, gy + 22, 1, 'DIRECT', '单 AI 直连', { filled: t >= 0.7, numCol: C.ochre, pop: clamp(f1Pop, 0.85, 1.18) });
+
+  const pF1Done = eo(seg(t, 1.85, 2.35));
+  if (pF1Done > 0) {
+    ctx.save();
+    ctx.globalAlpha = pF1Done;
+    rRect(gx + gw - 214, gy + 24, 194, 44, 8, { fill: C.teal, stroke: C.ink, lw: 3, shadow: C.shadowDark, shOx: 4, shOy: 4, misreg: false });
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 22px SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✓ 快 · 零损耗', gx + gw - 117, gy + 47);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // FLOOR 2 (y = 670..1168): ② RELAY | 3 角色层层传话
+  // =========================================================================
+  const f2Top = slabY + slabH; // 670
+  const rY = f2Top + 138;      // 808
+  const rH = 290;              // 808..1098 (taller rooms -> clean headroom above stacked crates!)
+  const rW = 228;
+  const rXs = [gx + 22, gx + 288, gx + 554]; // gw = 804 -> ends at gx + 782
+
+  const jamStart = 4.35;
+  const isJammed = t >= jamStart;
+  const pReturn = eo(seg(t, 4.55, 5.35));
+  if (pReturn > 0) {
+    ctx.save();
+    ctx.globalAlpha = pReturn;
+    drawPipe([
+      [rXs[2] + rW / 2, rY + 4],
+      [rXs[2] + rW / 2, f2Top + 98],
+      [rXs[0] + rW / 2, f2Top + 98],
+      [rXs[0] + rW / 2, rY + 4],
+    ], 18, C.red, C.redL, { dashOffset: t * 65, flowDotCol: '#FFFDF8' });
+    drawFlange(rXs[1] + rW / 2, f2Top + 98, true, 28);
+    rRect(rXs[1] + 10, f2Top + 76, 208, 42, 8, { fill: C.red, stroke: C.ink, lw: 3, shadow: C.shadowDark, shOx: 4, shOy: 4, misreg: false });
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 21px SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('↺ 返工：重说三遍', rXs[1] + 114, f2Top + 98);
+    ctx.restore();
+  }
+
+  const beltY = rY + 216;
+  drawPipe([[rXs[0] + rW - 4, beltY + 8], [rXs[1] + 4, beltY + 8]], 18, C.ochre, C.ochreL, {
+    dashOffset: isJammed ? 0 : -t * 36, flowDotCol: C.ink,
+  });
+  drawFlange((rXs[0] + rW + rXs[1]) / 2, beltY + 8, true, 28);
+
+  drawPipe([[rXs[1] + rW - 4, beltY + 8], [rXs[2] + 4, beltY + 8]], 18, C.red, C.redL, {
+    dashOffset: isJammed ? 0 : -t * 36, flowDotCol: '#FFFDF8',
+  });
+  drawFlange((rXs[1] + rW + rXs[2]) / 2, beltY + 8, true, 28);
+
+  const stations = [
+    { x: rXs[0], frame: C.ochre, code: 'A', name: '产品 AI', note: '写一长串文档' },
+    { x: rXs[1], frame: C.red,   code: 'B', name: '架构 AI', note: '排期等同步' },
+    { x: rXs[2], frame: C.red,   code: 'C', name: '开发 AI', note: '理解全走样' },
+  ];
+  stations.forEach((st, idx) => {
+    rRect(st.x, rY, rW, rH, 10, { fill: st.frame, stroke: C.ink, lw: 3.8, shadow: C.shadowDark, shOx: 7, shOy: 7 });
+    rRect(st.x + 10, rY + 10, rW - 20, rH - 20, 5, { fill: C.wall, stroke: C.ink, lw: 2.8, misreg: false });
+    ctx.fillStyle = '#E6DFD1';
+    ctx.fillRect(st.x + 12, rY + rH - 30, rW - 24, 18);
+
+    rRect(st.x + 18, rY + 18, 34, 34, 17, { fill: idx === 0 ? C.ochre : C.red, stroke: C.ink, lw: 2.6, misreg: false });
+    ctx.fillStyle = idx === 0 ? C.ink : '#FFFDF8';
+    ctx.font = '700 20px MonoCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(st.code, st.x + 35, rY + 36);
+
+    ctx.fillStyle = C.ink;
+    ctx.font = '700 25px SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(st.name, st.x + 60, rY + 36);
+
+    ctx.fillStyle = '#6B6258';
+    ctx.font = '700 19px SansCN, sans-serif';
+    ctx.fillText(st.note, st.x + 20, rY + 72);
+
+    drawBelt(st.x + 18, beltY, rW - 36, t, idx === 2 && isJammed ? -0.6 : 0.85, !(idx === 1 && isJammed));
+  });
+
+  // Station A
+  const pA = seg(t, 2.35, 3.25);
+  if (pA > 0 && pA < 1) {
+    const cx = lerp(rXs[0] + 34, rXs[0] + rW - 24, pA);
+    const changed = pA > 0.52;
+    drawCrate(cx, beltY - 28, changed ? '改写' : '需求', changed ? C.ochre : C.teal, changed ? C.ochreL : C.tealL, { w: 74, h: 48 });
+  }
+  drawWorker(rXs[0] + 178, beltY - 2, { scale: 0.78, coat: C.wall, cap: C.ochre, armL: -1.6 + Math.sin(t * 7) * 0.4, armR: 0.6 });
+
+  // Station B (clean separation between subtitle at rY+72 and stacked crates at beltY-28 & beltY-76!)
+  const pB = seg(t, 3.20, 4.15);
+  const stopRaised = t >= 3.45;
+  drawWorker(rXs[1] + 162, beltY - 2, {
+    scale: 0.78, coat: C.wall, cap: C.red,
+    armL: -0.5, armR: stopRaised ? -1.45 : 0.4,
+    stopSign: stopRaised,
+  });
+  if (pB > 0) {
+    const bx = lerp(rXs[1] + 34, rXs[1] + 84, clamp(pB * 1.4));
+    drawCrate(bx, beltY - 27, '损耗', C.ochre, C.ochreL, { w: 72, h: 46, rot: isJammed ? -0.04 : 0 });
+    if (t >= 4.25) {
+      const qP = eo(seg(t, 4.25, 4.75));
+      drawCrate(lerp(rXs[1] + 10, rXs[1] + 64, qP), beltY - 76, '排队', C.ochre, C.ochreL, { w: 68, h: 42, rot: 0.06 });
+    }
+  }
+
+  // Station C (worker shifted slightly left so `需求改了?` stays 100% inside Room C!)
+  const pC = seg(t, 3.95, 4.65);
+  if (pC > 0) {
+    const cx = lerp(rXs[2] + 32, rXs[2] + 76, pC);
+    const shake = isJammed ? Math.sin(t * 36) * 2.5 : 0;
+    drawCrate(cx + shake, beltY - 27, '走样', C.red, C.redL, { w: 74, h: 48, badge: '?', rot: isJammed ? 0.07 : 0 });
+  }
+  drawWorker(rXs[2] + 162, beltY - 2, {
+    scale: 0.78, coat: C.wall, cap: C.red,
+    armL: isJammed ? -2.3 + Math.sin(t * 14) * 0.4 : -0.4,
+    armR: isJammed ? -1.2 : 0.4,
+    flagText: isJammed ? '需求改了?' : null,
+  });
+
+  // Blinking ceiling alarm lamp in Station C
+  const lampOn = isJammed && (Math.sin(t * 16) > -0.2);
+  ctx.save();
+  ctx.fillStyle = lampOn ? C.red : '#783B33';
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath(); ctx.arc(rXs[2] + rW - 32, rY + 34, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (lampOn) {
+    ctx.strokeStyle = C.red; ctx.lineWidth = 2.8;
+    for (let k = 0; k < 5; k++) {
+      const a = lerp(-Math.PI * 0.9, -Math.PI * 0.1, k / 4) + Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(rXs[2] + rW - 32 + Math.cos(a) * 17, rY + 34 + Math.sin(a) * 17);
+      ctx.lineTo(rXs[2] + rW - 32 + Math.cos(a) * 24, rY + 34 + Math.sin(a) * 24);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  const f2Pop = t >= 2.4 ? spring(t - 2.4, 9, 0.4) : 1;
+  drawPlaque(gx + 20, f2Top + 18, 2, 'RELAY', '3 角色层层传话', {
+    filled: t >= 2.4,
+    numCol: isJammed ? C.red : C.ochre,
+    pop: clamp(f2Pop, 0.85, 1.18),
+  });
+
+  const clockSpeed = isJammed ? 2.6 : (t > 2.4 ? 1.1 : 0.15);
+  drawClock(gx + gw - 50, f2Top + 46, 29, t, clockSpeed);
+  if (isJammed) {
+    rRect(gx + gw - 248, f2Top + 22, 156, 44, 8, { fill: C.red, stroke: C.ink, lw: 3, shadow: C.shadowDark, shOx: 4, shOy: 4, misreg: false });
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 22px SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✕ 同步翻倍', gx + gw - 170, f2Top + 45);
+  }
+
+  // Bottom Legend Bar inside Floor 2 dark ground
+  const legY = 1134;
+  const legItems = [
+    { x: gx + 32,  c: C.teal,  txt: '原始需求 / 直通原型' },
+    { x: gx + 312, c: C.ochre, txt: '传话改写 / 排队' },
+    { x: gx + 562, c: C.red,   txt: '理解走样 / 返工' },
+  ];
+  legItems.forEach(it => {
+    rRect(it.x, legY - 12, 24, 24, 5, { fill: it.c, stroke: C.ink, lw: 2.6, misreg: false });
+    ctx.fillStyle = C.wall;
+    ctx.font = '700 21px SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(it.txt, it.x + 34, legY + 1);
+  });
+
+  // --- STANDING BOTTOM NAMEPLATE (y = 1222..1326, strictly above y=1360 subtitle line!) ---
+  const pEnd = seg(t, 5.45, 6.25);
+  if (pEnd > 0) {
+    const sc = back(pEnd, 1.35);
+    const ny = 1222, nh = 104;
+    ctx.save();
+    ctx.translate(fx + fw / 2, ny + nh / 2);
+    ctx.scale(sc, sc);
+    ctx.translate(-(fx + fw / 2), -(ny + nh / 2));
+
+    rRect(fx, ny, fw, nh, 12, { fill: C.wall, stroke: C.ink, lw: 4.2, shadow: C.shadow, shOx: 8, shOy: 8, misreg: false });
+    rRect(fx + 14, ny + 14, 14, nh - 28, 4, { fill: C.teal, stroke: C.ink, lw: 2.5, misreg: false });
+
+    ctx.fillStyle = C.ink;
+    ctx.font = '700 37px SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('小项目先用 1 个主 AI · 跑通再加人', fx + 46, ny + 40);
+
+    ctx.fillStyle = '#5C5852';
+    ctx.font = '700 23px SansCN, sans-serif';
+    ctx.fillText('先做一个能点的原型，别把时间全耗在角色传话上', fx + 46, ny + 80);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(grainCv, 0, 0);
+  ctx.restore();
+}
+
+window.render = render;
+document.fonts.ready.then(() => {
+  render(0);
+  window.READY = true;
+});
+</script>
+</body>
+</html>

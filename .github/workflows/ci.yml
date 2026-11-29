@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          node-version: "22"
+      - name: Validate repository structure and manifests
+        run: node scripts/validate-repo.mjs
+
+  fango-cut-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: skills/fango-cut/package-lock.json
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install fango-cut dependencies
+        working-directory: skills/fango-cut
+        run: npm ci
+      - name: Install Playwright Chromium
+        working-directory: skills/fango-cut
+        run: npx playwright-chromium install chromium
+      - name: Run fango-cut unit and QA tests
+        working-directory: skills/fango-cut
+        run: npm test

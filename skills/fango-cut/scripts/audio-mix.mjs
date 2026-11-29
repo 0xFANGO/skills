@@ -1,0 +1,1365 @@
+#!/usr/bin/env node
+// audio-mix.mjs: Automatic music bed + restrained editorial SFX mixer & license QA for fango-cut.
+// Consumes a local audio-library catalog.json (CC0-1.0 / Apache-2.0 / MIT / verified commercial).
+// Enforces:
+//   - Hard rejection of non-commercial / forbidden licenses (CC-BY-NC, BBC RemArc, Apple SLA, etc.)
+//   - Plain A-roll speaker jump cuts receive ZERO SFX
+//   - Restraint-first SFX scheduling (`framed-editorial` <= 5 auto cues/min, >= 0.85s spacing)
+//   - Surgical vocal-pocket EQ + gentle optical sidechain ducking + subtractive muteRanges
+//   - Two-pass linear EBU R128 loudnorm (-14 LUFS portrait, -16 LUFS landscape, TP <= -1.0 dBTP)
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { loadProjectConfig } from './config.mjs';
+
+function resolveDefaultAudioLibraryDir() {
+  try {
+    const cfg = loadProjectConfig();
+    if (cfg.audioLibrary) return cfg.audioLibrary;
+  } catch {
+    // Ignore invalid cwd config during module import; explicit callers can validate separately.
+  }
+  const xdgDefault = join(homedir(), '.local', 'share', 'fango-cut', 'audio-library');
+  if (existsSync(xdgDefault)) return xdgDefault;
+  const legacyDir = join(homedir(), 'LocalServices', 'audio-library');
+  if (existsSync(legacyDir)) return legacyDir;
+  return xdgDefault;
+}
+
+export const DEFAULT_AUDIO_LIBRARY_DIR = resolveDefaultAudioLibraryDir();
+
+export const ALLOWED_LICENSES = new Set([
+  'CC0-1.0',
+  'Apache-2.0',
+  'MIT',
+  'Pixabay Content License',
+  'Sonniss GDC Royalty-Free',
+  'Mixkit Sound Effects Free License',
+]);
+
+export const BLOCKED_LICENSE_RE = /(cc-by-nc|non-?commercial|remarc|apple\s*sla|research-only|wavcaps)/i;
+
+const VALID_SFX_DENSITIES = new Set(['normal', 'minimal', 'off']);
+const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'landscape-screencast', 'off']);
+
+const DEFAULT_MOOD_PRESETS = {
+  workflow: 'focus-tech/lofi-rhodes-boombap-86bpm',
+  default: 'focus-tech/lofi-rhodes-boombap-86bpm',
+  story: 'warm-story/acoustic-warm-bass-84bpm',
+  personal: 'warm-story/acoustic-warm-bass-84bpm',
+  chat: 'warm-story/neosoul-guitar-brush-78bpm',
+  chill: 'warm-story/neosoul-guitar-brush-78bpm',
+  jazz: 'warm-story/cafe-jazz-piano-90bpm',
+  acoustic: 'focus-tech/clean-acoustic-shaker-92bpm',
+  tech: 'focus-tech/warm-synth-pulse-98bpm',
+  deep: 'focus-tech/warm-synth-pulse-98bpm',
+  curious: 'tension-curious/marimba-pluck-inquiry-90bpm',
+  pitfall: 'tension-curious/marimba-pluck-inquiry-90bpm',
+  groove: 'upbeat-groove/rhodes-workbench-96bpm',
+  demo: 'upbeat-groove/rhodes-workbench-96bpm',
+};
+
+const DISCOURAGED_AUTO_BGM = new Set([
+  'upbeat-groove/indie-electro-breeze-108bpm',
+]);
+
+export function sha256File(filePath) {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+export function isCommercialSafeLicense(license) {
+  if (!license || typeof license !== 'string') return false;
+  const trimmed = license.trim();
+  if (!trimmed || BLOCKED_LICENSE_RE.test(trimmed)) return false;
+  return ALLOWED_LICENSES.has(trimmed);
+}
+
+export function loadAudioCatalog(libraryDir = DEFAULT_AUDIO_LIBRARY_DIR) {
+  const libDir = resolve(libraryDir || DEFAULT_AUDIO_LIBRARY_DIR);
+  const catPath = join(libDir, 'catalog.json');
+  if (!existsSync(catPath)) return null;
+  const raw = JSON.parse(readFileSync(catPath, 'utf8'));
+  const bgmById = new Map();
+  for (const item of raw.bgm || []) {
+    if (item?.id) bgmById.set(item.id, item);
+    for (const a of item?.aliases || []) {
+      if (a && !bgmById.has(a)) bgmById.set(a, item);
+    }
+  }
+  const sfxById = new Map();
+  for (const item of raw.sfx || []) {
+    if (item?.id) sfxById.set(item.id, item);
+    for (const a of item?.aliases || []) {
+      if (a && !sfxById.has(a)) sfxById.set(a, item);
+    }
+  }
+  return { libraryDir: libDir, catPath, raw, bgmById, sfxById };
+}
+
+export function normalizeMuteRanges(rawRanges) {
+  const errors = [];
+  const out = [];
+  if (!rawRanges) return { ranges: out, errors };
+  if (!Array.isArray(rawRanges)) {
+    return { ranges: out, errors: ['audio.muteRanges must be an array'] };
+  }
+  for (let i = 0; i < rawRanges.length; i++) {
+    const r = rawRanges[i];
+    let from, to, snap = false;
+    if (Array.isArray(r) && r.length >= 2) {
+      from = Number(r[0]);
+      to = Number(r[1]);
+    } else if (r && typeof r === 'object') {
+      from = Number(r.from);
+      to = Number(r.to);
+      snap = Boolean(r.snap);
+    } else {
+      errors.push(`audio.muteRanges[${i}] must be [from, to] or { from, to }`);
+      continue;
+    }
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to <= from) {
+      errors.push(`audio.muteRanges[${i}] invalid range [${from}, ${to}]`);
+      continue;
+    }
+    out.push({ from, to, snap });
+  }
+  out.sort((a, b) => a.from - b.from);
+  return { ranges: out, errors };
+}
+
+function defaultPackForTheme(themeJson, orientation) {
+  if (orientation === 'landscape') return 'landscape-screencast';
+  if (themeJson?.id === 'framed-ip') return 'framed-editorial';
+  if (themeJson?.id === 'warm-grid') return 'warm-minimal';
+  return 'zine-foley';
+}
+
+export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portrait', { epDir = process.cwd() } = {}) {
+  const errors = [];
+  const epAudio = episode?.audio;
+  if (epAudio === false || epAudio === 'off' || (epAudio && epAudio.enabled === false)) {
+    return {
+      config: { enabled: false },
+      errors,
+    };
+  }
+
+  const explicit = Boolean(epAudio && typeof epAudio === 'object');
+  const rawThemeBase = themeJson?.audio || {};
+  const { portrait: themePortraitAudio, landscape: themeLandscapeAudio, ...themeBase } = rawThemeBase;
+  const themeInlineOrientBase = (orientation === 'landscape' ? themeLandscapeAudio : themePortraitAudio) || {};
+  const orientBase = themeJson?.orientations?.[orientation]?.audio || {};
+  const merged = { ...themeBase, ...themeInlineOrientBase, ...orientBase, ...(epAudio || {}) };
+
+  const libraryDir = merged.libraryDir
+    ? (isAbsolute(merged.libraryDir) ? merged.libraryDir : resolve(epDir, merged.libraryDir))
+    : DEFAULT_AUDIO_LIBRARY_DIR;
+
+  const sfxDensity = merged.sfxDensity ?? (themeJson?.id === 'warm-grid' ? 'minimal' : 'normal');
+  if (!VALID_SFX_DENSITIES.has(sfxDensity)) {
+    errors.push(`audio.sfxDensity "${sfxDensity}" invalid (expected normal|minimal|off)`);
+  }
+
+  const defaultPack = defaultPackForTheme(themeJson, orientation);
+  const sfxPack = merged.sfxPack === false ? 'off' : (merged.sfxPack ?? defaultPack);
+  if (!VALID_SFX_PACKS.has(sfxPack)) {
+    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|landscape-screencast|off)`);
+  }
+
+  const targetLufs = Number(merged.targetLufs ?? (orientation === 'landscape' ? -16 : -14));
+  if (!Number.isFinite(targetLufs) || targetLufs < -30 || targetLufs > -6) {
+    errors.push(`audio.targetLufs ${merged.targetLufs} out of safe range [-30, -6]`);
+  }
+
+  const truePeakDb = Number(merged.truePeakDb ?? -1.5);
+  if (!Number.isFinite(truePeakDb) || truePeakDb < -9 || truePeakDb > -0.5) {
+    errors.push(`audio.truePeakDb ${merged.truePeakDb} out of safe range [-9, -0.5]`);
+  }
+
+  const bgmEnterAt = Number(merged.bgmEnterAt ?? 0);
+  if (!Number.isFinite(bgmEnterAt) || bgmEnterAt < 0) {
+    errors.push(`audio.bgmEnterAt must be >= 0 (got ${merged.bgmEnterAt})`);
+  }
+
+  const bgmFadeInSec = Number(merged.bgmFadeInSec ?? (themeJson?.id === 'framed-ip' ? 0.85 : 0.45));
+  const bgmFadeOutSec = Number(merged.bgmFadeOutSec ?? (themeJson?.id === 'framed-ip' ? 1.4 : 1.2));
+  const bgmUnderVoiceDb = Number(merged.bgmUnderVoiceDb ?? (orientation === 'landscape' ? -16.5 : -15.5));
+  const duckingDb = Number(merged.duckingDb ?? 4.0);
+  if (!Number.isFinite(duckingDb) || duckingDb < 0 || duckingDb > 24) {
+    errors.push(`audio.duckingDb must be in [0, 24] (got ${merged.duckingDb})`);
+  }
+
+  const { ranges: manualMuteRanges, errors: muteErrors } = normalizeMuteRanges(merged.muteRanges);
+  errors.push(...muteErrors);
+
+  // Auto-add subtle beat-drop mutes on frostedBeat / bgmPause scenes if enabled
+  const autoMuteOnBeats = merged.autoMuteOnBeats ?? (themeJson?.id === 'framed-ip');
+  const muteRanges = [...manualMuteRanges];
+  if (autoMuteOnBeats && Array.isArray(episode?.scenes)) {
+    for (const sc of episode.scenes) {
+      if (!sc || typeof sc !== 'object') continue;
+      const shouldPause = sc.bgmPause === true || (sc.template === 'frostedBeat' && sc.bgmPause !== false);
+      if (!shouldPause || typeof sc.from !== 'number' || typeof sc.to !== 'number') continue;
+      const mFrom = Math.max(0, sc.from);
+      const mTo = Math.min(sc.to - 0.05, sc.from + 0.85);
+      if (mTo <= mFrom + 0.2) continue;
+      const overlapsManual = muteRanges.some(r => !(mTo <= r.from || mFrom >= r.to));
+      if (!overlapsManual) {
+        muteRanges.push({ from: Number(mFrom.toFixed(3)), to: Number(mTo.toFixed(3)), snap: false, auto: true });
+      }
+    }
+    muteRanges.sort((a, b) => a.from - b.from);
+  }
+
+  const moodPresets = { ...DEFAULT_MOOD_PRESETS, ...(merged.moodPresets || {}) };
+  const bgmDisabled = merged.bgm === false || merged.bgm === 'off' || merged.bgm === 'none' || merged.bgm === null;
+
+  let resolvedBgmReq = null;
+  let explicitBgm = false;
+  if (!bgmDisabled) {
+    const epHasBgm = Boolean(epAudio && Object.prototype.hasOwnProperty.call(epAudio, 'bgm'));
+    const epMood = epAudio && typeof epAudio === 'object' && typeof epAudio.mood === 'string' ? epAudio.mood.trim().toLowerCase() : '';
+    if (!epHasBgm && epMood) {
+      resolvedBgmReq = moodPresets[epMood] || epAudio.mood.trim();
+    } else if (typeof merged.bgm === 'string' && merged.bgm.trim()) {
+      const key = merged.bgm.trim();
+      resolvedBgmReq = moodPresets[key.toLowerCase()] || key;
+      explicitBgm = epHasBgm;
+    } else if (typeof merged.mood === 'string' && merged.mood.trim()) {
+      const mKey = merged.mood.trim().toLowerCase();
+      resolvedBgmReq = moodPresets[mKey] || null;
+    } else if (merged.bgm !== undefined) {
+      resolvedBgmReq = merged.bgm || null;
+    }
+  }
+
+  return {
+    config: {
+      enabled: true,
+      explicit,
+      explicitBgm,
+      libraryDir,
+      orientation,
+      bgm: bgmDisabled ? null : resolvedBgmReq,
+      bgmLicense: merged.bgmLicense || null,
+      bgmSha256: merged.bgmSha256 || null,
+      fallbackMoods: Array.isArray(merged.fallbackMoods) ? merged.fallbackMoods : ['focus-tech', 'warm-story', 'upbeat-groove'],
+      useBedStem: merged.useBedStem ?? (themeJson?.id === 'framed-ip' ? false : true),
+      bgmEnterAt,
+      bgmFadeInSec: Number.isFinite(bgmFadeInSec) && bgmFadeInSec >= 0 ? bgmFadeInSec : 0.65,
+      bgmFadeOutSec: Number.isFinite(bgmFadeOutSec) && bgmFadeOutSec >= 0 ? bgmFadeOutSec : 1.2,
+      bgmUnderVoiceDb: Number.isFinite(bgmUnderVoiceDb) ? bgmUnderVoiceDb : -15.5,
+      duckingDb,
+      autoMuteOnBeats,
+      muteRanges,
+      sfxPack: sfxDensity === 'off' ? 'off' : sfxPack,
+      sfxDensity,
+      sfxMasterGainDb: Number.isFinite(Number(merged.sfxMasterGainDb)) ? Number(merged.sfxMasterGainDb) : 0,
+      maxAutoSfxPerMin: Number.isFinite(Number(merged.maxAutoSfxPerMin))
+        ? Number(merged.maxAutoSfxPerMin)
+        : (sfxPack === 'framed-editorial' ? 5 : 16),
+      targetLufs,
+      truePeakDb,
+    },
+    errors,
+  };
+}
+
+function asTimes(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return [val];
+  if (Array.isArray(val)) return val.filter(v => typeof v === 'number' && Number.isFinite(v));
+  return [];
+}
+
+export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
+  const errors = [];
+  const scenes = Array.isArray(episode?.scenes) ? episode.scenes : [];
+  if (!audioCfg?.enabled || audioCfg.sfxDensity === 'off' || audioCfg.sfxPack === 'off') {
+    return { events: [], errors };
+  }
+
+  const maxT = duration ?? Math.max(0, ...scenes.map(s => Number(s?.to || 0)));
+  const rawEvents = [];
+  const pack = audioCfg.sfxPack;
+  const isNormal = audioCfg.sfxDensity === 'normal';
+
+  const pushEv = (id, at, { sceneId, reason, priority = 2, gainOffsetDb = 0, explicit = false, leadIn = false } = {}) => {
+    if (typeof at !== 'number' || !Number.isFinite(at)) return;
+    if (at < 0 || (maxT > 0 && at > maxT - 0.04)) return;
+    rawEvents.push({
+      id,
+      at: Number(at.toFixed(3)),
+      sceneId: sceneId || null,
+      reason: reason || id,
+      priority,
+      gainOffsetDb,
+      explicit,
+      leadIn: Boolean(leadIn),
+    });
+  };
+
+  for (let i = 0; i < scenes.length; i++) {
+    const sc = scenes[i];
+    if (!sc || typeof sc !== 'object') continue;
+    const scId = sc.id || `S${String(i + 1).padStart(2, '0')}`;
+    const prev = i > 0 ? scenes[i - 1] : null;
+
+    if (sc.sfx === false) continue;
+
+    // Explicit per-scene custom SFX events
+    const customList = Array.isArray(sc.sfx) ? sc.sfx : (Array.isArray(sc.sfxEvents) ? sc.sfxEvents : null);
+    if (customList) {
+      for (let j = 0; j < customList.length; j++) {
+        const cev = customList[j];
+        if (!cev || typeof cev !== 'object' || typeof cev.id !== 'string' || typeof cev.at !== 'number') {
+          errors.push(`${scId}.sfx[${j}] requires { id: string, at: number }`);
+          continue;
+        }
+        pushEv(cev.id, cev.at, {
+          sceneId: scId,
+          reason: cev.reason || 'custom',
+          priority: 10,
+          gainOffsetDb: typeof cev.gainOffsetDb === 'number' ? cev.gainOffsetDb : 0,
+          explicit: true,
+        });
+      }
+      if (sc.sfxReplace === true) continue;
+    }
+
+    // Opening keyPoints card (warm-grid floatVisual overlaid on S01)
+    if (i === 0 && sc.opening?.card && typeof sc.opening.card.from === 'number') {
+      pushEv('ui-tech/ui-pop-warm', sc.opening.card.from, {
+        sceneId: scId,
+        reason: 'opening.card',
+        priority: 4,
+      });
+    }
+
+    // STRICT RULE: Plain A-roll speaker jump cuts get ZERO SFX
+    if (sc.mode === 'speaker' && !sc.template) {
+      continue;
+    }
+
+    const cues = sc.cues || {};
+    const showFrom = typeof sc.showFrom === 'number' ? sc.showFrom : sc.from;
+
+    if (pack === 'framed-editorial') {
+      // Pro-creator restraint: organic tactile foley & felt-piano accents only at meaningful visual turns
+      const tpl = sc.template;
+      if (tpl === 'frostedBeat') {
+        if (isNormal && sc.from >= 2.5) {
+          pushEv('transition/breath-swell-soft', sc.from - 0.52, {
+            sceneId: scId,
+            reason: 'frostedBeat-swell',
+            priority: 4,
+            leadIn: true,
+            gainOffsetDb: -0.5,
+          });
+        }
+        pushEv('emphasis/felt-piano-warm', sc.from + 0.04, {
+          sceneId: scId,
+          reason: 'frostedBeat-reveal',
+          priority: 6,
+          gainOffsetDb: 0.5,
+        });
+      } else if (tpl === 'cornerNote') {
+        pushEv('paper-desk/marker-highlight', sc.from + 0.08, {
+          sceneId: scId,
+          reason: 'cornerNote-mark',
+          priority: 4,
+          gainOffsetDb: 0.5,
+        });
+      } else if (tpl === 'framePullback' || tpl === 'tiltAside') {
+        pushEv('emphasis/warm-thump-soft', sc.from + 0.03, {
+          sceneId: scId,
+          reason: `${tpl}-weight`,
+          priority: 4,
+          gainOffsetDb: -1,
+        });
+      } else if (tpl === 'circleAvatar') {
+        pushEv('transition/air-swish-velvet', sc.from, {
+          sceneId: scId,
+          reason: 'circleAvatar-in',
+          priority: 3,
+          gainOffsetDb: -1.5,
+        });
+      } else if (tpl === 'cornerChars') {
+        pushEv('ui-tech/shutter-leaf-soft', sc.from + 0.06, {
+          sceneId: scId,
+          reason: 'cornerChars-lock',
+          priority: 3,
+          gainOffsetDb: -1.5,
+        });
+      } else if (tpl === 'splitWipe') {
+        pushEv('transition/air-swish-velvet', sc.from, {
+          sceneId: scId,
+          reason: 'splitWipe-sweep',
+          priority: 4,
+          gainOffsetDb: -1,
+        });
+      } else if (tpl === 'splitStage' || tpl === 'conceptFloat') {
+        pushEv('paper-desk/paper-slide-in', sc.from, {
+          sceneId: scId,
+          reason: 'splitStage-card',
+          priority: 3,
+          gainOffsetDb: -2,
+        });
+      } else if (tpl === 'irisSignoff') {
+        // Silent signoff — music tail swell + fade carries the ending cleanly
+      } else if (sc.mode === 'broll-pip') {
+        pushEv('paper-desk/paper-slide-in', sc.from, {
+          sceneId: scId,
+          reason: 'framed-pip-enter',
+          priority: 3,
+          gainOffsetDb: -2,
+        });
+      } else if (sc.mode === 'broll-full') {
+        const entry = ['gridFlow', 'gridStack', 'gridNote', 'stepCards'].includes(tpl)
+          ? 'paper-desk/paper-unfold'
+          : 'transition/air-swish-velvet';
+        pushEv(entry, sc.from, {
+          sceneId: scId,
+          reason: 'framed-broll-full',
+          priority: 4,
+          gainOffsetDb: -1.5,
+        });
+      }
+
+      // Explicit visual emphasis inside splitStage / diagrams
+      for (const t of [...asTimes(cues.revealAt), ...asTimes(cues.goodAt)]) {
+        pushEv('emphasis/felt-piano-warm', t, {
+          sceneId: scId,
+          reason: 'cues.reveal',
+          priority: 5,
+          gainOffsetDb: -1,
+        });
+      }
+      for (const t of [...asTimes(cues.strikeAt), ...asTimes(cues.badAt)]) {
+        pushEv('paper-desk/pen-strike', t, {
+          sceneId: scId,
+          reason: 'cues.strike',
+          priority: 5,
+          gainOffsetDb: -1.5,
+        });
+      }
+    } else if (pack === 'zine-foley') {
+      if (sc.mode === 'speaker' && sc.template === 'openingTag') {
+        if (isNormal) {
+          pushEv('paper-desk/paper-slide-in', showFrom + 0.05, {
+            sceneId: scId,
+            reason: 'openingTag',
+            priority: 2,
+            gainOffsetDb: -2,
+          });
+        }
+        continue;
+      }
+      if (sc.mode === 'speaker' && sc.template === 'closingTag') {
+        pushEv('paper-desk/notebook-page-settle', showFrom, {
+          sceneId: scId,
+          reason: 'closingTag',
+          priority: 4,
+        });
+        continue;
+      }
+      if (sc.mode === 'chapter-lead' || sc.template === 'chapterLead') {
+        pushEv('paper-desk/paper-slide-in', showFrom, {
+          sceneId: scId,
+          reason: 'chapterLead-in',
+          priority: 4,
+        });
+        if (isNormal) {
+          pushEv('ui-tech/typewriter-tick', showFrom + 0.22, {
+            sceneId: scId,
+            reason: 'chapterLead-type',
+            priority: 2,
+          });
+        }
+        if (typeof sc.typeEnd === 'number') {
+          pushEv('ui-tech/typewriter-return', sc.typeEnd, {
+            sceneId: scId,
+            reason: 'chapterLead-typeEnd',
+            priority: 3,
+          });
+        }
+        continue;
+      }
+
+      if (sc.mode === 'broll-pip') {
+        const pipSwitched = prev?.mode === 'broll-pip' && prev.pip && sc.pip && prev.pip !== sc.pip;
+        const entrySfx = pipSwitched
+          ? 'transition/soft-whoosh-short'
+          : (sc.template === 'ruleSlip' ? 'paper-desk/tape-tear-soft' : 'paper-desk/paper-slide-in');
+        pushEv(entrySfx, sc.from, {
+          sceneId: scId,
+          reason: 'broll-pip-enter',
+          priority: 3,
+        });
+      } else if (sc.mode === 'broll-full') {
+        if (sc.template === 'stepCards' && isNormal && sc.from >= 1.5) {
+          pushEv('transition/riser-subtle-1s', sc.from - 0.96, {
+            sceneId: scId,
+            reason: 'summary-riser',
+            priority: 2,
+            gainOffsetDb: -2,
+          });
+        }
+        const fullEntry = ['stepCards', 'compareFlow', 'treeFile'].includes(sc.template)
+          ? 'paper-desk/paper-unfold'
+          : 'transition/soft-whoosh-low';
+        pushEv(fullEntry, sc.from, {
+          sceneId: scId,
+          reason: 'broll-full-enter',
+          priority: 4,
+        });
+      } else if (sc.mode === 'screen-focus') {
+        if (sc.focus?.crop && (sc.focus?.zoomInSec ?? 0.32) > 0) {
+          pushEv('ui-tech/loupe-zoom', sc.from, { sceneId: scId, reason: 'screen-focus-zoom', priority: 3 });
+        }
+      }
+
+      if (sc.template === 'screenshotFocus') {
+        pushEv('ui-tech/camera-shutter-soft', sc.from + 0.2, { sceneId: scId, reason: 'screenshotFocus', priority: 3 });
+      }
+      for (const t of asTimes(cues.strikeAt)) {
+        pushEv('paper-desk/pen-strike', t, { sceneId: scId, reason: 'cues.strikeAt', priority: 5 });
+      }
+      for (const t of asTimes(cues.badAt)) {
+        pushEv('paper-desk/pen-strike', t, { sceneId: scId, reason: 'cues.badAt', priority: 5 });
+      }
+      for (const t of [...asTimes(cues.revealAt), ...asTimes(cues.goodAt), ...asTimes(cues.rightBoostAt)]) {
+        pushEv('emphasis/chime-reveal-warm', t, { sceneId: scId, reason: 'cues.reveal', priority: 5 });
+      }
+      for (const t of asTimes(cues.stampAt)) {
+        pushEv('paper-desk/stamp-thud', t, { sceneId: scId, reason: 'cues.stampAt', priority: 6 });
+      }
+      if (isNormal) {
+        if (typeof cues.typeStart === 'number') {
+          pushEv('ui-tech/key-typing-burst-1s', cues.typeStart + 0.06, {
+            sceneId: scId,
+            reason: 'cues.typeStart',
+            priority: 3,
+            gainOffsetDb: -1.5,
+          });
+        }
+        for (const t of asTimes(cues.highlightAt)) {
+          pushEv('paper-desk/marker-highlight', t, { sceneId: scId, reason: 'cues.highlightAt', priority: 4 });
+        }
+        for (const t of asTimes(cues.quoteAt)) {
+          pushEv('emphasis/ding-metric', t, { sceneId: scId, reason: 'cues.quoteAt', priority: 3, gainOffsetDb: -2 });
+        }
+        if (typeof cues.rightAt === 'number') {
+          pushEv('paper-desk/paper-slide-in', cues.rightAt, {
+            sceneId: scId,
+            reason: 'cues.rightAt',
+            priority: 2,
+            gainOffsetDb: -2,
+          });
+        }
+        if (Array.isArray(sc.rules)) {
+          for (const r of sc.rules.slice(0, 4)) {
+            if (r && typeof r.at === 'number' && r.at > sc.from + 0.25) {
+              pushEv('emphasis/woodblock-tick', r.at, {
+                sceneId: scId,
+                reason: 'rules.at',
+                priority: 2,
+                gainOffsetDb: -1.5,
+              });
+            }
+          }
+        }
+        for (const t of asTimes(cues.cardsAt).slice(0, 4)) {
+          pushEv('emphasis/woodblock-tick', t, { sceneId: scId, reason: 'cues.cardsAt', priority: 2 });
+        }
+      }
+    } else if (pack === 'warm-minimal') {
+      if (['floatVisual', 'conceptFloat', 'cornerCard', 'bannerCard'].includes(sc.template)) {
+        pushEv('ui-tech/ui-pop-warm', showFrom, {
+          sceneId: scId,
+          reason: `${sc.template}-pop`,
+          priority: 4,
+          gainOffsetDb: -1,
+        });
+        for (const t of asTimes(cues.switchAt).slice(0, 3)) {
+          pushEv('paper-desk/paper-slide-in', t, {
+            sceneId: scId,
+            reason: 'floatVisual-switch',
+            priority: 2,
+            gainOffsetDb: -3,
+          });
+        }
+      } else if (sc.template === 'keywordPair') {
+        const secAt = typeof cues.secondAt === 'number' ? cues.secondAt : (showFrom + 0.55);
+        pushEv('emphasis/ding-metric', secAt, {
+          sceneId: scId,
+          reason: 'keywordPair',
+          priority: 3,
+          gainOffsetDb: -2,
+        });
+      } else if (sc.template === 'framedTitle' && isNormal) {
+        pushEv('ui-tech/camera-shutter-soft', showFrom, {
+          sceneId: scId,
+          reason: 'framedTitle',
+          priority: 2,
+          gainOffsetDb: -3,
+        });
+      } else if (sc.mode === 'broll-full' || ['gridConcept', 'gridFlow', 'gridStack', 'gridNote', 'gridQuote'].includes(sc.template)) {
+        pushEv('transition/soft-whoosh-short', sc.from, {
+          sceneId: scId,
+          reason: 'warm-grid-enter',
+          priority: 3,
+          gainOffsetDb: -1.5,
+        });
+        if (isNormal) {
+          for (const t of asTimes(cues.highlightAt).slice(0, 2)) {
+            pushEv('emphasis/ding-metric', t, { sceneId: scId, reason: 'grid-highlight', priority: 3, gainOffsetDb: -2 });
+          }
+          for (const t of [...asTimes(cues.itemsAt), ...asTimes(cues.rowsAt), ...asTimes(cues.linesAt)].slice(0, 3)) {
+            pushEv('emphasis/woodblock-tick', t, { sceneId: scId, reason: 'grid-item', priority: 2, gainOffsetDb: -2.5 });
+          }
+        }
+      }
+    } else if (pack === 'landscape-screencast') {
+      if (sc.mode === 'chapter-lead' || sc.template === 'chapterLead') {
+        pushEv('ui-tech/typewriter-tick', showFrom, { sceneId: scId, reason: 'landscape-chapter', priority: 3 });
+      } else if (sc.template === 'frostedBeat') {
+        if (isNormal && sc.from >= 2.5) {
+          pushEv('transition/breath-swell-soft', sc.from - 0.52, {
+            sceneId: scId,
+            reason: 'landscape-frostedBeat-swell',
+            priority: 4,
+            leadIn: true,
+            gainOffsetDb: -0.5,
+          });
+        }
+        pushEv('emphasis/felt-piano-warm', sc.from + 0.04, {
+          sceneId: scId,
+          reason: 'landscape-frostedBeat-reveal',
+          priority: 6,
+          gainOffsetDb: 0.5,
+        });
+      } else if (sc.template === 'cornerNote') {
+        pushEv('paper-desk/marker-highlight', sc.from + 0.08, {
+          sceneId: scId,
+          reason: 'landscape-cornerNote-mark',
+          priority: 4,
+        });
+      } else if (sc.mode === 'screen-focus') {
+        if (sc.focus?.crop && (sc.focus?.zoomInSec ?? 0.32) > 0) {
+          pushEv('ui-tech/loupe-zoom', sc.from, { sceneId: scId, reason: 'landscape-focus-zoom', priority: 3 });
+        }
+        if (sc.spotlight && isNormal) {
+          pushEv('ui-tech/mouse-click-clean', sc.from + 0.25, {
+            sceneId: scId,
+            reason: 'landscape-spotlight',
+            priority: 2,
+            gainOffsetDb: -1,
+          });
+        }
+      } else if (sc.mode === 'broll-pip') {
+        const entrySfx = sc.template === 'ruleSlip' ? 'paper-desk/tape-tear-soft' : 'paper-desk/paper-slide-in';
+        pushEv(entrySfx, sc.from, { sceneId: scId, reason: 'landscape-broll-pip', priority: 3 });
+      } else if (sc.mode === 'broll-full') {
+        pushEv('paper-desk/paper-unfold', sc.from, { sceneId: scId, reason: 'landscape-broll-full', priority: 4 });
+        if (isNormal) {
+          for (const t of asTimes(cues.cardsAt).slice(0, 4)) {
+            pushEv('emphasis/woodblock-tick', t, { sceneId: scId, reason: 'stepCards-item', priority: 2, gainOffsetDb: -1 });
+          }
+        }
+      }
+      if (sc.template === 'screenshotFocus') {
+        pushEv('ui-tech/camera-shutter-soft', sc.from + 0.15, { sceneId: scId, reason: 'landscape-screenshotFocus', priority: 3 });
+      }
+      for (const t of [...asTimes(cues.revealAt), ...asTimes(cues.goodAt)]) {
+        pushEv('emphasis/chime-reveal-warm', t, { sceneId: scId, reason: 'landscape-cues.reveal', priority: 5 });
+      }
+      for (const t of [...asTimes(cues.strikeAt), ...asTimes(cues.badAt)]) {
+        pushEv('paper-desk/pen-strike', t, { sceneId: scId, reason: 'landscape-cues.strike', priority: 5 });
+      }
+      if (isNormal) {
+        for (const t of asTimes(cues.highlightAt)) {
+          pushEv('paper-desk/marker-highlight', t, { sceneId: scId, reason: 'landscape-cues.highlight', priority: 4 });
+        }
+      }
+    }
+  }
+
+  for (const mr of audioCfg.muteRanges || []) {
+    if (mr.snap) {
+      pushEv('emphasis/crisp-snap', mr.from, {
+        sceneId: null,
+        reason: 'muteRange.snap',
+        priority: 7,
+        explicit: true,
+      });
+    }
+  }
+
+  // Filter auto-SFX inside strict interior of muteRanges (leave punchline reveals at boundaries intact)
+  const muteFiltered = rawEvents.filter(ev => {
+    if (ev.explicit || ev.priority >= 5) return true;
+    return !(audioCfg.muteRanges || []).some(mr => ev.at > mr.from + 0.05 && ev.at < mr.to - 0.05);
+  });
+
+  // Sort by time, then de-cluster close events keeping higher priority
+  const minAutoGap = pack === 'framed-editorial' ? 0.85 : (pack === 'warm-minimal' ? 0.45 : 0.18);
+  muteFiltered.sort((a, b) => a.at - b.at || b.priority - a.priority);
+  const deduped = [];
+  for (const ev of muteFiltered) {
+    const prev = deduped.at(-1);
+    const isPairedLeadIn = Boolean(prev?.leadIn && !ev.leadIn && prev.sceneId && prev.sceneId === ev.sceneId && ev.at - prev.at >= 0.22);
+    const gapThresh = (ev.explicit || prev?.explicit) ? 0.18 : (isPairedLeadIn ? 0.22 : minAutoGap);
+    if (prev && Math.abs(ev.at - prev.at) < gapThresh) {
+      if (ev.priority > prev.priority) {
+        deduped[deduped.length - 1] = ev;
+      }
+      continue;
+    }
+    deduped.push(ev);
+  }
+
+  // Global auto-cue restraint cap for framed-editorial (e.g., max ~5 main cues/min across episode;
+  // paired lead-in swells keep their attached reveal without crowding out other visual moments)
+  if (pack === 'framed-editorial' && maxT > 0) {
+    const maxAutoCount = Math.max(2, Math.ceil((maxT / 60) * (audioCfg.maxAutoSfxPerMin || 5)));
+    const mainAuto = deduped.filter(e => !e.explicit && !e.leadIn);
+    const keepMain = new Set(
+      (mainAuto.length > maxAutoCount
+        ? [...mainAuto].sort((a, b) => b.priority - a.priority || a.at - b.at).slice(0, maxAutoCount)
+        : mainAuto)
+    );
+    const keepScenes = new Set([...keepMain].map(e => e.sceneId).filter(Boolean));
+    return {
+      events: deduped.filter(e => e.explicit || keepMain.has(e) || (e.leadIn && keepScenes.has(e.sceneId))),
+      errors,
+    };
+  }
+
+  return { events: deduped, errors };
+}
+
+export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() } = {}) {
+  if (!audioCfg.enabled || !audioCfg.bgm) {
+    return { entry: null, absPath: null, license: null, error: null };
+  }
+
+  const req = audioCfg.bgm;
+  if (req.endsWith('.wav') || req.endsWith('.flac') || req.endsWith('.mp3') || req.startsWith('./') || req.startsWith('/')) {
+    const abs = isAbsolute(req) ? req : resolve(epDir, req);
+    if (!existsSync(abs)) {
+      return { entry: null, absPath: abs, license: audioCfg.bgmLicense, error: `audio.bgm file not found: "${req}"` };
+    }
+    const lic = audioCfg.bgmLicense;
+    if (!isCommercialSafeLicense(lic)) {
+      return {
+        entry: null,
+        absPath: abs,
+        license: lic,
+        error: `audio.bgm custom file "${req}" requires commercial-safe audio.bgmLicense (got "${lic || 'missing'}")`,
+      };
+    }
+    if (!audioCfg.bgmSha256 || typeof audioCfg.bgmSha256 !== 'string') {
+      return {
+        entry: null,
+        absPath: abs,
+        license: lic,
+        error: `audio.bgm custom file "${req}" requires audio.bgmSha256 bound to its audited license`,
+      };
+    }
+    const actualSha = sha256File(abs);
+    if (actualSha !== audioCfg.bgmSha256) {
+      return {
+        entry: null,
+        absPath: abs,
+        license: lic,
+        error: `audio.bgm custom file "${req}" sha256 mismatch (expected ${audioCfg.bgmSha256}, got ${actualSha})`,
+      };
+    }
+    return { entry: { id: req, title: req, license: lic, commercialSafe: true }, absPath: abs, license: lic, error: null };
+  }
+
+  if (!catalog) {
+    return { entry: null, absPath: null, license: null, error: `audio catalog not found at ${join(audioCfg.libraryDir, 'catalog.json')}` };
+  }
+
+  let hit = catalog.bgmById.get(req);
+  if (!hit && !audioCfg.explicitBgm) {
+    for (const mood of audioCfg.fallbackMoods || []) {
+      hit = (catalog.raw.bgm || []).find(b =>
+        !DISCOURAGED_AUTO_BGM.has(b.id)
+        && (b.id.startsWith(`${mood}/`) || (b.moods || []).includes(mood))
+      );
+      if (hit) break;
+    }
+  }
+  if (!hit) {
+    return { entry: null, absPath: null, license: null, error: `audio.bgm "${req}" not found in catalog (${catalog.catPath})` };
+  }
+  if (hit.commercialSafe === false || !isCommercialSafeLicense(hit.license)) {
+    return { entry: hit, absPath: null, license: hit.license, error: `audio.bgm "${hit.id}" has non-commercial or unverified license "${hit.license}"` };
+  }
+
+  const relPath = audioCfg.useBedStem
+    ? (hit.bedLoopPath || hit.bedPath || hit.path)
+    : (hit.path || hit.fullPath);
+  const absPath = join(catalog.libraryDir, relPath);
+  if (!existsSync(absPath)) {
+    return { entry: hit, absPath, license: hit.license, error: `audio.bgm "${hit.id}" missing audio file "${relPath}"` };
+  }
+  const expectedSha = relPath === hit.bedLoopPath
+    ? (hit.stemsSha256?.loopBed60 || hit.bedSha256 || (relPath === hit.path ? hit.sha256 : null))
+    : relPath === hit.bedPath
+      ? (hit.stemsSha256?.bed || null)
+      : relPath === hit.fullPath
+        ? (hit.stemsSha256?.full || hit.sha256 || null)
+        : (hit.sha256 || hit.stemsSha256?.loop60 || null);
+  if (!expectedSha) {
+    return {
+      entry: hit,
+      absPath,
+      license: hit.license,
+      error: `audio.bgm "${hit.id}" missing sha256 in catalog for "${relPath}"`,
+    };
+  }
+  const actualSha = sha256File(absPath);
+  if (actualSha !== expectedSha) {
+    return {
+      entry: hit,
+      absPath,
+      license: hit.license,
+      error: `audio.bgm "${hit.id}" sha256 mismatch on "${relPath}" (expected ${expectedSha}, got ${actualSha})`,
+    };
+  }
+  return { entry: hit, absPath, license: hit.license, error: null };
+}
+
+export function validateEpisodeAudio(episode, {
+  themeJson = {},
+  orientation = 'portrait',
+  epDir = process.cwd(),
+  duration = null,
+  dryAudio = false,
+} = {}) {
+  const { config, errors } = resolveAudioConfig(episode, themeJson, orientation, { epDir });
+  const warnings = [];
+
+  if (dryAudio || !config.enabled) {
+    return {
+      errors: dryAudio ? [] : errors,
+      warnings,
+      plan: { enabled: false, mode: 'dry-audio', sfxCount: 0, events: [] },
+    };
+  }
+
+  const { events, errors: sfxPlanErrors } = planSceneSfxEvents(episode, config, { duration });
+  errors.push(...sfxPlanErrors);
+
+  if (!config.bgm && events.length === 0) {
+    return {
+      errors,
+      warnings,
+      plan: {
+        enabled: true,
+        libraryDir: config.libraryDir,
+        bgmId: null,
+        bgmTitle: null,
+        bgmPath: null,
+        bgmLicense: null,
+        useBedStem: config.useBedStem,
+        bgmEnterAt: config.bgmEnterAt,
+        bgmFadeInSec: config.bgmFadeInSec,
+        bgmFadeOutSec: config.bgmFadeOutSec,
+        bgmUnderVoiceDb: config.bgmUnderVoiceDb,
+        duckingDb: config.duckingDb,
+        autoMuteOnBeats: config.autoMuteOnBeats,
+        muteRanges: config.muteRanges,
+        sfxPack: config.sfxPack,
+        sfxDensity: config.sfxDensity,
+        sfxMasterGainDb: config.sfxMasterGainDb,
+        sfxCount: 0,
+        targetLufs: config.targetLufs,
+        truePeakDb: config.truePeakDb,
+        events: [],
+      },
+    };
+  }
+
+  const catalog = loadAudioCatalog(config.libraryDir);
+  if (!catalog) {
+    if (config.explicit) {
+      errors.push(`audio catalog not found at ${join(config.libraryDir, 'catalog.json')}`);
+    } else {
+      warnings.push(`audio library not found at ${config.libraryDir}; use --dry-audio or populate catalog.json before --render`);
+    }
+    return {
+      errors,
+      warnings,
+      plan: {
+        enabled: true,
+        bgmId: config.bgm,
+        useBedStem: config.useBedStem,
+        bgmEnterAt: config.bgmEnterAt,
+        bgmFadeInSec: config.bgmFadeInSec,
+        bgmFadeOutSec: config.bgmFadeOutSec,
+        targetLufs: config.targetLufs,
+        truePeakDb: config.truePeakDb,
+        sfxPack: config.sfxPack,
+        sfxDensity: config.sfxDensity,
+        sfxCount: events.length,
+        muteRanges: config.muteRanges,
+        events,
+      },
+    };
+  }
+
+  let resolvedBgm = null;
+  if (config.bgm) {
+    resolvedBgm = resolveBgmSelection(config, catalog, { epDir });
+    if (resolvedBgm.error) {
+      if (config.explicit || (catalog.raw.bgm || []).length > 0) {
+        errors.push(resolvedBgm.error);
+      } else {
+        warnings.push(`${resolvedBgm.error} (library has 0 BGM tracks ingested yet)`);
+      }
+    }
+  }
+
+  const resolvedEvents = [];
+  for (const ev of events) {
+    const sfxEntry = catalog.sfxById.get(ev.id);
+    if (!sfxEntry) {
+      errors.push(`SFX "${ev.id}" (@${ev.at}s) not found in catalog (${catalog.catPath})`);
+      continue;
+    }
+    if (sfxEntry.commercialSafe === false || !isCommercialSafeLicense(sfxEntry.license)) {
+      errors.push(`SFX "${sfxEntry.id}" has forbidden/non-commercial license "${sfxEntry.license}"`);
+      continue;
+    }
+    const absSfx = join(catalog.libraryDir, sfxEntry.path);
+    if (!existsSync(absSfx)) {
+      errors.push(`SFX "${sfxEntry.id}" missing file "${sfxEntry.path}"`);
+      continue;
+    }
+    if (!sfxEntry.sha256) {
+      errors.push(`SFX "${sfxEntry.id}" missing sha256 in catalog for "${sfxEntry.path}"`);
+      continue;
+    }
+    const actualSfxSha = sha256File(absSfx);
+    if (actualSfxSha !== sfxEntry.sha256) {
+      errors.push(`SFX "${sfxEntry.id}" sha256 mismatch on "${sfxEntry.path}" (expected ${sfxEntry.sha256}, got ${actualSfxSha})`);
+      continue;
+    }
+    const refLufs = -14.5;
+    const srcLufs = Number.isFinite(Number(sfxEntry.lufs)) ? Number(sfxEntry.lufs) : null;
+    const lufsComp = srcLufs === null ? 0 : Math.max(-4, Math.min(15.5, refLufs - srcLufs));
+    const orientTrim = Math.max(-4, Math.min(2, (config.targetLufs - (-14)) * 0.7));
+    resolvedEvents.push({
+      ...ev,
+      canonicalId: sfxEntry.id,
+      absPath: absSfx,
+      license: sfxEntry.license,
+      gainDb: Number(((sfxEntry.defaultMixGainDb ?? -7) + lufsComp + orientTrim + (ev.gainOffsetDb || 0)).toFixed(2)),
+    });
+  }
+
+  return {
+    errors,
+    warnings,
+    plan: {
+      enabled: true,
+      libraryDir: config.libraryDir,
+      bgmId: resolvedBgm?.entry?.id || config.bgm,
+      bgmTitle: resolvedBgm?.entry?.title || null,
+      bgmPath: resolvedBgm?.absPath || null,
+      bgmLicense: resolvedBgm?.license || null,
+      useBedStem: config.useBedStem,
+      bgmEnterAt: config.bgmEnterAt,
+      bgmFadeInSec: config.bgmFadeInSec,
+      bgmFadeOutSec: config.bgmFadeOutSec,
+      bgmUnderVoiceDb: config.bgmUnderVoiceDb,
+      duckingDb: config.duckingDb,
+      sfxPack: config.sfxPack,
+      sfxDensity: config.sfxDensity,
+      sfxMasterGainDb: config.sfxMasterGainDb,
+      sfxCount: resolvedEvents.length,
+      muteRanges: config.muteRanges,
+      targetLufs: config.targetLufs,
+      truePeakDb: config.truePeakDb,
+      events: resolvedEvents,
+    },
+  };
+}
+
+function decodeWavPcm16Stereo48k(filePath, cacheMap) {
+  if (cacheMap.has(filePath)) return cacheMap.get(filePath);
+  const buf = readFileSync(filePath);
+  let pcm = null;
+  if (buf.length > 44 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE') {
+    let offset = 12;
+    let audioFormat = 0;
+    let channels = 0;
+    let sampleRate = 0;
+    let bitsPerSample = 0;
+    let dataStart = -1;
+    let dataLen = 0;
+    while (offset + 8 <= buf.length) {
+      const chunkId = buf.toString('ascii', offset, offset + 4);
+      const chunkSize = buf.readUInt32LE(offset + 4);
+      if (chunkId === 'fmt ' && chunkSize >= 16) {
+        audioFormat = buf.readUInt16LE(offset + 8);
+        channels = buf.readUInt16LE(offset + 10);
+        sampleRate = buf.readUInt32LE(offset + 12);
+        bitsPerSample = buf.readUInt16LE(offset + 22);
+      } else if (chunkId === 'data') {
+        dataStart = offset + 8;
+        dataLen = Math.min(chunkSize, buf.length - dataStart);
+        break;
+      }
+      offset += 8 + chunkSize + (chunkSize % 2);
+    }
+    if (audioFormat === 1 && channels === 2 && sampleRate === 48000 && bitsPerSample === 16 && dataStart >= 0) {
+      const frames = Math.floor(dataLen / 4);
+      const left = new Float32Array(frames);
+      const right = new Float32Array(frames);
+      for (let i = 0; i < frames; i++) {
+        left[i] = buf.readInt16LE(dataStart + i * 4) / 32768;
+        right[i] = buf.readInt16LE(dataStart + i * 4 + 2) / 32768;
+      }
+      pcm = { left, right, frames };
+    }
+  }
+  if (!pcm) {
+    const raw = execFileSync('ffmpeg', [
+      '-v', 'error', '-i', filePath,
+      '-f', 's16le', '-acodec', 'pcm_s16le', '-ar', '48000', '-ac', '2', '-',
+    ], { maxBuffer: 32 * 1024 * 1024 });
+    const frames = Math.floor(raw.length / 4);
+    const left = new Float32Array(frames);
+    const right = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) {
+      left[i] = raw.readInt16LE(i * 4) / 32768;
+      right[i] = raw.readInt16LE(i * 4 + 2) / 32768;
+    }
+    pcm = { left, right, frames };
+  }
+  cacheMap.set(filePath, pcm);
+  return pcm;
+}
+
+function writeWavPcm16Stereo48k(outPath, left, right) {
+  const frames = left.length;
+  const dataSize = frames * 4;
+  const buf = Buffer.allocUnsafe(44 + dataSize);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(2, 22);
+  buf.writeUInt32LE(48000, 24);
+  buf.writeUInt32LE(48000 * 4, 28);
+  buf.writeUInt16LE(4, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataSize, 40);
+
+  const ceiling = 0.7079; // -3.0 dBFS soft-clip ceiling on SFX bus
+  for (let i = 0; i < frames; i++) {
+    let l = left[i];
+    let r = right[i];
+    if (Math.abs(l) > ceiling) l = Math.sign(l) * ceiling * Math.tanh(Math.abs(l) / ceiling);
+    if (Math.abs(r) > ceiling) r = Math.sign(r) * ceiling * Math.tanh(Math.abs(r) / ceiling);
+    buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(l * 32767))), 44 + i * 4);
+    buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(r * 32767))), 44 + i * 4 + 2);
+  }
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, buf);
+  return outPath;
+}
+
+export function buildSfxTimelineWav(resolvedEvents, durationSec, outWavPath, { masterGainDb = 0 } = {}) {
+  const sr = 48000;
+  const totalFrames = Math.max(480, Math.ceil(durationSec * sr));
+  const left = new Float32Array(totalFrames);
+  const right = new Float32Array(totalFrames);
+  const cacheMap = new Map();
+
+  for (const ev of resolvedEvents) {
+    if (!ev.absPath || !existsSync(ev.absPath)) continue;
+    const clip = decodeWavPcm16Stereo48k(ev.absPath, cacheMap);
+    const startFrame = Math.max(0, Math.round(ev.at * sr));
+    if (startFrame >= totalFrames) continue;
+    let rawGainLin = 10 ** (((ev.gainDb ?? -7) + masterGainDb) / 20);
+    let clipPeak = 0;
+    for (let i = 0; i < clip.frames; i++) {
+      const p = Math.max(Math.abs(clip.left[i]), Math.abs(clip.right[i]));
+      if (p > clipPeak) clipPeak = p;
+    }
+    const maxSafeLin = clipPeak > 1e-4 ? (0.68 / clipPeak) : rawGainLin;
+    const gainLin = Math.min(rawGainLin, maxSafeLin);
+    const len = Math.min(clip.frames, totalFrames - startFrame);
+    for (let i = 0; i < len; i++) {
+      left[startFrame + i] += clip.left[i] * gainLin;
+      right[startFrame + i] += clip.right[i] * gainLin;
+    }
+  }
+  return writeWavPcm16Stereo48k(outWavPath, left, right);
+}
+
+export function buildBgmEnvelopeExpr({ duration, enterAt = 0, fadeInSec = 0.65, fadeOutSec = 1.2, muteRanges = [] }) {
+  const factors = [];
+  const fi = Math.max(0.25, Number(fadeInSec || 0.45));
+  if (enterAt > 0) {
+    factors.push(`if(lt(t,${enterAt.toFixed(3)}),0,if(lt(t,${(enterAt + fi).toFixed(3)}),(t-${enterAt.toFixed(3)})/${fi.toFixed(3)},1))`);
+  } else {
+    factors.push(`if(lt(t,0.35),t/0.35,1)`);
+  }
+  if (fadeOutSec > 0 && duration > fadeOutSec + 0.5) {
+    const foStart = Math.max(0, duration - fadeOutSec);
+    factors.push(`if(gt(t,${foStart.toFixed(3)}),max(0,(${duration.toFixed(3)}-t)/${fadeOutSec.toFixed(3)}),1)`);
+  }
+  for (const mr of muteRanges) {
+    const rDown = 0.14;
+    const rUp = 0.24;
+    const d0 = Math.max(0, mr.from - rDown);
+    const u1 = mr.to + rUp;
+    factors.push(
+      `if(lt(t,${d0.toFixed(3)}),1,if(lt(t,${mr.from.toFixed(3)}),(${mr.from.toFixed(3)}-t)/${Math.max(0.01, mr.from - d0).toFixed(3)},if(lt(t,${mr.to.toFixed(3)}),0,if(lt(t,${u1.toFixed(3)}),(t-${mr.to.toFixed(3)})/${rUp.toFixed(3)},1))))`
+    );
+  }
+  return factors.join('*');
+}
+
+export function measureAudioLoudness(filePath) {
+  const res = spawnSync('ffmpeg', [
+    '-nostats', '-hide_banner',
+    '-i', filePath,
+    '-filter_complex', 'ebur128=peak=true',
+    '-f', 'null', '-',
+  ], { encoding: 'utf8' });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error(`ffmpeg ebur128 failed (${res.status}): ${(res.stderr || '').slice(-400)}`);
+  const out = `${res.stdout || ''}
+${res.stderr || ''}`;
+  const iMatches = [...out.matchAll(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/g)];
+  const tpMatches = [...out.matchAll(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/g)];
+  const lraMatches = [...out.matchAll(/LRA:\s*(\d+(?:\.\d+)?)\s*LU/g)];
+  return {
+    integratedLufs: iMatches.length ? Number(Number(iMatches.at(-1)[1]).toFixed(2)) : -70,
+    truePeakDb: tpMatches.length ? Number(Number(tpMatches.at(-1)[1]).toFixed(2)) : -70,
+    lra: lraMatches.length ? Number(Number(lraMatches.at(-1)[1]).toFixed(2)) : 0,
+  };
+}
+
+function measureFilterLoudnormJson(args, { targetLufs = -16, truePeakDb = -1.5, lra = 11 } = {}) {
+  const res = spawnSync('ffmpeg', args, { encoding: 'utf8' });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error(`ffmpeg loudnorm measure failed (${res.status}): ${(res.stderr || '').slice(-400)}`);
+  const out = `${res.stdout || ''}\n${res.stderr || ''}`;
+  const matches = out.match(/\{\s*"input_i"[\s\S]*?\}/g);
+  if (!matches || !matches.length) return null;
+  try {
+    return JSON.parse(matches.at(-1));
+  } catch {
+    return null;
+  }
+}
+
+function measureLoudnormJson(filePath, { targetLufs, truePeakDb, lra = 11 }) {
+  const res = spawnSync('ffmpeg', [
+    '-nostats', '-hide_banner',
+    '-i', filePath,
+    '-af', `loudnorm=I=${targetLufs}:TP=${truePeakDb}:LRA=${lra}:print_format=json`,
+    '-f', 'null', '-',
+  ], { encoding: 'utf8' });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error(`ffmpeg loudnorm measure failed (${res.status}): ${(res.stderr || '').slice(-400)}`);
+  const out = `${res.stdout || ''}
+${res.stderr || ''}`;
+  const m = out.match(/\{\s*"input_i"[\s\S]*?\}/);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[0]);
+  } catch {
+    return null;
+  }
+}
+
+export function renderEpisodeAudioMix({
+  episode,
+  videoPath,
+  hasSourceAudio = true,
+  duration,
+  themeJson = {},
+  orientation = 'portrait',
+  epDir = process.cwd(),
+  workDir,
+}) {
+  const check = validateEpisodeAudio(episode, { themeJson, orientation, epDir, duration });
+  if (check.errors.length) {
+    throw new Error(`Audio check failed:\n${check.errors.join('\n')}`);
+  }
+  const plan = check.plan;
+  if (!plan.enabled) return null;
+
+  mkdirSync(workDir, { recursive: true });
+  const mixDir = mkdtempSync(join(workDir, 'mix-'));
+  try {
+  const voiceWav = join(mixDir, 'audio_voice_leveled.wav');
+  const sfxWav = join(mixDir, 'audio_sfx_bus.wav');
+  const premixWav = join(mixDir, 'audio_premix.wav');
+  const masterWav = join(mixDir, 'audio_mix_master.wav');
+
+  // 1. Extract & level speech stem so voice-to-BGM & voice-to-SFX ratios stay rock-consistent
+  const voiceTargetLufs = plan.targetLufs - 0.6;
+  if (hasSourceAudio) {
+    const rawVoiceWav = join(mixDir, 'audio_voice_raw.wav');
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-i', videoPath,
+      '-vn', '-af', 'highpass=f=75',
+      '-t', duration.toFixed(4),
+      '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2',
+      rawVoiceWav,
+    ]);
+    const vm = measureLoudnormJson(rawVoiceWav, { targetLufs: voiceTargetLufs, truePeakDb: -2.0, lra: 9 });
+    let voiceAf = `loudnorm=I=${voiceTargetLufs}:TP=-2.0:LRA=9`;
+    if (vm && Number.isFinite(Number(vm.input_i)) && Number(vm.input_i) > -60) {
+      voiceAf = `loudnorm=I=${voiceTargetLufs}:TP=-2.0:LRA=9:measured_I=${vm.input_i}:measured_TP=${vm.input_tp}:measured_LRA=${vm.input_lra}:measured_thresh=${vm.input_thresh}:offset=${vm.target_offset}:linear=true`;
+    }
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-i', rawVoiceWav,
+      '-af', `${voiceAf},alimiter=limit=0.7943:attack=4:release=45:level=disabled`,
+      '-t', duration.toFixed(4),
+      '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2',
+      voiceWav,
+    ]);
+  } else {
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+      '-t', duration.toFixed(4),
+      '-c:a', 'pcm_s24le',
+      voiceWav,
+    ]);
+  }
+
+  // 2. Build sample-accurate SFX bus WAV
+  buildSfxTimelineWav(plan.events, duration, sfxWav, { masterGainDb: plan.sfxMasterGainDb });
+
+  // 3. Mix Voice + surgical-EQ & optical-sidechain-ducked BGM + SFX bus
+  if (plan.bgmPath && existsSync(plan.bgmPath)) {
+    const envExpr = buildBgmEnvelopeExpr({
+      duration,
+      enterAt: plan.bgmEnterAt,
+      fadeInSec: plan.bgmFadeInSec,
+      fadeOutSec: plan.bgmFadeOutSec,
+      muteRanges: plan.muteRanges,
+    });
+    const useSc = plan.duckingDb > 0.2 && hasSourceAudio;
+    const scThresholdLin = Math.max(0.04, Math.min(0.30, 10 ** ((voiceTargetLufs - 2.4) / 20)));
+    const ratio = plan.duckingDb <= 0.2 ? 1.0 : Math.max(1.4, Math.min(4.0, 1 + plan.duckingDb * 0.35));
+    const scParams = `threshold=${scThresholdLin.toFixed(4)}:ratio=${ratio.toFixed(2)}:attack=25:release=380:knee=4:level_sc=1:makeup=1`;
+    const bgmEq = 'highpass=f=50,equalizer=f=220:t=q:w=1.2:g=-2.5,equalizer=f=2400:t=q:w=1.1:g=-4.0,equalizer=f=4500:t=q:w=1.2:g=-2.0,lowpass=f=9800';
+
+    // Closed-loop BGM gain calibration: measure actual post-EQ (+ post-sidechain) loudness so BGM hits voiceTargetLufs + bgmUnderVoiceDb
+    const sampleDur = Math.max(0.5, Math.min(duration, 24));
+    const scProbeFilter = useSc
+      ? `[1:a]atrim=0:${sampleDur.toFixed(4)},asetpts=PTS-STARTPTS,${bgmEq}[b_eq];[b_eq][0:a]sidechaincompress=${scParams},loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json`
+      : `[0:a]atrim=0:${sampleDur.toFixed(4)},asetpts=PTS-STARTPTS,${bgmEq},loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json`;
+    const scProbeArgs = useSc
+      ? ['-nostats', '-hide_banner', '-i', voiceWav, '-stream_loop', '-1', '-i', plan.bgmPath, '-t', sampleDur.toFixed(4), '-filter_complex', scProbeFilter, '-f', 'null', '-']
+      : ['-nostats', '-hide_banner', '-stream_loop', '-1', '-i', plan.bgmPath, '-t', sampleDur.toFixed(4), '-filter_complex', scProbeFilter, '-f', 'null', '-'];
+    let measuredBgmScLufs = -18.0;
+    try {
+      const mSc = measureFilterLoudnormJson(scProbeArgs);
+      if (mSc && Number.isFinite(Number(mSc.input_i)) && Number(mSc.input_i) > -65) {
+        measuredBgmScLufs = Number(mSc.input_i);
+      }
+    } catch {}
+    const desiredBgmUnderVoiceLufs = voiceTargetLufs + plan.bgmUnderVoiceDb;
+    const bgmGainDb = Math.max(-36, Math.min(18, desiredBgmUnderVoiceLufs - measuredBgmScLufs));
+
+    const scFilter = useSc
+      ? `[bgm_env][v_sc]sidechaincompress=${scParams}[bgm_out]`
+      : `[bgm_env]anull[bgm_out]`;
+    const fg = [
+      `[0:a]asplit=2[v_main][v_sc]`,
+      `[1:a]atrim=0:${duration.toFixed(4)},asetpts=PTS-STARTPTS,${bgmEq},volume=${bgmGainDb.toFixed(2)}dB,volume='${envExpr}':eval=frame[bgm_env]`,
+      ...(useSc ? [scFilter] : [`[v_sc]anullsink`, scFilter]),
+      `[v_main][bgm_out][2:a]amix=inputs=3:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.8318:attack=4:release=40:level=disabled[premix]`,
+    ].join(';');
+
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-i', voiceWav,
+      '-stream_loop', '-1', '-i', plan.bgmPath,
+      '-i', sfxWav,
+      '-filter_complex', fg,
+      '-map', '[premix]',
+      '-t', duration.toFixed(4),
+      '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2',
+      premixWav,
+    ]);
+  } else {
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-i', voiceWav,
+      '-i', sfxWav,
+      '-filter_complex', '[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.8318:attack=4:release=40:level=disabled[premix]',
+      '-map', '[premix]',
+      '-t', duration.toFixed(4),
+      '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2',
+      premixWav,
+    ]);
+  }
+
+  // 4. Master Bus Two-Pass Linear Loudnorm + fine trim guard for AAC true-peak safety (<= -1.0 dBTP)
+  const effTp = Math.min(plan.truePeakDb, -1.6);
+  const limitLin = (10 ** (effTp / 20)).toFixed(5);
+  const m1 = measureLoudnormJson(premixWav, { targetLufs: plan.targetLufs, truePeakDb: effTp, lra: 11 });
+  let masterAf = `loudnorm=I=${plan.targetLufs}:TP=${effTp}:LRA=11`;
+  if (m1 && Number.isFinite(Number(m1.input_i)) && Number(m1.input_i) > -65) {
+    masterAf = `loudnorm=I=${plan.targetLufs}:TP=${effTp}:LRA=11:measured_I=${m1.input_i}:measured_TP=${m1.input_tp}:measured_LRA=${m1.input_lra}:measured_thresh=${m1.input_thresh}:offset=${m1.target_offset}:linear=true`;
+  }
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error',
+    '-i', premixWav,
+    '-af', `${masterAf},alimiter=limit=${limitLin}:attack=4:release=45:level=disabled`,
+    '-t', duration.toFixed(4),
+    '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2',
+    masterWav,
+  ]);
+
+  let stats = measureAudioLoudness(masterWav);
+  if (stats.integratedLufs > -60 && Math.abs(stats.integratedLufs - plan.targetLufs) > 0.45) {
+    const deltaDb = Math.max(-6, Math.min(6, plan.targetLufs - stats.integratedLufs));
+    const trimmedWav = join(mixDir, 'audio_mix_trimmed.wav');
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-i', masterWav,
+      '-af', `volume=${deltaDb.toFixed(2)}dB,alimiter=limit=${limitLin}:attack=3:release=40:level=disabled`,
+      '-t', duration.toFixed(4),
+      '-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2',
+      trimmedWav,
+    ]);
+    writeFileSync(masterWav, readFileSync(trimmedWav));
+    stats = measureAudioLoudness(masterWav);
+  }
+
+  return {
+    masterWav,
+    mixDir,
+    plan,
+    stats,
+  };
+  } catch (err) {
+    rmSync(mixDir, { recursive: true, force: true });
+    throw err;
+  }
+}

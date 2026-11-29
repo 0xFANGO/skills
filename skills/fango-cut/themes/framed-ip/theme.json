@@ -1,0 +1,383 @@
+{
+  "id": "framed-ip",
+  "name": "手札体画框口播 (Framed IP)",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "圆角松弛画框 + 手绘蜡笔总进度条 + 插兜原版 Fango 小人 + 手札体粗体封面标题，内置 8 套年轻日杂色板与 8 种实拍镜头调度，零开场卡片与零章节横条。",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "defaultPalette": "mustard-cobalt",
+  "palette": {
+    "paper": "#F3C856",
+    "paperCard": "#FFFDF9",
+    "paperMuted": "#F5EFE4",
+    "ink": "#1E1B17",
+    "inkMuted": "#5C554C",
+    "accent": "#2E62CE",
+    "accentSoft": "#EBF1FC",
+    "ok": "#246B48",
+    "okSoft": "#E3F2EA",
+    "border": "#E1B542"
+  },
+  "palettes": {
+    "mustard-cobalt": {
+      "code": "Y1",
+      "name": "奶油芥末黄 × 钴蓝蜡笔",
+      "bg": "#F3C856",
+      "border": "#E1B542",
+      "titleColor": "#1E1B17",
+      "fillHex": "#2E62CE",
+      "restHex": "#FFF8E4",
+      "cardBg": "#FFFDF8",
+      "seed": 41
+    },
+    "ice-blue": {
+      "code": "Y2",
+      "name": "海盐冰川蓝 × 柿橙蜡笔",
+      "bg": "#C2DCF0",
+      "border": "#ABC9E2",
+      "titleColor": "#172636",
+      "fillHex": "#E25B30",
+      "restHex": "#F4F9FD",
+      "cardBg": "#FAFDFE",
+      "seed": 42
+    },
+    "pistachio": {
+      "code": "Y3",
+      "name": "开心果奶绿 × 森林绿蜡笔",
+      "bg": "#CDE5C5",
+      "border": "#B7D4AE",
+      "titleColor": "#192B20",
+      "fillHex": "#245E43",
+      "restHex": "#F5FBF3",
+      "cardBg": "#FBFDF9",
+      "seed": 43
+    },
+    "apricot": {
+      "code": "Y4",
+      "name": "暖杏西柚粉 × 复古宝蓝",
+      "bg": "#F5D1C1",
+      "border": "#E4BDA9",
+      "titleColor": "#261B17",
+      "fillHex": "#2B5AC6",
+      "restHex": "#FFF6F2",
+      "cardBg": "#FFFDFB",
+      "seed": 44
+    },
+    "periwinkle": {
+      "code": "Y5",
+      "name": "冰透长春花紫 × 群青蜡笔",
+      "bg": "#D7DBF2",
+      "border": "#C1C7E5",
+      "titleColor": "#1C2038",
+      "fillHex": "#3552B8",
+      "restHex": "#F6F7FD",
+      "cardBg": "#FCFCFF",
+      "seed": 45
+    },
+    "butter-lemon": {
+      "code": "Y6",
+      "name": "淡奶酪柠檬 × 抹茶绿蜡笔",
+      "bg": "#F6E8AA",
+      "border": "#E4D490",
+      "titleColor": "#222118",
+      "fillHex": "#2C6B4E",
+      "restHex": "#FFFDF0",
+      "cardBg": "#FFFEF9",
+      "seed": 46
+    },
+    "oat-milk": {
+      "code": "Y7",
+      "name": "燕麦鲜奶白 × 克莱因蓝",
+      "bg": "#F4F1EA",
+      "border": "#DFDBD1",
+      "titleColor": "#1B1D21",
+      "fillHex": "#2B63D9",
+      "restHex": "#DFDBD0",
+      "cardBg": "#FFFFFF",
+      "seed": 47
+    },
+    "washed-denim": {
+      "code": "Y8",
+      "name": "水洗丹宁蓝 × 奶油黄蜡笔",
+      "bg": "#5576A1",
+      "border": "#698AB5",
+      "titleColor": "#FFFDF8",
+      "fillHex": "#F6D15E",
+      "restHex": "#3E5B82",
+      "cardBg": "#F9FBFE",
+      "seed": 48
+    }
+  },
+  "fonts": {
+    "display": "'Hannotate SC', 'Resource Han Rounded CN', 'LXGW Marker Gothic', 'Noto Sans CJK SC', sans-serif",
+    "subnote": "'Hannotate SC', 'Noto Sans CJK SC', 'PingFang SC', sans-serif",
+    "mono": "'Maple Mono NF CN', 'JetBrains Mono', ui-monospace, monospace",
+    "licenses": {
+      "Hannotate SC": "macOS system font extracted locally at runtime (never redistributed)",
+      "Resource Han Rounded CN": "SIL OFL 1.1",
+      "LXGW Marker Gothic": "SIL OFL 1.1",
+      "Maple Mono NF CN": "SIL OFL 1.1",
+      "Noto Sans CJK SC": "SIL OFL 1.1"
+    }
+  },
+  "assets": {
+    "sticker": "assets/fango-sticker.png",
+    "avatar": "assets/fango-avatar.jpg",
+    "provenance": "Built-in demo mascot; override with episode.sticker / episode.avatar or .fango-cut.json, or set to false to hide"
+  },
+  "layout": {
+    "framedWindow": {
+      "x": 42,
+      "y": 42,
+      "w": 996,
+      "h": 1596,
+      "radius": 36
+    },
+    "splitStage": {
+      "upper": {
+        "x": 42,
+        "y": 42,
+        "w": 996,
+        "h": 700,
+        "radius": 34
+      },
+      "lower": {
+        "x": 42,
+        "y": 766,
+        "w": 996,
+        "h": 872,
+        "radius": 34
+      }
+    },
+    "circleAvatar": {
+      "cx": 540,
+      "cy": 830,
+      "r": 296
+    },
+    "cornerCharsWindow": {
+      "x": 186,
+      "y": 390,
+      "w": 708,
+      "h": 1140,
+      "radius": 32
+    },
+    "framePullbackWindow": {
+      "x": 144,
+      "y": 380,
+      "w": 792,
+      "h": 1240,
+      "radius": 32
+    },
+    "tiltAsideWindow": {
+      "x": 170,
+      "y": 320,
+      "w": 740,
+      "h": 1180,
+      "radius": 32,
+      "angleDeg": -3.2
+    },
+    "stageBox": [
+      0.065,
+      0.14,
+      0.935,
+      0.69
+    ],
+    "subtitleBox": [
+      0.075,
+      0.71,
+      0.925,
+      0.815
+    ],
+    "railBox": [
+      0.855,
+      0.44,
+      1,
+      0.88
+    ],
+    "pip": {
+      "left": {
+        "x": -0.02,
+        "y": 0.62,
+        "w": 0.44,
+        "h": 0.4,
+        "bottomBleedPx": 196
+      },
+      "right": {
+        "x": 0.58,
+        "y": 0.62,
+        "w": 0.44,
+        "h": 0.4,
+        "bottomBleedPx": 196
+      }
+    }
+  },
+  "subtitlePreset": "h1-hannotate-soft",
+  "orientations": {
+    "portrait": {
+      "canvas": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "layout": {
+        "framedWindow": {
+          "x": 42,
+          "y": 42,
+          "w": 996,
+          "h": 1596,
+          "radius": 36
+        },
+        "splitStage": {
+          "upper": {
+            "x": 42,
+            "y": 42,
+            "w": 996,
+            "h": 700,
+            "radius": 34
+          },
+          "lower": {
+            "x": 42,
+            "y": 766,
+            "w": 996,
+            "h": 872,
+            "radius": 34
+          }
+        },
+        "circleAvatar": {
+          "cx": 540,
+          "cy": 830,
+          "r": 296
+        },
+        "cornerCharsWindow": {
+          "x": 186,
+          "y": 390,
+          "w": 708,
+          "h": 1140,
+          "radius": 32
+        },
+        "framePullbackWindow": {
+          "x": 144,
+          "y": 380,
+          "w": 792,
+          "h": 1240,
+          "radius": 32
+        },
+        "tiltAsideWindow": {
+          "x": 170,
+          "y": 320,
+          "w": 740,
+          "h": 1180,
+          "radius": 32,
+          "angleDeg": -3.2
+        },
+        "subtitleBox": [
+          0.075,
+          0.71,
+          0.925,
+          0.815
+        ],
+        "pip": {
+          "left": {
+            "x": -0.02,
+            "y": 0.62,
+            "w": 0.44,
+            "h": 0.4,
+            "bottomBleedPx": 196
+          },
+          "right": {
+            "x": 0.58,
+            "y": 0.62,
+            "w": 0.44,
+            "h": 0.4,
+            "bottomBleedPx": 196
+          }
+        },
+        "minFontSize": 26
+      }
+    },
+    "landscape": {
+      "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30
+      },
+      "layout": {
+        "safeStageBox": [
+          0.022,
+          0.098,
+          0.785,
+          0.895
+        ],
+        "fullStageBox": [
+          0.022,
+          0.098,
+          0.978,
+          0.895
+        ],
+        "subtitleBox": [
+          0.06,
+          0.905,
+          0.94,
+          0.985
+        ],
+        "cameraPip": {
+          "x": 1552,
+          "y": 28,
+          "w": 336,
+          "h": 186,
+          "radius": 12,
+          "border": 3
+        },
+        "minFontSize": 14
+      }
+    }
+  },
+  "backgroundBokeh": true,
+  "backgroundStyle": "studio-warm",
+  "audio": {
+    "bgm": "focus-tech/lofi-rhodes-boombap-86bpm",
+    "moodPresets": {
+      "workflow": "focus-tech/lofi-rhodes-boombap-86bpm",
+      "default": "focus-tech/lofi-rhodes-boombap-86bpm",
+      "story": "warm-story/acoustic-warm-bass-84bpm",
+      "personal": "warm-story/acoustic-warm-bass-84bpm",
+      "chat": "warm-story/neosoul-guitar-brush-78bpm",
+      "chill": "warm-story/neosoul-guitar-brush-78bpm",
+      "jazz": "warm-story/cafe-jazz-piano-90bpm",
+      "acoustic": "focus-tech/clean-acoustic-shaker-92bpm",
+      "tech": "focus-tech/warm-synth-pulse-98bpm",
+      "deep": "focus-tech/warm-synth-pulse-98bpm",
+      "curious": "tension-curious/marimba-pluck-inquiry-90bpm",
+      "pitfall": "tension-curious/marimba-pluck-inquiry-90bpm",
+      "groove": "upbeat-groove/rhodes-workbench-96bpm",
+      "demo": "upbeat-groove/rhodes-workbench-96bpm"
+    },
+    "fallbackMoods": [
+      "focus-tech",
+      "warm-story",
+      "upbeat-groove"
+    ],
+    "useBedStem": false,
+    "bgmEnterAt": 2.2,
+    "bgmFadeInSec": 0.85,
+    "bgmFadeOutSec": 1.4,
+    "bgmUnderVoiceDb": -15.5,
+    "duckingDb": 4.0,
+    "autoMuteOnBeats": true,
+    "sfxPack": "framed-editorial",
+    "sfxDensity": "normal",
+    "sfxMasterGainDb": -1.5,
+    "targetLufs": -14,
+    "truePeakDb": -1.5,
+    "landscape": {
+      "sfxPack": "landscape-screencast",
+      "sfxDensity": "minimal",
+      "targetLufs": -16,
+      "bgmUnderVoiceDb": -16.5
+    }
+  }
+}

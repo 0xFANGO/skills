@@ -1,0 +1,179 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
+@font-face{font-family:'ZCOOL KuaiLe';src:url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype');}
+@font-face{font-family:'JetBrains Mono';src:url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype');font-weight:700;}
+html,body{margin:0;background:#F4F8FD;overflow:hidden}canvas{display:block;width:100vw;height:100vh}
+</style></head><body><canvas id="c" width="1280" height="720"></canvas><script type="module">
+import { clamp, easeOutBack, easeOutCubic, easeInOutCubic } from '/motion.js';
+import { drawFangoV2, drawAgentBot } from '/fango-actor.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+window.DUR = 6.2;
+
+function drawTaskIcon(x, y, kind, sc = 1, alpha = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.globalAlpha = alpha;
+  const cols = { doc: ['#3B82F6', '#DBEAFE'], code: ['#8B5CF6', '#EDE9FE'], test: ['#10B981', '#D1FAE5'] };
+  const [stroke, fill] = cols[kind];
+  ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.roundRect(-28, -28, 56, 56, 14); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = stroke; ctx.fillStyle = stroke; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  if (kind === 'doc') {
+    ctx.beginPath();
+    ctx.moveTo(-12, -10); ctx.lineTo(12, -10);
+    ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
+    ctx.moveTo(-12, 10); ctx.lineTo(4, 10);
+    ctx.stroke();
+  } else if (kind === 'code') {
+    ctx.beginPath();
+    ctx.moveTo(-8, -10); ctx.lineTo(-16, 0); ctx.lineTo(-8, 10);
+    ctx.moveTo(8, -10); ctx.lineTo(16, 0); ctx.lineTo(8, 10);
+    ctx.moveTo(3, -12); ctx.lineTo(-3, 12);
+    ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-12, 2); ctx.lineTo(-3, 11); ctx.lineTo(14, -10); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSteam(x, y, phase) {
+  ctx.save(); ctx.translate(x, y);
+  for (let i = 0; i < 3; i++) {
+    const p = (phase + i * 0.33) % 1;
+    ctx.globalAlpha = (1 - p) * 0.75;
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath(); ctx.arc((i - 1) * 26, -p * 64, 8 + p * 12, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+window.render = function(t) {
+  // Vibrant modern cel-anime studio backdrop (bright, clean, NOT retro!)
+  const bg = ctx.createLinearGradient(0, 0, 0, 720);
+  bg.addColorStop(0, '#EDF5FF'); bg.addColorStop(1, '#FFF9F0');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1280, 720);
+
+  // Subtle decorative cel circles
+  ctx.fillStyle = 'rgba(59, 130, 246, 0.06)';
+  ctx.beginPath(); ctx.arc(1080, 120, 210, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(234, 86, 34, 0.05)';
+  ctx.beginPath(); ctx.arc(190, 590, 180, 0, Math.PI * 2); ctx.fill();
+
+  // Studio floor line
+  ctx.fillStyle = '#E6EEF8'; ctx.fillRect(0, 560, 1280, 160);
+  ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 560); ctx.lineTo(1280, 560); ctx.stroke();
+
+  // Minimal clean top-left badge (concise label only!)
+  const splitP = easeInOutCubic(clamp((t - 3.35) / 0.65, 0, 1));
+  ctx.save();
+  ctx.fillStyle = splitP > 0.5 ? '#10B981' : '#EF4444';
+  ctx.beginPath(); ctx.roundRect(48, 38, 190, 44, 22); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = '700 22px "ZCOOL KuaiLe", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(splitP > 0.5 ? '多 Agent 分工' : '单 Agent 过载', 143, 68);
+  ctx.restore();
+
+  // Fango's acting beat sheet (pure eye/brow emotion + pose!)
+  let expr = 'determined', pose = 'idle';
+  if (t < 1.3) { expr = 'determined'; pose = 'point'; }
+  else if (t < 2.95) { expr = 'deadpan'; pose = 'idle'; }
+  else if (t < 3.65) { expr = 'determined'; pose = 'point'; }
+  else { expr = 'happy'; pose = 'coffee'; }
+  const blink = (t > 2.2 && t < 2.3) || (t > 5.0 && t < 5.1);
+
+  drawFangoV2(ctx, 255, 455, 1.35, { style: 'cel', expr, pose, facing: 0.45, t, blink, outfit: 'orange' });
+
+  // Snap sparkle ring when Fango snaps fingers at t=3.1..3.6
+  if (t > 3.05 && t < 3.7) {
+    const sp = (t - 3.05) / 0.65;
+    ctx.save(); ctx.translate(345, 415); ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 4;
+    ctx.globalAlpha = 1 - sp;
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * (14 + sp * 16), Math.sin(a) * (14 + sp * 16));
+      ctx.lineTo(Math.cos(a) * (28 + sp * 28), Math.sin(a) * (28 + sp * 28)); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // PHASE 1: Single overloaded bot (t < 3.35)
+  const centerX = 835, centerY = 425;
+  if (splitP < 0.99) {
+    const pFade = 1 - clamp((splitP - 0.1) / 0.35, 0, 1);
+    ctx.save(); ctx.globalAlpha = pFade;
+    const isOverload = t > 1.35;
+    // Load gauge above single bot
+    const load = clamp(t / 1.45, 0, 1);
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(centerX - 110, 178, 220, 26, 13); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = load > 0.7 ? '#EF4444' : '#3B82F6';
+    ctx.beginPath(); ctx.roundRect(centerX - 105, 183, 210 * load, 16, 8); ctx.fill();
+    ctx.fillStyle = load > 0.7 ? '#DC2626' : '#334155';
+    ctx.font = '700 18px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+    ctx.fillText(load > 0.85 ? 'CPU 99% !' : `LOAD ${Math.round(load * 99)}%`, centerX, 166);
+
+    if (isOverload) drawSteam(centerX, centerY - 75, t * 1.4);
+    drawAgentBot(ctx, centerX, centerY, 1.85, {
+      color: '#3B82F6', state: isOverload ? 'overload' : 'ok', label: 'Agent', t, style: 'cel'
+    });
+
+    // 3 icons tossed from Fango onto the single bot, then bouncing crazily
+    const kinds = ['doc', 'code', 'test'];
+    kinds.forEach((k, i) => {
+      const flyP = easeOutCubic(clamp((t - i * 0.32) / 0.55, 0, 1));
+      if (flyP <= 0) return;
+      const sx = 350, sy = 385;
+      const tx = centerX + (i - 1) * 76;
+      const ty = centerY - 125 + (isOverload ? Math.sin(t * 22 + i * 2) * 14 : 0);
+      const ix = sx + (tx - sx) * flyP;
+      const iy = sy + (ty - sy) * flyP - Math.sin(flyP * Math.PI) * 140;
+      drawTaskIcon(ix, iy, k, 1.05, 1);
+    });
+    ctx.restore();
+  }
+
+  // PHASE 2: Split into 3 specialized bots (t >= 3.35)
+  if (splitP > 0.01) {
+    const targets = [
+      { x: 620, y: 455, col: '#3B82F6', k: 'doc', lbl: '写文档' },
+      { x: 845, y: 455, col: '#8B5CF6', k: 'code', lbl: '写代码' },
+      { x: 1070, y: 455, col: '#10B981', k: 'test', lbl: '跑测试' },
+    ];
+    const doneP = clamp((t - 4.45) / 0.45, 0, 1);
+
+    targets.forEach((b, i) => {
+      const bx = centerX + (b.x - centerX) * easeOutBack(splitP);
+      const by = centerY + (b.y - centerY) * splitP;
+      ctx.save(); ctx.globalAlpha = clamp(splitP * 2, 0, 1);
+      drawAgentBot(ctx, bx, by, 1.35, {
+        color: b.col, state: doneP > 0.5 ? 'done' : 'ok', label: b.lbl, t: t + i, style: 'cel'
+      });
+
+      // Clean task icon hovering above its dedicated specialist bot
+      const iconY = by - 128 + Math.sin(t * 4 + i) * 5;
+      drawTaskIcon(bx, iconY, b.k, 1.0, clamp((t - 3.6 - i * 0.12) / 0.35, 0, 1));
+
+      // Pop green check badge when done
+      const cPop = easeOutBack(clamp((t - 4.55 - i * 0.14) / 0.38, 0, 1));
+      if (cPop > 0) {
+        ctx.save(); ctx.translate(bx + 42, iconY - 30); ctx.scale(cPop, cPop);
+        ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-7, 1); ctx.lineTo(-1, 7); ctx.lineTo(8, -6); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+
+    // Clean top progress bar showing 3x smooth completion
+    if (doneP > 0) {
+      const bp = easeOutCubic(doneP);
+      ctx.save(); ctx.globalAlpha = bp;
+      ctx.fillStyle = '#D1FAE5'; ctx.strokeStyle = '#10B981'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(670, 145, 350, 44, 22); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#065F46'; ctx.font = '700 22px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+      ctx.fillText('✓ 3 / 3 DONE · 0 OVERLOAD', 845, 174);
+      ctx.restore();
+    }
+  }
+};
+document.fonts.ready.then(() => { window.render(0); window.READY = true; });
+</script></body></html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Living Screencast — 给 AI 装一个 Skill</title>
+<style>
+  @font-face { font-family: 'SansCN'; src: url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype'); font-weight: 700; }
+  @font-face { font-family: 'SansCN'; src: url('/fonts/NotoSansCJKsc-Regular.otf') format('opentype'); font-weight: 400; }
+  @font-face { font-family: 'MonoCN'; src: url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype'); font-weight: 700; }
+  @font-face { font-family: 'MonoCN'; src: url('/fonts/MapleMono-NF-CN-Regular.ttf') format('truetype'); font-weight: 400; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #EAE2D6; }
+  canvas { display: block; width: 1280px; height: 720px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script type="module">
+import { clamp, lerp, seg, ss, eo, eio, back, spring, track, mulberry } from '/motion.js';
+
+const W = 1280, H = 720;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+window.DUR = 8.0;
+window.READY = false;
+
+// Wallpaper (warm editorial macOS gradient)
+const wallCv = document.createElement('canvas');
+wallCv.width = W; wallCv.height = H;
+{
+  const g = wallCv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#F3E8D8');
+  bg.addColorStop(0.5, '#E7D8C5');
+  bg.addColorStop(1, '#D8C5AF');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+
+  const blob = (x, y, r, col) => {
+    const rg = g.createRadialGradient(x, y, 10, x, y, r);
+    rg.addColorStop(0, col);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, W, H);
+  };
+  blob(220, 140, 420, 'rgba(232, 122, 48, 0.22)');
+  blob(1060, 580, 460, 'rgba(46, 125, 82, 0.16)');
+  blob(940, 110, 340, 'rgba(255, 250, 242, 0.55)');
+}
+
+// Low-res square-pixel mascot sprite (10x9 grid, stepped to pixel grid!)
+const SPRITE_IDLE = [
+  '..OOOOOO..',
+  '.OOOOOOOO.',
+  'OOEOOOEOOO',
+  'OOEOOOEOOO',
+  'OOOOOOOOOO',
+  'OOMMMMMMOO',
+  '.OOOOOOOO.',
+  '..OO..OO..',
+  '..OO..OO..',
+];
+const SPRITE_HAPPY = [
+  '..OOOOOO..',
+  '.OOOOOOOO.',
+  'OEEOOOOEEO',
+  'OOOOOOOOOO',
+  'OOMOOOOOMO',
+  'OOOMMMMOOO',
+  '.OOOOOOOO.',
+  '.OO....OO.',
+  '..OO..OO..',
+];
+const SPRITE_JUMP = [
+  '..OOOOOO..',
+  '.OOOOOOOO.',
+  'OOEOOOEOOO',
+  'OOOOOOOOOO',
+  'OOOOOOOOOO',
+  '.OOOOOOOO.',
+  '.OO....OO.',
+  '..........',
+  '..........',
+];
+
+function drawPixelMascot(x, y, { px = 5, sx = 1, sy = 1, pose = 'idle', flip = false, glint = false } = {}) {
+  // Snap position to half-pixel grid for crisp low-res stepped feel
+  const gx = Math.round(x * 2) / 2;
+  const gy = Math.round(y * 2) / 2;
+  const grid = pose === 'happy' ? SPRITE_HAPPY : pose === 'jump' ? SPRITE_JUMP : SPRITE_IDLE;
+  const rows = grid.length, cols = grid[0].length;
+  const w = cols * px, h = rows * px;
+
+  ctx.save();
+  ctx.translate(gx, gy);
+  ctx.scale((flip ? -1 : 1) * sx, sy);
+
+  // Subtle ground contact shadow
+  ctx.fillStyle = 'rgba(35, 31, 28, 0.18)';
+  ctx.fillRect(-w * 0.42, -2, w * 0.84, 5);
+
+  // Pixel cells (zero blur, crisp squares!)
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ch = grid[r][c];
+      if (ch === '.') continue;
+      if (ch === 'O') ctx.fillStyle = '#E87A30';
+      else if (ch === 'E') ctx.fillStyle = '#1E1B18';
+      else if (ch === 'M') ctx.fillStyle = '#FFF7EB';
+      ctx.fillRect(Math.round(-w / 2 + c * px), Math.round(-h + r * px), px + 0.3, px + 0.3);
+    }
+  }
+  // Top highlight pixels
+  ctx.fillStyle = '#FFAB6B';
+  ctx.fillRect(Math.round(-w / 2 + 2 * px), Math.round(-h), 6 * px, px);
+
+  // Optional pixel sparkles when cheering
+  if (glint) {
+    ctx.fillStyle = '#FFD34E';
+    ctx.fillRect(-w / 2 - px * 2, -h - px, px, px);
+    ctx.fillRect(w / 2 + px, -h - px * 2, px, px);
+    ctx.fillRect(w / 2 + px * 2, -h + px, px, px);
+  }
+  ctx.restore();
+}
+
+// Dust burst pixel puffs on landing
+function drawDust(x, y, prog) {
+  if (prog <= 0 || prog >= 1) return;
+  const px = 4;
+  ctx.save();
+  ctx.globalAlpha = 1 - prog;
+  ctx.fillStyle = '#C9B9A6';
+  for (let i = -2; i <= 2; i++) {
+    if (i === 0) continue;
+    const dx = i * (8 + prog * 18);
+    const dy = -Math.sin(prog * Math.PI) * 10 - Math.abs(i) * 2;
+    ctx.fillRect(Math.round(x + dx), Math.round(y + dy - px), px, px);
+  }
+  ctx.restore();
+}
+
+// Crisp macOS vector pointer cursor
+function drawCursor(x, y, clickScale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(clickScale, clickScale);
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 26);
+  ctx.lineTo(7, 20);
+  ctx.lineTo(12, 30);
+  ctx.lineTo(16, 28);
+  ctx.lineTo(11, 18);
+  ctx.lineTo(20, 18);
+  ctx.closePath();
+  ctx.fillStyle = '#1D1B18';
+  ctx.fill();
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Smooth Screen-Studio camera track: [cx, cy, zoom]
+const camTrack = track([
+  [0.0,  [640, 360, 1.00]],
+  [0.65, [390, 215, 1.32]], // Push into command input
+  [2.15, [390, 215, 1.32]],
+  [2.85, [425, 375, 1.24]], // Pan to SKILL.md checklist pane
+  [5.45, [425, 435, 1.24]],
+  [6.15, [860, 420, 1.22]], // Whip-pan to Run/Export button
+  [6.90, [860, 420, 1.22]],
+  [7.45, [640, 360, 1.00]], // Pull back to full workspace
+  [8.0,  [640, 360, 1.00]],
+]);
+
+// Cursor path: approaches input, clicks at t=0.85, then rests quietly on sidebar
+const curTrack = track([
+  [0.0,  [820, 520]],
+  [0.75, [310, 216]],
+  [1.20, [310, 216]],
+  [2.40, [1040, 175]],
+  [8.0,  [1040, 175]],
+]);
+
+function render(t) {
+  ctx.drawImage(wallCv, 0, 0);
+
+  const [cx, cy, z] = camTrack(t);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(z, z);
+  ctx.translate(-cx, -cy);
+
+  // --- FLOATING APP WINDOW (x=96..1184, y=64..656, w=1088, h=592) ---
+  const wx = 96, wy = 64, ww = 1088, wh = 592;
+  ctx.save();
+  ctx.shadowColor = 'rgba(42, 30, 18, 0.22)';
+  ctx.shadowBlur = 42;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = '#FCFBF8';
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, ww, wh, 18);
+  ctx.fill();
+  ctx.restore();
+
+  // Window border
+  ctx.strokeStyle = '#DDD3C5';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, ww, wh, 18);
+  ctx.stroke();
+
+  // Titlebar (h=48)
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, ww, 48, [18, 18, 0, 0]);
+  ctx.fillStyle = '#F4EFE7';
+  ctx.fill();
+  ctx.strokeStyle = '#E4DBCE';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(wx, wy + 48); ctx.lineTo(wx + ww, wy + 48); ctx.stroke();
+
+  // Traffic lights
+  ['#EC6A5E', '#F4BF4F', '#61C554'].forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(wx + 24 + i * 22, wy + 24, 6.5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Diegetic Window Title
+  ctx.fillStyle = '#4A433C';
+  ctx.font = '700 18px MonoCN, SansCN, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Agent Workspace  —  EP06-工作树什么时候用', wx + ww / 2, wy + 24);
+
+  // Mounted Skill Pill in Titlebar (lights up after t=1.65s)
+  const skillMounted = t >= 1.65;
+  ctx.fillStyle = skillMounted ? '#FBEFE3' : '#EAE4DA';
+  ctx.strokeStyle = skillMounted ? '#E87A30' : '#D4C9BA';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(wx + ww - 224, wy + 10, 204, 28, 14); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = skillMounted ? '#C2571A' : '#7A7067';
+  ctx.font = '700 14px MonoCN, SansCN, sans-serif';
+  ctx.fillText(skillMounted ? '● SKILL.md 已挂载' : '○ 未挂载 Skill', wx + ww - 122, wy + 25);
+  ctx.restore();
+
+  // --- SPLIT WORKSPACE: Left Pane (Command + SKILL Checklist) | Right Pane (Live Output Preview) ---
+  const divX = wx + 592;
+  ctx.strokeStyle = '#EAE2D6';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(divX, wy + 48); ctx.lineTo(divX, wy + wh); ctx.stroke();
+
+  // 1) Command Input Bar (Left top: x=wx+28, y=wy+74, w=536, h=64)
+  const inX = wx + 28, inY = wy + 114, inW = 536, inH = 62;
+  ctx.fillStyle = '#7A7067';
+  ctx.font = '700 16px SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('指令输入 · Command', inX + 2, inY - 22);
+
+  const focused = t >= 0.85 && t < 2.3;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = focused ? '#E87A30' : '#DDD3C5';
+  ctx.lineWidth = focused ? 2.5 : 1.5;
+  ctx.beginPath(); ctx.roundRect(inX, inY, inW, inH, 12); ctx.fill(); ctx.stroke();
+
+  // Typing command `/fango-cut --theme warm-grid` between t=0.95..1.75s
+  const cmdFull = '/fango-cut  按暖米网格排分镜';
+  const pType = seg(t, 0.92, 1.72);
+  const chars = Math.round(cmdFull.length * pType);
+  ctx.fillStyle = pType > 0 ? '#231F1C' : '#A69C91';
+  ctx.font = '700 22px MonoCN, SansCN, sans-serif';
+  const shownText = pType > 0 ? cmdFull.slice(0, chars) : '输入任务指令...';
+  ctx.fillText(shownText, inX + 20, inY + 32);
+
+  // Caret blink
+  if (focused) {
+    const tw = pType > 0 ? ctx.measureText(shownText).width : 0;
+    if (Math.sin(t * 14) > -0.3) {
+      ctx.fillStyle = '#E87A30';
+      ctx.fillRect(inX + 22 + tw, inY + 17, 3, 28);
+    }
+  }
+
+  // Origin orange badge inside right side of input (mascot climbs out of this!)
+  const badgeBorn = t >= 1.95;
+  ctx.fillStyle = badgeBorn ? '#FBEFE3' : '#E87A30';
+  ctx.strokeStyle = '#E87A30';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(inX + inW - 50, inY + 13, 36, 36, 8); ctx.fill(); ctx.stroke();
+  if (!badgeBorn) {
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 18px MonoCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('AI', inX + inW - 32, inY + 32);
+  }
+
+  // 2) SKILL.md Rules Checklist (3 rows at y = wy+232, +328, +424)
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#7A7067';
+  ctx.font = '700 16px MonoCN, SansCN, sans-serif';
+  ctx.fillText('SKILL.md · 自动按规矩执行（3 步）', inX + 2, wy + 206);
+
+  const steps = [
+    { tHit: 3.15, tag: '01', title: '核对真实原声，不编造黑话', sub: '已读取 subtitles.srt · 0 错词' },
+    { tHit: 4.15, tag: '02', title: '套用 warm-grid 暖白浮卡排版', sub: '保留底部字幕安全区 y > 1360px' },
+    { tHit: 5.15, tag: '03', title: '自动抽帧质检，零文字裁切', sub: '16 帧全检通过 · 准备合成 MP4' },
+  ];
+
+  const rowRects = [];
+  steps.forEach((st, idx) => {
+    const ry = wy + 228 + idx * 102;
+    const rh = 82;
+    rowRects.push({ x: inX, y: ry, w: inW, h: rh });
+    const done = t >= st.tHit;
+    const pop = done ? eo(seg(t, st.tHit, st.tHit + 0.35)) : 0;
+
+    ctx.fillStyle = done ? '#F3FAF6' : '#FFFFFF';
+    ctx.strokeStyle = done ? '#2E7D52' : '#E3D9CB';
+    ctx.lineWidth = done ? 2.2 : 1.5;
+    ctx.beginPath(); ctx.roundRect(inX, ry, inW, rh, 12); ctx.fill(); ctx.stroke();
+
+    // Left status circle
+    ctx.fillStyle = done ? '#2E7D52' : '#EAE2D6';
+    ctx.beginPath(); ctx.arc(inX + 34, ry + rh / 2, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = done ? '#FFFFFF' : '#7A7067';
+    ctx.font = '700 17px MonoCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(done ? '✓' : st.tag, inX + 34, ry + rh / 2 + 1);
+
+    // Text
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#231F1C';
+    ctx.font = '700 21px SansCN, sans-serif';
+    ctx.fillText(st.title, inX + 68, ry + 29);
+
+    ctx.fillStyle = done ? '#2E7D52' : '#8C8177';
+    ctx.font = '400 16px MonoCN, SansCN, sans-serif';
+    ctx.fillText(done ? st.sub : '等待 Agent 执行...', inX + 68, ry + 58);
+
+    // Subtle green progress stripe at bottom of row
+    if (pop > 0) {
+      ctx.fillStyle = '#2E7D52';
+      ctx.fillRect(inX + 12, ry + rh - 4, (inW - 24) * pop, 4);
+    }
+  });
+
+  // 3) Right Pane: Live B-roll Preview Canvas + Export Button
+  const rx = divX + 30, ry0 = wy + 78, rw = ww - (divX - wx) - 60;
+  ctx.fillStyle = '#7A7067';
+  ctx.font = '700 16px SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('实时成片预览 · Preview', rx + 2, ry0 + 14);
+
+  // Preview card frame
+  const pvY = ry0 + 36, pvH = 326;
+  ctx.fillStyle = '#EAE3DA';
+  ctx.strokeStyle = '#DDD3C5';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(rx, pvY, rw, pvH, 14); ctx.fill(); ctx.stroke();
+
+  // Subtle grid lines inside preview
+  ctx.strokeStyle = 'rgba(255,253,248,0.65)';
+  ctx.lineWidth = 1;
+  for (let gx = rx + 24; gx < rx + rw; gx += 24) {
+    ctx.beginPath(); ctx.moveTo(gx, pvY); ctx.lineTo(gx, pvY + pvH); ctx.stroke();
+  }
+  for (let gy = pvY + 24; gy < pvY + pvH; gy += 24) {
+    ctx.beginPath(); ctx.moveTo(rx, gy); ctx.lineTo(rx + rw, gy); ctx.stroke();
+  }
+
+  // Preview content progressively builds as each step completes!
+  const p1 = eo(seg(t, 3.2, 3.65));
+  const p2 = eo(seg(t, 4.2, 4.65));
+  const p3 = eo(seg(t, 5.2, 5.65));
+  const pExport = eo(seg(t, 6.45, 6.95));
+
+  if (p1 > 0) {
+    ctx.save();
+    ctx.globalAlpha = p1;
+    ctx.fillStyle = '#FFFBF8';
+    ctx.strokeStyle = '#DFD3C5';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(rx + 28, pvY + 26, rw - 56, 76, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#E87A30';
+    ctx.beginPath(); ctx.roundRect(rx + 42, pvY + 42, 74, 42, 8); ctx.fill();
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 18px MonoCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('S01', rx + 79, pvY + 64);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#231F1C';
+    ctx.font = '700 22px SansCN, sans-serif';
+    ctx.fillText('原声逐字稿已锁死', rx + 132, pvY + 55);
+    ctx.fillStyle = '#7A7067';
+    ctx.font = '400 15px SansCN, sans-serif';
+    ctx.fillText('0 错词 · 自动跳过废话', rx + 132, pvY + 82);
+    ctx.restore();
+  }
+  if (p2 > 0) {
+    ctx.save();
+    ctx.globalAlpha = p2;
+    ctx.fillStyle = '#FFFBF8';
+    ctx.strokeStyle = '#E87A30';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(rx + 28, pvY + 120, rw - 56, 114, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FBEFE3';
+    ctx.beginPath(); ctx.roundRect(rx + 44, pvY + 136, rw - 88, 50, 8); ctx.fill();
+    ctx.fillStyle = '#C2571A';
+    ctx.font = '700 20px SansCN, sans-serif';
+    ctx.fillText('warm-grid 浮卡布局已对齐', rx + 62, pvY + 162);
+    ctx.fillStyle = '#7A7067';
+    ctx.font = '400 15px MonoCN, SansCN, sans-serif';
+    ctx.fillText('Subtitle Safe Zone: y > 1360px ✓', rx + 46, pvY + 210);
+    ctx.restore();
+  }
+  if (p3 > 0) {
+    ctx.save();
+    ctx.globalAlpha = p3;
+    ctx.fillStyle = '#2E7D52';
+    ctx.beginPath(); ctx.roundRect(rx + 28, pvY + 252, rw - 56, 48, 10); ctx.fill();
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 19px SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✓ 抽帧质检 16/16 全部通过', rx + rw / 2, pvY + 277);
+    ctx.restore();
+  }
+
+  // Export Action Button (y = pvY + pvH + 34 = wy + 474, h=74)
+  const btnX = rx, btnY = pvY + pvH + 34, btnW = rw, btnH = 74;
+  const stomp = seg(t, 6.32, 6.58);
+  const btnPress = stomp > 0 && stomp < 1 ? Math.sin(stomp * Math.PI) * 5 : 0;
+  ctx.fillStyle = pExport > 0.1 ? '#2E7D52' : '#E87A30';
+  ctx.beginPath(); ctx.roundRect(btnX, btnY + btnPress, btnW, btnH, 14); ctx.fill();
+  ctx.fillStyle = '#FFFDF8';
+  ctx.font = '700 24px SansCN, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(pExport > 0.1 ? '✓ 成片已导出 · 0 返工' : '一键按 Skill 出片', btnX + btnW / 2, btnY + btnH / 2 + btnPress);
+
+  // --- PIXEL MASCOT CHOREOGRAPHY (stands strictly on top edges of real UI elements!) ---
+  const jumpArc = (x0, y0, x1, y1, u, peak = 58) => {
+    const t01 = clamp(u);
+    return {
+      x: lerp(x0, x1, t01),
+      y: lerp(y0, y1, t01) - Math.sin(t01 * Math.PI) * peak,
+      pose: t01 > 0.08 && t01 < 0.92 ? 'jump' : 'idle',
+      sx: t01 > 0.08 && t01 < 0.92 ? 0.88 : 1.0,
+      sy: t01 > 0.08 && t01 < 0.92 ? 1.15 : 1.0,
+      flip: x1 < x0,
+    };
+  };
+
+  if (t >= 1.90) {
+    let m = { x: inX + inW - 32, y: inY, sx: 1, sy: 1, pose: 'idle', flip: false, glint: false };
+
+    if (t < 2.45) {
+      // Birth hop out of the input AI badge onto input top edge!
+      const u = seg(t, 1.90, 2.38);
+      m = jumpArc(inX + inW - 32, inY + 34, inX + inW - 88, inY, u, 42);
+    } else if (t < 3.15) {
+      // Hop to Row 1 top edge
+      m = jumpArc(inX + inW - 88, inY, rowRects[0].x + rowRects[0].w - 68, rowRects[0].y, seg(t, 2.55, 3.15), 54);
+    } else if (t < 3.55) {
+      // Landing squash on Row 1
+      const s = seg(t, 3.15, 3.45);
+      m = { x: rowRects[0].x + rowRects[0].w - 68, y: rowRects[0].y, sx: lerp(1.24, 1, eo(s)), sy: lerp(0.76, 1, eo(s)), pose: 'happy', flip: false, glint: true };
+      drawDust(m.x, m.y, s);
+    } else if (t < 4.15) {
+      // Hop to Row 2 top edge
+      m = jumpArc(rowRects[0].x + rowRects[0].w - 68, rowRects[0].y, rowRects[1].x + rowRects[1].w - 68, rowRects[1].y, seg(t, 3.60, 4.15), 56);
+    } else if (t < 4.55) {
+      const s = seg(t, 4.15, 4.45);
+      m = { x: rowRects[1].x + rowRects[1].w - 68, y: rowRects[1].y, sx: lerp(1.24, 1, eo(s)), sy: lerp(0.76, 1, eo(s)), pose: 'happy', flip: false, glint: true };
+      drawDust(m.x, m.y, s);
+    } else if (t < 5.15) {
+      // Hop to Row 3 top edge
+      m = jumpArc(rowRects[1].x + rowRects[1].w - 68, rowRects[1].y, rowRects[2].x + rowRects[2].w - 68, rowRects[2].y, seg(t, 4.60, 5.15), 56);
+    } else if (t < 5.55) {
+      const s = seg(t, 5.15, 5.45);
+      m = { x: rowRects[2].x + rowRects[2].w - 68, y: rowRects[2].y, sx: lerp(1.24, 1, eo(s)), sy: lerp(0.76, 1, eo(s)), pose: 'happy', flip: false, glint: true };
+      drawDust(m.x, m.y, s);
+    } else if (t < 6.35) {
+      // Big heroic jump across panes onto Export Button top edge!
+      m = jumpArc(rowRects[2].x + rowRects[2].w - 68, rowRects[2].y, btnX + btnW - 76, btnY + btnPress, seg(t, 5.65, 6.35), 140);
+    } else {
+      // Cheer bounce on Export Button
+      const s = seg(t, 6.35, 6.70);
+      const breathe = 1 + Math.sin(t * 7) * 0.04;
+      m = {
+        x: btnX + btnW - 76,
+        y: btnY + btnPress,
+        sx: lerp(1.28, 1 / breathe, eo(s)),
+        sy: lerp(0.72, breathe, eo(s)),
+        pose: 'happy',
+        flip: false,
+        glint: true,
+      };
+      if (s < 1) drawDust(m.x, m.y, s);
+    }
+
+    drawPixelMascot(m.x, m.y, m);
+  }
+
+  // --- SMOOTH USER CURSOR ---
+  const [curX, curY] = curTrack(t);
+  const clickPulse = seg(t, 0.78, 0.96);
+  const cScale = clickPulse > 0 && clickPulse < 1 ? 1 - Math.sin(clickPulse * Math.PI) * 0.2 : 1;
+  drawCursor(curX, curY, cScale);
+
+  ctx.restore();
+
+  // --- SCREEN-SPACE FROSTED-GLASS HUD (Keystroke pill + Chapter tag) ---
+  // Top-left minimal frosted chapter pill
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 251, 248, 0.86)';
+  ctx.strokeStyle = 'rgba(35, 31, 28, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(24, 20, 296, 38, 19); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#E87A30';
+  ctx.beginPath(); ctx.arc(44, 39, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#231F1C';
+  ctx.font = '700 16px MonoCN, SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('01 · 给 AI 挂载 SKILL.md', 58, 40);
+  ctx.restore();
+
+  // KeyCastr-style Keystroke HUD pops during typing (t=0.85..2.05s)
+  const keyEnv = Math.min(eo(seg(t, 0.82, 1.05)), 1 - eo(seg(t, 1.85, 2.15)));
+  if (keyEnv > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = keyEnv;
+    ctx.fillStyle = 'rgba(30, 27, 24, 0.84)';
+    ctx.beginPath(); ctx.roundRect(W - 224, H - 72, 196, 48, 12); ctx.fill();
+    ctx.fillStyle = '#FFFDF8';
+    ctx.font = '700 20px MonoCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⌘ K   /fango', W - 126, H - 47);
+    ctx.restore();
+  }
+}
+
+window.render = render;
+document.fonts.ready.then(() => {
+  render(0);
+  window.READY = true;
+});
+</script>
+</body>
+</html>

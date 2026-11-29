@@ -1,0 +1,138 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
+@font-face{font-family:'ZCOOL KuaiLe';src:url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype');}
+@font-face{font-family:'JetBrains Mono';src:url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype');font-weight:700;}
+html,body{margin:0;background:#F6F8FA;overflow:hidden}canvas{display:block;width:100vw;height:100vh}
+</style></head><body><canvas id="c" width="1280" height="720"></canvas><script type="module">
+import { clamp, easeOutBack, easeOutCubic, easeInOutCubic } from '/motion.js';
+import { drawFangoV2 } from '/fango-actor.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+window.DUR = 6.2;
+
+const PIP_COLS = ['#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#06B6D4', '#6366F1', '#EF4444', '#14B8A6'];
+
+function drawPip(x, y, col, stuck = false, t = 0) {
+  ctx.save(); ctx.translate(x, y + (stuck ? 0 : Math.abs(Math.sin(t * 14)) * -4));
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Cute tiny eyes
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath(); ctx.arc(-4, -2, 2.5, 0, Math.PI * 2); ctx.arc(4, -2, 2.5, 0, Math.PI * 2); ctx.fill();
+  if (stuck) {
+    // Tiny blue sweat drop
+    ctx.fillStyle = '#38BDF8';
+    ctx.beginPath(); ctx.arc(13, -10 + (t * 14 % 6), 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+window.render = function(t) {
+  // Clean Technical Simulation Canvas
+  ctx.fillStyle = '#F6F8FA'; ctx.fillRect(0, 0, 1280, 720);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.05)'; ctx.lineWidth = 1;
+  for (let x = 40; x < 1280; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 720); ctx.stroke(); }
+  for (let y = 40; y < 720; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1280, y); ctx.stroke(); }
+
+  // Concise top-left label
+  ctx.fillStyle = '#0F172A'; ctx.font = '700 24px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+  ctx.fillText('Git Worktree · 并行仿真', 48, 58);
+
+  // === TOP LANE: Single Branch Bottleneck (Traffic Jam!) ===
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#FECACA'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(300, 95, 760, 155, 18); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#DC2626'; ctx.font = '700 18px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+  ctx.fillText('1 分支 · 串行排队', 324, 130);
+
+  // Narrow coral bottleneck track
+  ctx.fillStyle = '#FEF2F2'; ctx.strokeStyle = '#F87171'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(330, 152, 700, 64, 32); ctx.fill(); ctx.stroke();
+
+  // Deterministic 9 Pips queuing slowly 1-by-1 through the single lane!
+  let doneSingle = 0;
+  for (let i = 0; i < 9; i++) {
+    const startT = i * 1.15;
+    const prog = clamp((t - startT) / 1.4, 0, 1);
+    if (prog >= 0.99) doneSingle++;
+    const x = prog > 0 ? 360 + prog * 640 : 352 + (8 - i) * 6; // jammed at entrance!
+    const y = prog > 0 ? 184 : 184 + ((i % 3) - 1) * 14;
+    if (prog < 0.99) drawPip(x, y, PIP_COLS[i], prog === 0, t + i);
+  }
+
+  // === BOTTOM LANES: Fango flips 1 -> 3 Switch opening 3 Parallel Worktree Tracks! ===
+  const switchT = 1.65;
+  const swP = easeInOutCubic(clamp((t - switchT) / 0.45, 0, 1));
+
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = swP > 0.5 ? '#A7F3D0' : '#E2E8F0'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(300, 290, 760, 365, 18); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#059669'; ctx.font = '700 18px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+  ctx.fillText('3 Worktree · 并行加速', 324, 328);
+
+  const trackYs = [388, 484, 580];
+  trackYs.forEach((ty, lane) => {
+    ctx.fillStyle = swP > 0.5 ? '#ECFDF5' : '#F1F5F9';
+    ctx.strokeStyle = swP > 0.5 ? '#34D399' : '#CBD5E1'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(330, ty - 28, 700, 56, 28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = swP > 0.5 ? '#047857' : '#94A3B8';
+    ctx.font = '700 15px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+    ctx.fillText(`wt-${lane + 1}`, 348, ty + 5);
+  });
+
+  // 9 Pips sprint across 3 lanes simultaneously once Fango flips the switch!
+  let doneParallel = 0;
+  for (let i = 0; i < 9; i++) {
+    const lane = i % 3;
+    const wave = Math.floor(i / 3);
+    const startT = switchT + 0.35 + wave * 0.72;
+    const prog = clamp((t - startT) / 1.1, 0, 1);
+    if (prog >= 0.99) doneParallel++;
+    if (t >= switchT && prog < 0.99) {
+      const x = 415 + prog * 595;
+      drawPip(x, trackYs[lane], PIP_COLS[i], false, t + i);
+    }
+  }
+
+  // === RIGHT SIDE: Live Stacked Completion Bar Chart + Popping 2.6× Badge ===
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(1086, 95, 152, 560, 18); ctx.fill(); ctx.stroke();
+
+  // Top bar (Single)
+  const hS = (doneSingle / 9) * 120;
+  ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(1118, 232 - hS, 88, Math.max(8, hS), 8); ctx.fill();
+  ctx.fillStyle = '#DC2626'; ctx.font = '700 22px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+  ctx.fillText(`${doneSingle}/9`, 1162, 126);
+
+  // Bottom bar (Parallel)
+  const hP = (doneParallel / 9) * 235;
+  ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.roundRect(1118, 620 - hP, 88, Math.max(8, hP), 8); ctx.fill();
+  ctx.fillStyle = '#059669'; ctx.fillText(`${doneParallel}/9`, 1162, 340);
+
+  // Popping 2.6× Speedup Badge!
+  const badgePop = easeOutBack(clamp((t - 4.4) / 0.5, 0, 1));
+  if (badgePop > 0) {
+    ctx.save(); ctx.translate(1162, 465); ctx.scale(badgePop, badgePop);
+    ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.roundRect(-58, -32, 116, 64, 16); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '700 34px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+    ctx.fillText('2.6×', 0, 12);
+    ctx.restore();
+  }
+
+  // === LEFT: Mechanical Lever (1 -> 3) + Fango ===
+  ctx.save(); ctx.translate(160, 315);
+  ctx.fillStyle = '#E2E8F0'; ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(-52, -24, 104, 48, 24); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = swP > 0.5 ? '#10B981' : '#EF4444';
+  ctx.beginPath(); ctx.arc(-26 + swP * 52, 0, 19, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.font = '700 18px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+  ctx.fillText(swP > 0.5 ? '3' : '1', -26 + swP * 52, 6);
+  ctx.restore();
+
+  let expr = 'deadpan', pose = 'idle';
+  if (t >= 1.4 && t < 2.4) { expr = 'determined'; pose = 'point'; }
+  else if (t >= 4.2) { expr = 'happy'; pose = 'cheer'; }
+  drawFangoV2(ctx, 155, 520, 1.32, {
+    style: 'flat', expr, pose, facing: 0.45, t, outfit: 'teal'
+  });
+};
+document.fonts.ready.then(() => { window.render(0); window.READY = true; });
+</script></body></html>

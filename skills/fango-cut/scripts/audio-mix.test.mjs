@@ -1,0 +1,664 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { loadTheme, checkEpisode, renderEpisode, validateEpisode } from './compose.mjs';
+import {
+  resolveAudioConfig,
+  resolveBgmSelection,
+  planSceneSfxEvents,
+  validateEpisodeAudio,
+  renderEpisodeAudioMix,
+  measureAudioLoudness,
+  sha256File,
+} from './audio-mix.mjs';
+
+function createTempAudioLibrary(rootDir) {
+  const libDir = join(rootDir, 'audio-lib');
+  mkdirSync(join(libDir, 'bgm', 'upbeat-groove', 'rhodes-workbench-96bpm'), { recursive: true });
+  mkdirSync(join(libDir, 'bgm', 'focus-tech', 'lofi-rhodes-boombap-86bpm'), { recursive: true });
+  mkdirSync(join(libDir, 'bgm', 'warm-story', 'neosoul-guitar-brush-78bpm'), { recursive: true });
+  mkdirSync(join(libDir, 'sfx', 'paper-desk'), { recursive: true });
+  mkdirSync(join(libDir, 'sfx', 'ui-tech'), { recursive: true });
+  mkdirSync(join(libDir, 'sfx', 'transition'), { recursive: true });
+  mkdirSync(join(libDir, 'sfx', 'emphasis'), { recursive: true });
+
+  const makeBgm = (relPath, freq) => {
+    const abs = join(libDir, relPath);
+    mkdirSync(join(abs, '..'), { recursive: true });
+    execFileSync('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', `sine=frequency=${freq}:sample_rate=48000:duration=6`,
+      '-af', 'pan=stereo|c0=0.22*c0|c1=0.22*c0,loudnorm=I=-16:TP=-1.5:LRA=7',
+      '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2',
+      abs,
+    ]);
+    return { relPath, sha256: sha256File(abs) };
+  };
+
+  const makeSfx = (relPath, freq = 660, dur = 0.16) => {
+    const abs = join(libDir, relPath);
+    mkdirSync(join(abs, '..'), { recursive: true });
+    execFileSync('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', `sine=frequency=${freq}:sample_rate=48000:duration=${dur}`,
+      '-af', `afade=t=out:st=0.02:d=${Math.max(0.05, dur - 0.02)},pan=stereo|c0=0.25*c0|c1=0.25*c0`,
+      '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2',
+      abs,
+    ]);
+    return { relPath, sha256: sha256File(abs) };
+  };
+
+  const bgm1 = makeBgm('bgm/upbeat-groove/rhodes-workbench-96bpm/loop-bed-60s.wav', 196);
+  const bgm1Full = makeBgm('bgm/upbeat-groove/rhodes-workbench-96bpm/loop-60s.wav', 220);
+  const bgm2 = makeBgm('bgm/focus-tech/lofi-rhodes-boombap-86bpm/loop-bed-60s.wav', 174);
+  const bgm3 = makeBgm('bgm/warm-story/neosoul-guitar-brush-78bpm/loop-bed-60s.wav', 164);
+
+  const sfxIds = [
+    'paper-desk/paper-slide-in',
+    'paper-desk/paper-unfold',
+    'paper-desk/tape-tear-soft',
+    'paper-desk/stamp-thud',
+    'paper-desk/marker-highlight',
+    'paper-desk/pen-strike',
+    'paper-desk/notebook-page-settle',
+    'ui-tech/typewriter-tick',
+    'ui-tech/typewriter-return',
+    'ui-tech/key-typing-burst-1s',
+    'ui-tech/mouse-click-clean',
+    'ui-tech/ui-pop-warm',
+    'ui-tech/loupe-zoom',
+    'ui-tech/camera-shutter-soft',
+    'transition/soft-whoosh-low',
+    'transition/soft-whoosh-short',
+    'transition/riser-subtle-1s',
+    'emphasis/chime-reveal-warm',
+    'emphasis/ding-metric',
+    'emphasis/woodblock-tick',
+    'emphasis/crisp-snap',
+    'emphasis/felt-piano-warm',
+    'emphasis/warm-thump-soft',
+    'transition/air-swish-velvet',
+    'transition/breath-swell-soft',
+    'ui-tech/shutter-leaf-soft',
+  ];
+
+  const sfxEntries = sfxIds.map((id, idx) => {
+    const rel = `sfx/${id}.wav`;
+    const f = makeSfx(rel, 440 + idx * 35, 0.14);
+    return {
+      id,
+      aliases: [id.split('/').pop()],
+      kind: 'sfx',
+      path: f.relPath,
+      sha256: f.sha256,
+      license: 'CC0-1.0',
+      sourceUrl: 'https://kenney.nl/assets/interface-sounds',
+      commercialSafe: true,
+      defaultMixGainDb: -7,
+      lufs: -25,
+      truePeakDb: -12,
+      onsetMs: 0.5,
+    };
+  });
+
+  const catalog = {
+    schemaVersion: '1.0.0',
+    bgm: [
+      {
+        id: 'upbeat-groove/rhodes-workbench-96bpm',
+        aliases: ['upbeat-groove/rhodes-workbench-92bpm'],
+        kind: 'bgm',
+        title: 'Rhodes Workbench',
+        path: bgm1Full.relPath,
+        bedLoopPath: bgm1.relPath,
+        sha256: bgm1Full.sha256,
+        stemsSha256: { loop60: bgm1Full.sha256, loopBed60: bgm1.sha256 },
+        license: 'Apache-2.0',
+        sourceUrl: 'local://mlx-yue/vanch007-mlx-Yue2-3B',
+        commercialSafe: true,
+        bpm: 96,
+        lufs: -16,
+        moods: ['upbeat-groove'],
+      },
+      {
+        id: 'focus-tech/lofi-rhodes-boombap-86bpm',
+        kind: 'bgm',
+        title: 'Lofi Rhodes',
+        path: bgm2.relPath,
+        bedLoopPath: bgm2.relPath,
+        sha256: bgm2.sha256,
+        license: 'Apache-2.0',
+        sourceUrl: 'local://mlx-yue/vanch007-mlx-Yue2-3B',
+        commercialSafe: true,
+        bpm: 86,
+        lufs: -16,
+        moods: ['focus-tech'],
+      },
+      {
+        id: 'warm-story/acoustic-warm-bass-84bpm',
+        kind: 'bgm',
+        title: 'Acoustic Warm Bass',
+        path: bgm3.relPath,
+        bedLoopPath: bgm3.relPath,
+        sha256: bgm3.sha256,
+        license: 'Apache-2.0',
+        sourceUrl: 'local://mlx-yue/vanch007-mlx-Yue2-3B',
+        commercialSafe: true,
+        bpm: 84,
+        lufs: -16,
+        moods: ['warm-story'],
+      },
+      {
+        id: 'warm-story/neosoul-guitar-brush-78bpm',
+        kind: 'bgm',
+        title: 'NeoSoul Guitar',
+        path: bgm3.relPath,
+        bedLoopPath: bgm3.relPath,
+        sha256: bgm3.sha256,
+        license: 'Apache-2.0',
+        sourceUrl: 'local://mlx-yue/vanch007-mlx-Yue2-3B',
+        commercialSafe: true,
+        bpm: 78,
+        lufs: -16,
+        moods: ['warm-story'],
+      },
+    ],
+    sfx: sfxEntries,
+  };
+  writeFileSync(join(libDir, 'catalog.json'), JSON.stringify(catalog, null, 2));
+  return libDir;
+}
+
+test('theme acoustic defaults set -14 LUFS portrait / -16 LUFS landscape and map zero SFX onto A-roll speaker jump cuts', () => {
+  const ez = loadTheme('editorial-zine').theme;
+  const wg = loadTheme('warm-grid').theme;
+
+  const pCfg = resolveAudioConfig({ theme: 'editorial-zine' }, ez, 'portrait').config;
+  assert.equal(pCfg.targetLufs, -14);
+  assert.equal(pCfg.sfxPack, 'zine-foley');
+  assert.equal(pCfg.useBedStem, true);
+
+  const lCfg = resolveAudioConfig({ theme: 'editorial-zine', orientation: 'landscape' }, ez, 'landscape').config;
+  assert.equal(lCfg.targetLufs, -16);
+  assert.equal(lCfg.sfxPack, 'landscape-screencast');
+
+  const wCfg = resolveAudioConfig({ theme: 'warm-grid' }, wg, 'portrait').config;
+  assert.equal(wCfg.targetLufs, -14);
+  assert.equal(wCfg.sfxPack, 'warm-minimal');
+  assert.equal(wCfg.sfxDensity, 'minimal');
+
+  // Verify pure A-roll speaker jump cuts get ZERO SFX, while visual components get precise cues
+  const ep = {
+    theme: 'editorial-zine',
+    audio: {
+      muteRanges: [[24.8, 25.4], { from: 40.0, to: 41.0, reason: '反转留白', snap: true }],
+    },
+    scenes: [
+      { id: 'S01', from: 0, to: 5, mode: 'speaker' },
+      { id: 'S02', from: 5, to: 10, mode: 'speaker' }, // Jump cut! Must NOT trigger SFX
+      { id: 'S03', from: 10, to: 16, mode: 'chapter-lead', template: 'chapterLead', showFrom: 10.2, typeEnd: 10.9, tag: '#1', title: '第一章' },
+      { id: 'S04', from: 16, to: 28, mode: 'broll-pip', pip: 'left', template: 'versusCard', cues: { strikeAt: 20.5, revealAt: 25.5 } },
+      { id: 'S05', from: 28, to: 35, mode: 'speaker' }, // Another plain speaker jump cut -> 0 SFX
+      { id: 'S06', from: 35, to: 44, mode: 'broll-pip', pip: 'right', template: 'ruleSlip', sfx: false }, // Explicitly disabled
+    ],
+  };
+  const cfgWithMutes = resolveAudioConfig(ep, ez, 'portrait').config;
+  const { events, errors } = planSceneSfxEvents(ep, cfgWithMutes, { duration: 45 });
+  assert.deepEqual(errors, []);
+
+  // Zero SFX from S01, S02, S05, or S06 (sfx: false)
+  for (const silentId of ['S01', 'S02', 'S05', 'S06']) {
+    assert.equal(events.filter(e => e.sceneId === silentId).length, 0, `expected 0 SFX on ${silentId}`);
+  }
+  assert.ok(events.some(e => e.sceneId === 'S03' && e.id === 'paper-desk/paper-slide-in'));
+  assert.ok(events.some(e => e.sceneId === 'S03' && e.id === 'ui-tech/typewriter-return' && e.at === 10.9));
+  assert.ok(events.some(e => e.sceneId === 'S04' && e.id === 'paper-desk/pen-strike' && e.at === 20.5));
+  assert.ok(events.some(e => e.sceneId === 'S04' && e.id === 'emphasis/chime-reveal-warm' && e.at === 25.5));
+  assert.ok(events.some(e => e.reason === 'muteRange.snap' && e.id === 'emphasis/crisp-snap' && e.at === 40.0));
+});
+
+test('validateEpisodeAudio & checkEpisode reject missing tracks and non-commercial licenses (CC-BY-NC / BBC RemArc / Apple SLA)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-lic-qa-'));
+  try {
+    const libDir = createTempAudioLibrary(dir);
+    const catPath = join(libDir, 'catalog.json');
+    const cat = JSON.parse(execFileSync('cat', [catPath], { encoding: 'utf8' }));
+    cat.bgm.push({
+      id: 'focus-tech/nc-bad-track',
+      kind: 'bgm',
+      path: cat.bgm[0].path,
+      bedLoopPath: cat.bgm[0].bedLoopPath,
+      sha256: cat.bgm[0].sha256,
+      license: 'CC-BY-NC-4.0',
+      sourceUrl: 'https://example.com/nc',
+      commercialSafe: false,
+      bpm: 90,
+      lufs: -16,
+    });
+    cat.sfx.push({
+      id: 'emphasis/bbc-forbidden',
+      kind: 'sfx',
+      path: cat.sfx[0].path,
+      sha256: cat.sfx[0].sha256,
+      license: 'BBC RemArc Licence',
+      sourceUrl: 'https://sound-effects.bbcrewind.co.uk',
+      commercialSafe: true,
+    });
+    writeFileSync(catPath, JSON.stringify(cat, null, 2));
+
+    const ez = loadTheme('editorial-zine').theme;
+
+    // 1. Missing BGM
+    const miss = validateEpisodeAudio({
+      theme: 'editorial-zine',
+      audio: { libraryDir: libDir, bgm: 'upbeat-groove/does-not-exist' },
+      scenes: [{ id: 'S1', from: 0, to: 4, mode: 'speaker' }],
+    }, { themeJson: ez, epDir: dir });
+    assert.ok(miss.errors.some(e => /not found in catalog/.test(e)));
+
+    // 2. Non-commercial BGM license
+    const ncBgm = validateEpisodeAudio({
+      theme: 'editorial-zine',
+      audio: { libraryDir: libDir, bgm: 'focus-tech/nc-bad-track' },
+      scenes: [{ id: 'S1', from: 0, to: 4, mode: 'speaker' }],
+    }, { themeJson: ez, epDir: dir });
+    assert.ok(ncBgm.errors.some(e => /non-commercial|CC-BY-NC/i.test(e)));
+
+    // 3. Forbidden BBC RemArc SFX license via compose.mjs checkEpisode
+    const epPath = join(dir, 'episode.json');
+    writeFileSync(epPath, JSON.stringify({
+      title: 'License QA Test',
+      theme: 'editorial-zine',
+      audio: { libraryDir: libDir, bgm: 'upbeat-groove/rhodes-workbench-92bpm' }, // alias works!
+      scenes: [
+        { id: 'S1', from: 0, to: 4, mode: 'speaker', sfx: [{ id: 'emphasis/bbc-forbidden', at: 1.2 }] },
+      ],
+    }));
+    const chkBad = await checkEpisode(epPath);
+    assert.equal(chkBad.ok, false);
+    assert.ok(chkBad.errors.some(e => /BBC RemArc/i.test(e)));
+
+    // 4. Valid commercial-safe alias + CC0 SFX passes checkEpisode cleanly
+    writeFileSync(epPath, JSON.stringify({
+      title: 'License QA Valid',
+      theme: 'editorial-zine',
+      audio: { libraryDir: libDir, bgm: 'upbeat-groove/rhodes-workbench-92bpm' },
+      scenes: [
+        { id: 'S1', from: 0, to: 4, mode: 'speaker', sfx: [{ id: 'emphasis/crisp-snap', at: 1.2 }] },
+      ],
+    }));
+    const chkOk = await checkEpisode(epPath);
+    assert.equal(chkOk.ok, true);
+    assert.equal(chkOk.stats.audio.bgmId, 'upbeat-groove/rhodes-workbench-96bpm');
+    assert.equal(chkOk.stats.audio.sfxCount, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('compose.mjs --render outputs -14±1 LUFS portrait & -16±1 LUFS landscape with TP <= -1.0 dBTP, and --dry-audio preserves dry voice', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-render-e2e-'));
+  try {
+    const libDir = createTempAudioLibrary(dir);
+    const talkMp4 = join(dir, 'talk.mp4');
+    // Generate 5s video with speech-like modulated voice from 0.5s..2.5s and 3.5s..4.8s at quiet -22 LUFS
+    execFileSync('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'color=c=0x222222:s=360x640:r=15:d=5',
+      '-f', 'lavfi', '-i', 'sine=frequency=210:sample_rate=48000:duration=5',
+      '-af', "volume='if(between(t,0.4,2.4)+between(t,3.4,4.7),0.09,0.001)':eval=frame",
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
+      talkMp4,
+    ]);
+
+    const epPortrait = join(dir, 'ep-portrait.json');
+    writeFileSync(epPortrait, JSON.stringify({
+      title: 'Portrait Mix Test',
+      theme: 'editorial-zine',
+      video: 'talk.mp4',
+      fps: 15,
+      audio: {
+        libraryDir: libDir,
+        bgm: 'upbeat-groove/rhodes-workbench-96bpm',
+        muteRanges: [[2.5, 3.2]],
+      },
+      scenes: [
+        { id: 'S01', from: 0, to: 2.5, mode: 'speaker' },
+        { id: 'S02', from: 2.5, to: 5.0, mode: 'chapter-lead', template: 'chapterLead', showFrom: 2.6, typeEnd: 3.3, tag: '#1', title: '测试混音' },
+      ],
+    }));
+
+    const outMixed = join(dir, 'final-mixed.mp4');
+    const resMixed = await renderEpisode(epPortrait, outMixed, { skipCheck: true });
+    assert.equal(resMixed.audio.mode, 'mixed');
+    const measuredPortrait = measureAudioLoudness(outMixed);
+    assert.ok(
+      Math.abs(measuredPortrait.integratedLufs - (-14.0)) <= 1.0,
+      `portrait LUFS expected -14.0±1.0, got ${measuredPortrait.integratedLufs}`,
+    );
+    assert.ok(
+      measuredPortrait.truePeakDb <= -1.0,
+      `portrait true peak expected <= -1.0 dBTP, got ${measuredPortrait.truePeakDb}`,
+    );
+
+    // --dry-audio keeps original quiet dry voice (-22 LUFS range) without BGM or loudnorm mix
+    const outDry = join(dir, 'final-dry.mp4');
+    const resDry = await renderEpisode(epPortrait, outDry, { skipCheck: true, dryAudio: true });
+    assert.equal(resDry.audio.mode, 'dry-audio');
+    const measuredDry = measureAudioLoudness(outDry);
+    assert.ok(measuredDry.integratedLufs < -18.0, `dry-audio should preserve original quiet voice (${measuredDry.integratedLufs} LUFS)`);
+
+    // --remux-from refuses to copy raw dry episode.video unless videoPrecomposed=true
+    await assert.rejects(
+      () => renderEpisode(epPortrait, join(dir, 'raw-reject.mp4'), { skipCheck: true, remuxFrom: join(dir, 'talk.mp4') }),
+      /cannot be the raw dry voice clip/,
+    );
+
+    // --remux-video refuses to strip visuals when no composited source exists
+    const missingRemux = join(dir, 'missing-remux.mp4');
+    await assert.rejects(
+      () => renderEpisode(epPortrait, missingRemux, { skipCheck: true, remuxVideo: true }),
+      /requires an existing composited video/,
+    );
+
+    // --remux-video preserves outMixed video stream while re-mixing cleanly from dry episode.video
+    const outRemux = join(dir, 'final-remux.mp4');
+    const resRemux = await renderEpisode(epPortrait, outRemux, { skipCheck: true, remuxVideo: true, remuxFrom: outMixed });
+    assert.equal(resRemux.remuxedVideo, true);
+    assert.equal(resRemux.remuxSource, outMixed);
+    assert.equal(resRemux.audio.mode, 'mixed');
+    const measuredRemux = measureAudioLoudness(outRemux);
+    assert.ok(Math.abs(measuredRemux.integratedLufs - (-14.0)) <= 1.0);
+    assert.ok(measuredRemux.truePeakDb <= -1.0);
+
+    // --dry-audio passes checkEpisode & renderEpisode even when audio libraryDir does not exist
+    const epNoLib = join(dir, 'ep-dry-nolib.json');
+    writeFileSync(epNoLib, JSON.stringify({
+      title: 'Dry Audio Missing Lib Test',
+      theme: 'framed-ip',
+      video: 'talk.mp4',
+      fps: 15,
+      audio: { libraryDir: join(dir, 'nonexistent-lib'), mood: 'workflow' },
+      scenes: [{ id: 'S01', from: 0, to: 5.0, mode: 'speaker' }],
+    }));
+    const chkDry = await checkEpisode(epNoLib, { dryAudio: true });
+    assert.equal(chkDry.ok, true, `dry-audio checkEpisode should pass without catalog: ${JSON.stringify(chkDry.errors)}`);
+    const valOff = validateEpisodeAudio({
+      theme: 'framed-ip',
+      audio: { libraryDir: join(dir, 'nonexistent-lib'), bgm: false, sfxPack: 'off' },
+      scenes: [{ id: 'S01', from: 0, to: 5.0, mode: 'speaker' }],
+    }, { themeJson: loadTheme('framed-ip').theme, epDir: dir });
+    assert.deepEqual(valOff.errors, []);
+
+    // Landscape 16:9 hits -16.0 ± 1.0 LUFS and TP <= -1.0 dBTP
+    const epLandscape = join(dir, 'ep-landscape.json');
+    writeFileSync(epLandscape, JSON.stringify({
+      title: 'Landscape Mix Test',
+      theme: 'editorial-zine',
+      orientation: 'landscape',
+      video: 'talk.mp4',
+      fps: 15,
+      audio: {
+        libraryDir: libDir,
+      },
+      scenes: [
+        { id: 'S01', from: 0, to: 5.0, mode: 'screen-focus', focus: { crop: [0, 0, 320, 480] } },
+      ],
+    }));
+    const outLs = join(dir, 'final-landscape.mp4');
+    const resLs = await renderEpisode(epLandscape, outLs, { skipCheck: true });
+    assert.equal(resLs.audio.targetLufs, -16);
+    const measuredLs = measureAudioLoudness(outLs);
+    assert.ok(
+      Math.abs(measuredLs.integratedLufs - (-16.0)) <= 1.0,
+      `landscape LUFS expected -16.0±1.0, got ${measuredLs.integratedLufs}`,
+    );
+    assert.ok(
+      measuredLs.truePeakDb <= -1.0,
+      `landscape true peak expected <= -1.0 dBTP, got ${measuredLs.truePeakDb}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('framed-ip framed-editorial pack enforces moodPresets, cold dry hook, autoMuteOnBeats, and pro restraint (<=5 auto cues/min)', () => {
+  const fip = loadTheme('framed-ip').theme;
+  const dir = mkdtempSync(join(tmpdir(), 'fip-audio-plan-'));
+  try {
+    const libDir = createTempAudioLibrary(dir);
+    const ep = {
+      theme: 'framed-ip',
+      audio: {
+        libraryDir: libDir,
+        mood: 'story',
+      },
+      scenes: [
+        { id: 'S01', from: 0, to: 5, mode: 'speaker' },
+        { id: 'S02', from: 5, to: 12, mode: 'speaker' },
+        { id: 'S03', from: 12, to: 20, mode: 'speaker', template: 'circleAvatar', arcText: '重点' },
+        { id: 'S04', from: 20, to: 28, mode: 'speaker', template: 'frostedBeat', num: '01.', title: '先看清本质' },
+        { id: 'S05', from: 28, to: 38, mode: 'speaker', template: 'tiltAside', bottomText: '不是网盘' },
+        { id: 'S06', from: 38, to: 48, mode: 'speaker', template: 'framePullback', badge: '拆解' },
+        { id: 'S07', from: 48, to: 58, mode: 'speaker', template: 'cornerChars', corners: ['稳', '准', '省', '快'] },
+        { id: 'S08', from: 58, to: 65, mode: 'speaker', template: 'irisSignoff', handle: '@creator', cta: '下期见' },
+      ],
+    };
+
+    const { config } = resolveAudioConfig(ep, fip, 'portrait', { epDir: dir });
+    assert.equal(config.sfxPack, 'framed-editorial');
+    assert.equal(config.useBedStem, false);
+    assert.equal(config.bgmEnterAt, 2.2);
+    assert.equal(config.bgm, 'warm-story/acoustic-warm-bass-84bpm');
+    assert.equal(config.autoMuteOnBeats, true);
+    assert.equal(config.muteRanges.length, 1);
+    assert.equal(config.muteRanges[0].from, 20);
+    assert.equal(config.muteRanges[0].auto, true);
+    assert.equal(config.maxAutoSfxPerMin, 5);
+
+    const val = validateEpisodeAudio(ep, { themeJson: fip, orientation: 'portrait', epDir: dir, duration: 65 });
+    assert.deepEqual(val.errors, []);
+    assert.equal(val.plan.bgmId, 'warm-story/acoustic-warm-bass-84bpm');
+
+    // Zero SFX on plain A-roll S01/S02 and silent irisSignoff S08
+    for (const quietId of ['S01', 'S02', 'S08']) {
+      assert.equal(val.plan.events.filter(e => e.sceneId === quietId).length, 0, `expected 0 SFX on ${quietId}`);
+    }
+    // High-priority felt-piano cue kept at frostedBeat S04, total auto cues capped <= 6 for 65s
+    assert.ok(val.plan.events.some(e => e.sceneId === 'S04' && e.id === 'emphasis/felt-piano-warm'));
+    assert.ok(val.plan.events.length <= 6, `expected <= 6 restrained cues for 65s, got ${val.plan.events.length}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('catalog sha256 tampering is rejected and landscape framed-ip falls back to -16 LUFS landscape-screencast', () => {
+  const fip = loadTheme('framed-ip').theme;
+  const ls = resolveAudioConfig({}, fip, 'landscape');
+  assert.equal(ls.config.targetLufs, -16);
+  assert.equal(ls.config.sfxPack, 'landscape-screencast');
+  assert.equal(ls.config.sfxDensity, 'minimal');
+
+  const dir = mkdtempSync(join(tmpdir(), 'audio-sha-'));
+  try {
+    const libDir = createTempAudioLibrary(dir);
+    const catPath = join(libDir, 'catalog.json');
+    const cat = JSON.parse(readFileSync(catPath, 'utf8'));
+    cat.bgm[1].sha256 = '0'.repeat(64);
+    cat.sfx[0].sha256 = 'f'.repeat(64);
+    writeFileSync(catPath, JSON.stringify(cat, null, 2));
+
+    const val = validateEpisodeAudio({
+      theme: 'framed-ip',
+      audio: { libraryDir: libDir, bgm: cat.bgm[1].id },
+      scenes: [{ id: 'S01', from: 0, to: 4.0, mode: 'speaker', sfx: [{ id: cat.sfx[0].id, at: 1.0 }] }],
+    }, { themeJson: fip, orientation: 'portrait', epDir: dir, duration: 4.0 });
+    assert.ok(val.errors.some(e => /bgm.*sha256 mismatch/.test(e)), `expected BGM sha256 error, got ${JSON.stringify(val.errors)}`);
+    assert.ok(val.errors.some(e => /SFX.*sha256 mismatch/.test(e)), `expected SFX sha256 error, got ${JSON.stringify(val.errors)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('custom BGM requires bgmSha256 and measureAudioLoudness handles quotes safely without shell', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-custom-sec-'));
+  try {
+    const wav = join(dir, 'tone "special" $(echo hi).wav');
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=f=440:d=1.2', '-c:a', 'pcm_s16le', wav]);
+    const loud = measureAudioLoudness(wav);
+    assert.ok(loud.integratedLufs > -40);
+
+    const noSha = resolveBgmSelection({ enabled: true, bgm: wav, bgmLicense: 'CC0-1.0' }, null, { epDir: dir });
+    assert.match(noSha.error || '', /requires audio\.bgmSha256/);
+
+    const okSha = resolveBgmSelection({ enabled: true, bgm: wav, bgmLicense: 'CC0-1.0', bgmSha256: sha256File(wav) }, null, { epDir: dir });
+    assert.equal(okSha.error, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('renderEpisodeAudioMix keeps BGM audible near target voiceTargetLufs + bgmUnderVoiceDb instead of over-ducking', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'audio-bgm-audible-'));
+  try {
+    const libDir = createTempAudioLibrary(dir);
+    const fip = loadTheme('framed-ip').theme;
+    // Generate 6s speech-like voice + check that with bgmUnderVoiceDb=-15.5, BGM pauses/underscore stay cleanly audible
+    const silentTalk = join(dir, 'silent-talk.mp4');
+    execFileSync('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'color=c=0x222222:s=360x640:r=15:d=6',
+      '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+      '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      silentTalk,
+    ]);
+    const ep = {
+      title: 'BGM Audible Test',
+      theme: 'framed-ip',
+      audio: { libraryDir: libDir, bgm: 'upbeat-groove/rhodes-workbench-96bpm', bgmEnterAt: 0, bgmFadeInSec: 0.1, bgmFadeOutSec: 0.1, sfxPack: 'off' },
+      scenes: [{ id: 'S01', from: 0, to: 6, mode: 'speaker' }],
+    };
+    const mix = renderEpisodeAudioMix({
+      episode: ep,
+      videoPath: silentTalk,
+      hasSourceAudio: false,
+      duration: 6,
+      themeJson: fip,
+      orientation: 'portrait',
+      epDir: dir,
+      workDir: dir,
+    });
+    assert.ok(mix && mix.masterWav);
+    const stats = measureAudioLoudness(mix.masterWav);
+    // Master loudnorm lifts standalone BGM toward -14 LUFS when voice is silent, confirming strong audible BGM energy
+    assert.ok(stats.integratedLufs > -20, `BGM should be strongly audible, got ${stats.integratedLufs}`);
+    rmSync(mix.mixDir, { recursive: true, force: true });
+
+    // Also test voiced track: verify pre-master BGM+voice mix measures calibrated audible BGM when bgmUnderVoiceDb=-15.5
+    const voiced = join(dir, 'voiced.mp4');
+    execFileSync('ffmpeg', [
+      '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'color=c=0x222222:s=360x640:r=15:d=6',
+      '-f', 'lavfi', '-i', 'sine=frequency=210:sample_rate=48000:duration=6',
+      '-af', "volume='if(lt(t,4.0),0.18,0.0)' :eval=frame",
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      voiced,
+    ]);
+    const mixVoiced = renderEpisodeAudioMix({
+      episode: ep,
+      videoPath: voiced,
+      hasSourceAudio: true,
+      duration: 6,
+      themeJson: fip,
+      orientation: 'portrait',
+      epDir: dir,
+      workDir: dir,
+    });
+    // Check last 1.5s (voice silent, BGM playing) is genuinely audible (> -34 LUFS, NOT buried at -48 LUFS)
+    const tailWav = join(dir, 'tail.wav');
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', '4.3', '-t', '1.4', '-i', mixVoiced.masterWav, tailWav]);
+    const tailStats = measureAudioLoudness(tailWav);
+    assert.ok(tailStats.integratedLufs > -33.5 && tailStats.integratedLufs < -16,
+      `BGM gap level expected in [-33.5, -16] LUFS, got ${tailStats.integratedLufs}`);
+    rmSync(mixVoiced.mixDir, { recursive: true, force: true });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and editorial-zine landscape BGM+SFX work cleanly', () => {
+  const ez = loadTheme('editorial-zine').theme;
+  const lsCfg = resolveAudioConfig({ theme: 'editorial-zine', orientation: 'landscape' }, ez, 'landscape').config;
+  assert.equal(lsCfg.bgm, 'focus-tech/lofi-rhodes-boombap-86bpm');
+  assert.equal(lsCfg.sfxPack, 'landscape-screencast');
+  assert.equal(lsCfg.sfxDensity, 'normal');
+  assert.equal(lsCfg.targetLufs, -16);
+  assert.equal(lsCfg.bgmUnderVoiceDb, -16.5);
+
+  const dir = mkdtempSync(join(tmpdir(), 'audio-lufs-comp-'));
+  try {
+    const libDir = createTempAudioLibrary(dir);
+    const catPath = join(libDir, 'catalog.json');
+    const cat = JSON.parse(readFileSync(catPath, 'utf8'));
+    for (const s of cat.sfx) {
+      if (s.id === 'paper-desk/marker-highlight') {
+        s.lufs = -33.2;
+        s.defaultMixGainDb = -8;
+      } else if (s.id === 'emphasis/felt-piano-warm') {
+        s.lufs = -24.8;
+        s.defaultMixGainDb = -8;
+      } else if (s.id === 'transition/breath-swell-soft') {
+        s.lufs = -26.9;
+        s.defaultMixGainDb = -9;
+      }
+    }
+    writeFileSync(catPath, JSON.stringify(cat, null, 2));
+
+    const fip = loadTheme('framed-ip').theme;
+    const epPortrait = {
+      theme: 'framed-ip',
+      audio: { libraryDir: libDir, bgmEnterAt: 1.9 },
+      scenes: [
+        { id: 'S01', from: 0, to: 2.5, mode: 'speaker' },
+        { id: 'S02', from: 2.5, to: 8.6, mode: 'speaker', template: 'cornerNote', badge: '关键判断', notes: ['小项目', '单 AI 更快'] },
+        { id: 'S03', from: 8.6, to: 14.0, mode: 'speaker' },
+        { id: 'S04', from: 14.0, to: 16.5, mode: 'speaker', template: 'frostedBeat', num: '01.', title: '该不该搭团队？', bgmPause: true },
+        { id: 'S05', from: 16.5, to: 22.5, mode: 'speaker' },
+      ],
+    };
+    const pVal = validateEpisodeAudio(epPortrait, { themeJson: fip, orientation: 'portrait', epDir: dir, duration: 22.5 });
+    assert.deepEqual(pVal.errors, []);
+    const marker = pVal.plan.events.find(e => e.id === 'paper-desk/marker-highlight');
+    const swell = pVal.plan.events.find(e => e.id === 'transition/breath-swell-soft');
+    const piano = pVal.plan.events.find(e => e.id === 'emphasis/felt-piano-warm');
+    assert.ok(marker, 'cornerNote must schedule marker-highlight');
+    assert.ok(swell, 'frostedBeat paired breath-swell-soft lead-in must not be eaten by minAutoGap');
+    assert.ok(piano, 'frostedBeat must schedule felt-piano-warm');
+    assert.ok(marker.gainDb > 0, `quiet -33.2 LUFS marker-highlight should receive positive LUFS compensation, got ${marker.gainDb}`);
+
+    const epLandscape = {
+      theme: 'editorial-zine',
+      orientation: 'landscape',
+      audio: { libraryDir: libDir },
+      scenes: [
+        { id: 'S01', from: 0, to: 4, mode: 'chapter-lead', template: 'chapterLead', showFrom: 0.2, tag: '#1', title: '开场' },
+        { id: 'S02', from: 4, to: 10, mode: 'broll-pip', pip: 'right', template: 'ruleSlip', cues: { highlightAt: 6.0 } },
+        { id: 'S03', from: 10, to: 16, mode: 'speaker', template: 'cornerNote', badge: '要点', notes: ['先跑通'] },
+      ],
+    };
+    const lVal = validateEpisodeAudio(epLandscape, { themeJson: ez, orientation: 'landscape', epDir: dir, duration: 16 });
+    assert.deepEqual(lVal.errors, []);
+    assert.ok(lVal.plan.bgmId, 'editorial-zine landscape should resolve default BGM');
+    assert.ok(lVal.plan.events.some(e => e.id === 'paper-desk/tape-tear-soft'));
+    assert.ok(lVal.plan.events.some(e => e.id === 'paper-desk/marker-highlight'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

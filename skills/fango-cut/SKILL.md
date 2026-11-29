@@ -1,0 +1,171 @@
+---
+name: fango-cut
+description: |
+  End-to-end video editing pipeline for talking-head and screencast videos powered by HyperFrames, Whisper, and FFmpeg. Covers word-level transcription, mouth-noise cleanup, custom-font smart subtitles with PiP avoidance, 21 declarative HTML/Canvas themes, Apple Vision portrait framing and cutout, 16:9 screencast semantic spotlighting, and EBU R128 audio mixing.
+  Use when editing talking-head or screencast videos, adding custom-font subtitles, rendering B-roll motion graphics, cleaning mouth noise, or assembling final publishable MP4/SRT deliverables.
+  Triggers: /fango-cut, "edit this video", "add subtitles", "render B-roll", "剪辑这条口播", "给视频加字幕", "做录屏聚焦".
+---
+
+# fango-cut
+
+An agent-driven video editor for talking-head and screencast videos. One skill covers the full pipeline from raw footage to publishable `.mp4` and `.srt`, while keeping standalone subcommands for subtitles, mouth-noise cleanup, screencast focus, and Canvas animations.
+
+## Prerequisites
+
+- **Node.js 22+** and `npm install` inside this skill directory (installs `hyperframes` and `gsap`)
+- **FFmpeg & ffprobe** on `PATH`
+- **whisper.cpp** (`whisper-cli` / `whisper-cpp` + `ggml-*.bin` model in `~/.cache/whisper-cpp/` or `$WHISPER_MODEL`) for local ASR, or `ELEVENLABS_API_KEY` for cloud ASR
+- **Python 3** with `numpy`, `scipy` (for `clean-mouth-noise.py`) and `opencv-python`, `Pillow` (for `screencast-focus.py`) when using those stages
+- **macOS (optional)**: Apple Vision (`cutout.swift`) for automatic face golden-ratio reframing and portrait cutout; on Linux/CI, `broll-pip` skips Vision cutout cleanly
+
+## Unified Output Directory & Configuration
+
+All outputs for one episode live in a single directory. Deliverables stay at the folder root; intermediate editing files stay in `_work/`:
+
+```text
+<outputDir>/<episode-slug>/
+├── <episode-slug>.mp4        # Final rendered video
+├── <episode-slug>.srt        # Matching subtitle file
+└── _work/                    # Editing workspace (omit with --flat)
+    ├── episode.json
+    ├── transcript.json
+    ├── fixes.json
+    ├── sheet.jpg
+    ├── audio-preview.mp3
+    └── assets/
+```
+
+Configuration precedence (highest first):
+
+1. CLI flags (`--out-dir`, `--handle`, `--cta`, `--palette`, `--mood`)
+2. Environment variables (`FANGO_CUT_OUTPUT_DIR`, `FANGO_CUT_HANDLE`, `FANGO_CUT_CTA`, `FANGO_CUT_AUDIO_LIBRARY`, `FANGO_CUT_PYTHON`)
+3. Project config `.fango-cut.json` (searched upward from current working directory to repo root)
+4. Built-in defaults (`./output`, `_work`, no personal handle)
+
+Example `.fango-cut.json` (place in a content repo to render directly into your publishing folder):
+
+```json
+{
+  "outputDir": "~/Movies/ReadyToPublish",
+  "handle": "@yourhandle",
+  "cta": "See you next episode",
+  "palette": "Y1",
+  "mood": "workflow",
+  "sticker": "./brand/mascot.png",
+  "avatar": "./brand/avatar.jpg"
+}
+```
+
+Set `"sticker": false` or `"avatar": false` in `.fango-cut.json` or `episode.json` to disable the built-in demo mascot and avatar in `framed-ip`.
+
+## Workflow (Three Gates)
+
+Keep the working directory in the user's project. Replace `$SKILL` with the path to this skill directory (e.g., `.agents/skills/fango-cut` or `~/.claude/skills/fango-cut`).
+
+### Quick Start: Talking-Head Scaffold
+
+```bash
+node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
+  --title "Ship one thing cleanly" \
+  --palette Y1 \
+  --mood workflow
+```
+
+Add `--clean-noise` to strip lip-smacks and swallows first, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
+
+### Gate 1: Transcribe & Plan Storyboard
+
+1. Run local word-level transcription (all captions and terminology follow the actual spoken audio):
+   ```bash
+   node "$SKILL/scripts/transcribe.mjs" talk.mp4 _work/transcript.json --language zh
+   ```
+2. Record term corrections in `_work/fixes.json`.
+3. Choose a theme from [`THEMES.md`](./THEMES.md) (21 built-in themes: 3 core chassis `framed-ip`, `warm-grid`, `editorial-zine`, plus 18 diagram and Canvas motion themes) and confirm the beat sheet before rendering.
+   - Keep 75%+ of a talking-head video on the speaker; insert overlays or full-screen diagrams only on genuine topic shifts.
+   - Preserve the speaker's opening words and order.
+
+### Gate 2: Declarative `episode.json`, QA & Contact Sheet
+
+1. Plan or align subtitles (see Standalone Subtitles below for presets):
+   ```bash
+   node "$SKILL/scripts/subtitles.mjs" plan _work/transcript.json \
+     --fixes _work/fixes.json --preset h1-hannotate-soft \
+     --out _work/subtitles.json --srt _work/subtitles.srt
+   ```
+2. Validate layout, contrast, audio license rules, and timing:
+   ```bash
+   node "$SKILL/scripts/compose.mjs" _work/episode.json --check
+   ```
+3. Optional interactive timeline preview in HyperFrames Studio:
+   ```bash
+   node "$SKILL/scripts/compose.mjs" _work/episode.json --project _work/hyperframes
+   npx --prefix "$SKILL" hyperframes preview _work/hyperframes
+   ```
+4. Render a contact sheet with real footage, subtitles, and PiP cutout for visual inspection:
+   ```bash
+   node "$SKILL/scripts/compose.mjs" _work/episode.json --sheet _work/sheet.jpg
+   ```
+   For custom Canvas animation scenes, render a strip with `scripts/render-anim.mjs --strip`. Confirm layout before full render.
+
+### Gate 3: Audio Preview & Final Render
+
+```bash
+# 1. Fast audio-only mix preview (1-2s)
+node "$SKILL/scripts/compose.mjs" _work/episode.json --audio-preview _work/audio-preview.mp3
+
+# 2. Full render (auto-resolves to <episodeDir>/<slug>.mp4 + matching .srt)
+node "$SKILL/scripts/compose.mjs" _work/episode.json --render
+```
+
+Useful render flags:
+- `--dry-audio`: voice-only clean master (skip BGM/SFX, useful when finishing music in an NLE)
+- `--remux-video`: lossless video copy for instant audio remix iterations
+- `--alpha broll.mov`: also emit a transparent ProRes 4444 B-roll overlay
+
+## Standalone Subcommands
+
+### Custom-Font Subtitles (`scripts/subtitles.mjs`)
+
+Three built-in presets in `presets/`:
+- `h1-hannotate-soft`: hand-lettered style (`Hannotate SC` on macOS, SIL OFL rounded fallback cross-platform) + `Maple Mono NF CN`
+- `f1-cream-round`: warm cream rounded sans + dark stroke (`Resource Han Rounded CN` / `Noto Sans CJK SC`)
+- `s2-clean-shadow`: clean white sans with soft shadow, auto-switches to dark ink on light B-roll backgrounds
+
+```bash
+# Semantic line alignment (recommended when Whisper punctuation is mechanical)
+node "$SKILL/scripts/subtitles.mjs" align transcript.json lines.txt \
+  --fixes fixes.json --preset s2-clean-shadow --out subtitles.json --srt subtitles.srt
+
+# Burn in MP4 or export transparent ProRes 4444 MOV (pass --scenes for PiP avoidance)
+node "$SKILL/scripts/subtitles.mjs" render talk.mp4 subtitles.json out.mp4 --preset s2-clean-shadow --scenes episode.json
+node "$SKILL/scripts/subtitles.mjs" render talk.mp4 subtitles.json subtitles_alpha.mov --preset s2-clean-shadow
+```
+
+### 16:9 Screencast Semantic Focus (`scripts/screencast-focus.py`)
+
+Static-first 1920x1080 screencast compositor with UI spotlighting, locked rounded webcam PiP, chapter pills, and optional mouth-noise cleanup. See [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md).
+
+### Mouth-Noise & Long-Pause Cleanup (`scripts/clean-mouth-noise.py`)
+
+Replaces lip-smacks and swallows with real sampled room tone using 30ms cosine crossfades without jump cuts (`audio-clean`), or trims long pauses (`breath-cut`).
+
+### Canvas Animation Renderer (`scripts/render-anim.mjs`)
+
+Renders deterministic `window.render(t)` HTML/Canvas scenes (`themes/<id>/demo.html`) into MP4, GIF, or QA frame strips via HyperFrames.
+
+## References
+
+| File | Covers |
+|---|---|
+| [`THEMES.md`](./THEMES.md) | Catalog of all 21 built-in themes, visual selection guide, and GIF previews |
+| [`references/visual-grammar.md`](./references/visual-grammar.md) | Layout safety zones, contrast thresholds, cold-hook pacing, audio ducking & LUFS specs, studio lighting tips |
+| [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Four-tier visual overlay strategy (typography, real screenshots, minimal concepts, HTML diagrams) |
+| [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline and mouth-noise DSP cleanup usage |
+
+## Verification
+
+Run the test suite after editing scripts or themes:
+
+```bash
+npm --prefix "$SKILL" test
+```

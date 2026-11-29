@@ -1,0 +1,4 @@
+interface:
+  display_name: "Open-source polish"
+  short_description: "Polish an open-source project's positioning, docs, releases, and maintenance so it reads as a maintained product"
+  default_prompt: "Use $open-source-polish to walk through this project as a first-time visitor, list what to fix, then fix it following the repository's conventions and report what you verified."

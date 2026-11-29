@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>EP06 iPad Sketch — git worktree 拆文件夹</title>
+<style>
+  @font-face { font-family: 'Marker'; src: url('/fonts/LXGWMarkerGothic-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'SansCN'; src: url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype'); font-weight: 700; }
+  @font-face { font-family: 'MonoCN'; src: url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #F5EFE4; }
+  canvas { display: block; width: 1280px; height: 720px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script type="module">
+import { clamp, lerp, seg, ss, eo, eio, back, mulberry, track } from '/motion.js';
+
+const W = 1280, H = 720;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+window.DUR = 13.0; // Beat-synced to EP06 talk.mp4 110.5s -> 123.5s
+window.READY = false;
+
+const COL = {
+  paper: '#F5EFE4',
+  ink: '#3C3029',
+  inkSoft: '#6E5E53',
+  apricot: '#F2A466',
+  sage: '#82B58D',
+  mustard: '#F1C860',
+  slate: '#8DA6BA',
+  coral: '#D96443',
+  greenOk: '#2E7D52',
+  cardFill: '#FBF8F1',
+};
+
+// Pre-bake tablet paper tooth (fixed in canvas space, never swims)
+const grainCanvas = document.createElement('canvas');
+grainCanvas.width = W; grainCanvas.height = H;
+{
+  const gctx = grainCanvas.getContext('2d');
+  gctx.fillStyle = COL.paper;
+  gctx.fillRect(0, 0, W, H);
+
+  const grad = gctx.createRadialGradient(W * 0.5, H * 0.45, 80, W * 0.5, H * 0.5, 860);
+  grad.addColorStop(0, 'rgba(255, 252, 246, 0.36)');
+  grad.addColorStop(1, 'rgba(210, 194, 172, 0.28)');
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, W, H);
+
+  const rng = mulberry(6062026);
+  for (let i = 0; i < 6500; i++) {
+    const x = rng() * W, y = rng() * H;
+    const dark = rng() > 0.45;
+    gctx.fillStyle = dark ? `rgba(74, 58, 46, ${0.02 + rng() * 0.035})` : `rgba(255, 252, 245, ${0.03 + rng() * 0.04})`;
+    gctx.fillRect(x, y, 1.5, 1.5);
+  }
+}
+
+let activeTip = null;
+function recordTip(x, y, drawing = true) {
+  activeTip = { x, y, drawing };
+}
+
+function pencilSubdivide(pts, seed, amp = 1.5, step = 14) {
+  const rng = mulberry(seed * 4999 + 17);
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const n = Math.max(2, Math.ceil(dist / step));
+    for (let j = 0; j < n; j++) {
+      const u = j / n;
+      const mid = Math.sin(u * Math.PI);
+      out.push([
+        lerp(x1, x2, u) + (rng() - 0.5) * 2 * amp * (0.25 + 0.75 * mid),
+        lerp(y1, y2, u) + (rng() - 0.5) * 2 * amp * (0.25 + 0.75 * mid),
+      ]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+function pencilStroke(pts, prog, { seed = 1, lw = 3.6, color = COL.ink, amp = 1.5, dash = null, trackTip = true } = {}) {
+  if (prog <= 0 || pts.length < 2) return;
+  const p = clamp(prog);
+  const sub = pencilSubdivide(pts, seed, amp, 14);
+  const lens = [0];
+  let total = 0;
+  for (let i = 1; i < sub.length; i++) {
+    total += Math.hypot(sub[i][0] - sub[i - 1][0], sub[i][1] - sub[i - 1][1]);
+    lens.push(total);
+  }
+  const target = total * p;
+
+  let tipX = sub[0][0], tipY = sub[0][1];
+  const drawPass = (ox, oy, width, alpha) => {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.globalAlpha = alpha;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(sub[0][0] + ox, sub[0][1] + oy);
+    for (let i = 1; i < sub.length; i++) {
+      if (lens[i] <= target) {
+        ctx.lineTo(sub[i][0] + ox, sub[i][1] + oy);
+        tipX = sub[i][0]; tipY = sub[i][1];
+      } else {
+        const u = (target - lens[i - 1]) / (lens[i] - lens[i - 1] || 1);
+        const ix = lerp(sub[i - 1][0], sub[i][0], u);
+        const iy = lerp(sub[i - 1][1], sub[i][1], u);
+        ctx.lineTo(ix + ox, iy + oy);
+        tipX = ix; tipY = iy;
+        break;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawPass(0, 0, lw, 0.92);
+  drawPass(0.9, 0.7, lw * 0.58, 0.34);
+
+  if (trackTip && p > 0.005 && p < 0.995) {
+    recordTip(tipX, tipY, true);
+  }
+}
+
+function colourWash(polyPts, prog, { color, seed = 10, ox = 8, oy = 9, alpha = 0.78, trackTip = true } = {}) {
+  if (prog <= 0) return;
+  const p = clamp(prog);
+  const ragged = pencilSubdivide(polyPts.map(([x, y]) => [x + ox, y + oy]), seed, 3.2, 16);
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of ragged) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+
+  const stripes = [];
+  const spacing = 22;
+  const diagLen = (maxX - minX) + (maxY - minY);
+  let dir = 1;
+  for (let d = 0; d <= diagLen + spacing; d += spacing) {
+    const xA = minX + Math.max(0, d - (maxY - minY));
+    const yA = minY + Math.min(d, maxY - minY);
+    const xB = minX + Math.min(d, maxX - minX);
+    const yB = minY + Math.max(0, d - (maxX - minX));
+    if (dir > 0) stripes.push([xA, yA], [xB, yB]);
+    else stripes.push([xB, yB], [xA, yA]);
+    dir *= -1;
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(ragged[0][0], ragged[0][1]);
+  for (let i = 1; i < ragged.length; i++) ctx.lineTo(ragged[i][0], ragged[i][1]);
+  ctx.closePath();
+  ctx.clip();
+
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 34;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const lens = [0];
+  let total = 0;
+  for (let i = 1; i < stripes.length; i++) {
+    total += Math.hypot(stripes[i][0] - stripes[i - 1][0], stripes[i][1] - stripes[i - 1][1]);
+    lens.push(total);
+  }
+  const target = total * eo(p);
+  let tipX = stripes[0][0], tipY = stripes[0][1];
+  ctx.beginPath();
+  ctx.moveTo(stripes[0][0], stripes[0][1]);
+  for (let i = 1; i < stripes.length; i++) {
+    if (lens[i] <= target) {
+      ctx.lineTo(stripes[i][0], stripes[i][1]);
+      tipX = stripes[i][0]; tipY = stripes[i][1];
+    } else {
+      const u = (target - lens[i - 1]) / (lens[i] - lens[i - 1] || 1);
+      tipX = lerp(stripes[i - 1][0], stripes[i][0], u);
+      tipY = lerp(stripes[i - 1][1], stripes[i][1], u);
+      ctx.lineTo(tipX, tipY);
+      break;
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  if (trackTip && p > 0.01 && p < 0.99) {
+    recordTip(clamp(tipX, minX, maxX), clamp(tipY, minY, maxY), true);
+  }
+}
+
+function folderPoly(x, y, w, h) {
+  // Generous tab width (214px) so `branch: feat-a` sits comfortably inside!
+  const tabW = 214, tabH = 36, r = 14;
+  return [
+    [x, y + tabH],
+    [x, y + r],
+    [x + r, y],
+    [x + tabW - 16, y],
+    [x + tabW + 10, y + tabH],
+    [x + w - r, y + tabH],
+    [x + w, y + tabH + r],
+    [x + w, y + h - r],
+    [x + w - r, y + h],
+    [x + r, y + h],
+    [x, y + h - r],
+    [x, y + tabH],
+  ];
+}
+
+function rrectPoly(x, y, w, h, r = 12) {
+  return [
+    [x + r, y], [x + w - r, y], [x + w, y + r],
+    [x + w, y + h - r], [x + w - r, y + h], [x + r, y + h],
+    [x, y + h - r], [x, y + r], [x + r, y],
+  ];
+}
+
+function drawWorktreeSide(t, {
+  x, y, w, h,
+  tLineStart, tWashStart, tWinStart,
+  washColor, seed, tabLabel, folderTitle, aiTitle, codeLines,
+  cursorPhase = 0,
+}) {
+  const fPoly = folderPoly(x, y, w, h);
+  const pLine = seg(t, tLineStart, tLineStart + 0.95);
+  const pWash = seg(t, tWashStart, tWashStart + 0.85);
+
+  colourWash(fPoly, pWash, { color: washColor, seed: seed + 1, ox: 9, oy: 10, alpha: 0.42 });
+  pencilStroke(fPoly, pLine, { seed, lw: 4.0, color: COL.ink, amp: 1.7 });
+
+  const tabA = eo(seg(t, tLineStart + 0.45, tLineStart + 0.95));
+  if (tabA > 0) {
+    ctx.save();
+    ctx.globalAlpha = tabA;
+    ctx.fillStyle = COL.ink;
+    ctx.font = '700 19px MonoCN, SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tabLabel, x + 18, y + 20);
+
+    ctx.font = '400 32px Marker, SansCN, sans-serif';
+    ctx.fillText(folderTitle, x + 24, y + 73);
+    ctx.restore();
+  }
+
+  const wx = x + 24, wy = y + 104, ww = w - 48, wh = h - 128;
+  const wPoly = rrectPoly(wx, wy, ww, wh, 12);
+  const pWinLine = seg(t, tWinStart, tWinStart + 0.72);
+  const pWinWash = seg(t, tWinStart + 0.48, tWinStart + 1.05);
+
+  if (pWinLine > 0.1) {
+    ctx.save();
+    ctx.globalAlpha = eo(seg(t, tWinStart, tWinStart + 0.4));
+    ctx.fillStyle = COL.cardFill;
+    ctx.beginPath();
+    ctx.roundRect(wx, wy, ww, wh, 12);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const headPoly = rrectPoly(wx + 2, wy + 2, ww - 4, 42, 8);
+  colourWash(headPoly, pWinWash, { color: COL.slate, seed: seed + 25, ox: 4, oy: 5, alpha: 0.45 });
+
+  pencilStroke(wPoly, pWinLine, { seed: seed + 20, lw: 3.3, color: COL.ink, amp: 1.3 });
+  pencilStroke([[wx, wy + 46], [wx + ww, wy + 46]], seg(t, tWinStart + 0.35, tWinStart + 0.65), {
+    seed: seed + 21, lw: 2.6, color: COL.ink, amp: 1.1,
+  });
+
+  const wtA = eo(seg(t, tWinStart + 0.45, tWinStart + 0.85));
+  if (wtA > 0) {
+    ctx.save();
+    ctx.globalAlpha = wtA;
+    for (let d = 0; d < 3; d++) {
+      ctx.fillStyle = d === 0 ? COL.coral : d === 1 ? COL.mustard : COL.sage;
+      ctx.beginPath();
+      ctx.arc(wx + 22 + d * 18, wy + 23, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = COL.ink;
+    ctx.font = '700 23px SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(aiTitle, wx + 74, wy + 24);
+
+    codeLines.forEach((line, idx) => {
+      const lp = eo(seg(t, tWinStart + 0.85 + idx * 0.28, tWinStart + 1.25 + idx * 0.28));
+      if (lp <= 0) return;
+      const ly = wy + 78 + idx * 37;
+      if (idx === 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.36 * lp;
+        ctx.fillStyle = washColor;
+        ctx.fillRect(wx + 16, ly - 15, (ww - 32) * lp, 30);
+        ctx.restore();
+      }
+      ctx.globalAlpha = wtA * lp;
+      ctx.fillStyle = idx === 0 ? COL.ink : COL.inkSoft;
+      ctx.font = idx === 0 ? '700 22px MonoCN, SansCN, sans-serif' : '700 20px MonoCN, SansCN, sans-serif';
+      const chars = Math.max(1, Math.round(line.length * lp));
+      ctx.fillText(line.slice(0, chars), wx + 20, ly);
+
+      if (idx === codeLines.length - 1 && lp >= 0.99) {
+        const blink = Math.sin((t + cursorPhase) * 9) > -0.2 ? 1 : 0;
+        if (blink) {
+          const tw = ctx.measureText(line).width;
+          ctx.fillStyle = COL.coral;
+          ctx.fillRect(wx + 24 + tw, ly - 12, 9, 23);
+        }
+      }
+    });
+    ctx.restore();
+  }
+}
+
+function drawStylus(tip, t) {
+  if (!tip) return;
+  ctx.save();
+  ctx.translate(tip.x, tip.y);
+  const wobble = Math.sin(t * 7) * 0.015;
+  ctx.rotate(-0.72 + wobble);
+
+  ctx.save();
+  ctx.translate(10, 14);
+  ctx.fillStyle = 'rgba(60, 48, 41, 0.14)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(28, -9); ctx.lineTo(220, -9);
+  ctx.lineTo(220, 9); ctx.lineTo(28, 9); ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = '#3C3029';
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(13, -4.5); ctx.lineTo(13, 4.5); ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#EFECE6';
+  ctx.strokeStyle = '#3C3029';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(12, -4.2); ctx.lineTo(34, -9.5); ctx.lineTo(34, 9.5); ctx.lineTo(12, 4.2); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#FAF8F4';
+  ctx.beginPath();
+  ctx.roundRect(33, -9.5, 220, 19, [0, 8, 8, 0]);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#D9CBB8';
+  ctx.fillRect(198, -9, 10, 18);
+  ctx.fillStyle = '#E87A30';
+  ctx.fillRect(212, -9, 14, 18);
+  ctx.restore();
+}
+
+const camTrack = track([
+  [0.0,  [640, 360, 1.00,  0.0]],
+  [0.45, [395, 265, 1.15, -1.0]],
+  [3.45, [395, 265, 1.15, -1.0]],
+  [4.15, [885, 265, 1.15,  1.0]],
+  [7.05, [885, 265, 1.15,  1.0]],
+  [7.65, [640, 290, 1.04,  0.0]],
+  [9.80, [640, 290, 1.04,  0.0]],
+  [10.55,[640, 360, 1.00,  0.0]],
+  [13.0, [640, 360, 1.00,  0.0]],
+]);
+
+function render(t) {
+  activeTip = null;
+  ctx.drawImage(grainCanvas, 0, 0);
+
+  const [cx, cy, z, rotDeg] = camTrack(t);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(z, z);
+  ctx.rotate((rotDeg * Math.PI) / 180);
+  ctx.translate(-cx, -cy);
+
+  // Top-left Sketch Header Tag
+  const hPoly = rrectPoly(54, 24, 380, 46, 10);
+  colourWash(hPoly, seg(t, 0.05, 0.45), { color: COL.mustard, seed: 5, ox: 6, oy: 6, alpha: 0.62, trackTip: false });
+  ctx.save();
+  ctx.globalAlpha = eo(seg(t, 0.0, 0.35));
+  ctx.fillStyle = COL.ink;
+  ctx.font = '700 28px MonoCN, SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('git worktree · 拆文件夹', 72, 49);
+  ctx.restore();
+  pencilStroke([[58, 76], [438, 74]], seg(t, 0.1, 0.45), { seed: 9, lw: 3.0, color: COL.ink, amp: 1.2, trackTip: false });
+
+  // BEAT 1: Folder 1 (x = 54..526, w = 472, h = 324)
+  drawWorktreeSide(t, {
+    x: 54, y: 102, w: 472, h: 324,
+    tLineStart: 0.45,
+    tWashStart: 1.25,
+    tWinStart: 1.95,
+    washColor: COL.apricot,
+    seed: 100,
+    tabLabel: 'branch: feat-a',
+    folderTitle: '文件夹 1 · 功能 A',
+    aiTitle: 'AI 窗口 1（独立运行）',
+    codeLines: ['> 修改 login.tsx', '✓ 改动只留在文件夹 1', '✓ 正在写单元测试...'],
+    cursorPhase: 0,
+  });
+
+  // BEAT 2: Folder 2 (x = 754..1226, w = 472, h = 324 -> clean 228px open corridor at x = 526..754!)
+  drawWorktreeSide(t, {
+    x: 754, y: 102, w: 472, h: 324,
+    tLineStart: 3.85,
+    tWashStart: 4.65,
+    tWinStart: 5.35,
+    washColor: COL.sage,
+    seed: 200,
+    tabLabel: 'branch: feat-b',
+    folderTitle: '文件夹 2 · 功能 B',
+    aiTitle: 'AI 窗口 2（独立运行）',
+    codeLines: ['> 调整 header.css', '✓ 改动只留在文件夹 2', '✓ 正在跑页面预览...'],
+    cursorPhase: 2.1,
+  });
+
+  // BEAT 3: Physical Isolation Wall + Zero-Overlap 2-Line Center Badge (x = 550..730, inside 526..754 corridor!)
+  const pWall = seg(t, 7.35, 8.25);
+  pencilStroke([[640, 102], [640, 444]], pWall, {
+    seed: 310, lw: 5.0, color: COL.coral, amp: 1.4, dash: [14, 12],
+  });
+
+  const bx = 552, by = 228, bw = 176, bh = 88;
+  const bPoly = rrectPoly(bx, by, bw, bh, 14);
+  const pBadge = seg(t, 8.15, 8.85);
+  if (pBadge > 0) {
+    ctx.save();
+    ctx.globalAlpha = eo(pBadge);
+    ctx.fillStyle = COL.cardFill;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 14);
+    ctx.fill();
+    ctx.restore();
+    colourWash(bPoly, seg(t, 8.35, 9.05), { color: COL.mustard, seed: 318, ox: 6, oy: 6, alpha: 0.72 });
+    pencilStroke(bPoly, pBadge, { seed: 315, lw: 3.5, color: COL.ink, amp: 1.3 });
+
+    ctx.save();
+    ctx.globalAlpha = eo(seg(t, 8.45, 8.95));
+    ctx.fillStyle = COL.ink;
+    ctx.font = '400 28px Marker, SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('物理隔离', 640, by + 29);
+    ctx.fillStyle = COL.coral;
+    ctx.font = '700 23px SansCN, sans-serif';
+    ctx.fillText('互不干扰', 640, by + 63);
+    ctx.restore();
+  }
+
+  const drawCheckBadge = (px, py, prog, sSeed) => {
+    if (prog <= 0) return;
+    const sc = back(clamp(prog), 1.5);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(sc, sc);
+    ctx.fillStyle = COL.greenOk;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.fill();
+    pencilStroke([[-10, 1], [-3, 9], [11, -8]], clamp(prog * 1.4), {
+      seed: sSeed, lw: 4.5, color: '#FFFDF8', amp: 0.6, trackTip: false,
+    });
+    ctx.restore();
+  };
+  drawCheckBadge(502, 146, seg(t, 8.95, 9.45), 331);
+  drawCheckBadge(1202, 146, seg(t, 9.15, 9.65), 332);
+
+  // BEAT 4: Curved Branch Connectors + Shared .git Archive Vault (x=400..880, y=512..670)
+  const leftArc = [];
+  const rightArc = [];
+  for (let i = 0; i <= 18; i++) {
+    const u = i / 18;
+    leftArc.push([lerp(290, 404, u * u), lerp(430, 588, u)]);
+    rightArc.push([lerp(990, 876, u * u), lerp(430, 588, u)]);
+  }
+  pencilStroke(leftArc, seg(t, 10.1, 10.75), { seed: 401, lw: 4.2, color: COL.ink, amp: 1.5 });
+  pencilStroke(rightArc, seg(t, 10.45, 11.05), { seed: 402, lw: 4.2, color: COL.ink, amp: 1.5 });
+
+  const vx = 400, vy = 512, vw = 480, vh = 158;
+  const vPoly = rrectPoly(vx, vy, vw, vh, 18);
+  const pVault = seg(t, 10.85, 11.65);
+  const pVaultWash = seg(t, 11.35, 12.15);
+
+  if (pVault > 0.05) {
+    ctx.save();
+    ctx.globalAlpha = eo(seg(t, 10.85, 11.25));
+    ctx.fillStyle = COL.cardFill;
+    ctx.beginPath();
+    ctx.roundRect(vx, vy, vw, vh, 18);
+    ctx.fill();
+    ctx.restore();
+  }
+  colourWash(vPoly, pVaultWash, { color: COL.mustard, seed: 412, ox: 9, oy: 10, alpha: 0.55 });
+  pencilStroke(vPoly, pVault, { seed: 410, lw: 4.2, color: COL.ink, amp: 1.6 });
+
+  const pCommits = seg(t, 11.45, 12.25);
+  if (pCommits > 0) {
+    ctx.save();
+    ctx.globalAlpha = eo(pCommits);
+    ctx.fillStyle = COL.ink;
+    ctx.font = '700 28px MonoCN, SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('.git  共用同一份存档记录', 640, vy + 46);
+
+    const railY = vy + 100;
+    ctx.strokeStyle = COL.inkSoft;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(vx + 86, railY);
+    ctx.lineTo(vx + 86 + (vw - 172) * eo(pCommits), railY);
+    ctx.stroke();
+
+    const nodes = [
+      { x: vx + 108, c: COL.slate, lbl: 'main' },
+      { x: vx + 240, c: COL.apricot, lbl: 'feat-a' },
+      { x: vx + 372, c: COL.sage, lbl: 'feat-b' },
+    ];
+    nodes.forEach((nd, idx) => {
+      const np = eo(seg(pCommits, idx * 0.25, idx * 0.25 + 0.4));
+      if (np <= 0) return;
+      ctx.save();
+      ctx.translate(nd.x, railY);
+      ctx.scale(np, np);
+      ctx.fillStyle = nd.c;
+      ctx.strokeStyle = COL.ink;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = COL.inkSoft;
+      ctx.font = '700 18px MonoCN, sans-serif';
+      ctx.fillText(nd.lbl, 0, 28);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  if (activeTip && t < 12.35) {
+    drawStylus(activeTip, t);
+  }
+  ctx.restore();
+}
+
+window.render = render;
+document.fonts.ready.then(() => {
+  render(0);
+  window.READY = true;
+});
+</script>
+</body>
+</html>

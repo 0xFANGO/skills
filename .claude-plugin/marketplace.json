@@ -1,0 +1,31 @@
+{
+  "name": "0xFANGO-skills",
+  "owner": {
+    "name": "0xFANGO",
+    "url": "https://github.com/0xFANGO"
+  },
+  "metadata": {
+    "description": "Agent skills for video editing and open-source project maintenance.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "fango-cut",
+      "description": "End-to-end video editing skill for talking-head and screencast videos powered by HyperFrames, Whisper, and FFmpeg.",
+      "version": "0.1.0",
+      "source": "./",
+      "skills": [
+        "./skills/fango-cut"
+      ]
+    },
+    {
+      "name": "open-source-polish",
+      "description": "Polish and package an open-source project from a first-time visitor perspective.",
+      "version": "0.1.0",
+      "source": "./",
+      "skills": [
+        "./skills/open-source-polish"
+      ]
+    }
+  ]
+}

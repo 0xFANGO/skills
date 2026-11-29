@@ -1,0 +1,2283 @@
+#!/usr/bin/env node
+// fango-cut modular theme-pack compositor (unified 9:16 portrait & 16:9 landscape):
+//   --check  : schema + rhythm + asset + DOM visual QA (saves qa-audit.jpg on failure)
+//   --sheet  : Gate 2 contact sheet with real frames + cutout/camera PiP + themed subtitles
+//   --render : Gate 3 one-click final.mp4 composite (video + focus/blur + B-roll + PiP + subtitles + .srt)
+
+import { createRequire } from 'node:module';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { openingErrors, openingFrameHash, openingFrameSpecs, openingFrameStamp, openingReview, requireOpeningApproval } from './opening-qa.mjs';
+import { collectFontsCss } from './fonts.mjs';
+export { collectFontsCss };
+import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
+import { cutoutFrame, cutoutClipToMov, detectFaceBox } from './cutout.mjs';
+import { validateEpisodeAudio, renderEpisodeAudioMix, loadAudioCatalog } from './audio-mix.mjs';
+import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio } from '../themes/framed-ip/scenes.js';
+import {
+  loadPreset,
+  resolveSubtitlePreset,
+  normalizeWords,
+  segmentWords,
+  formatSrt,
+  formatSubtitleHtml,
+  subtitleAtTime,
+  subtitleHiddenAtTime,
+  subtitleYRatioForCue,
+  sliceCuesByScenes,
+  lightModeAtTime,
+  probeVideo,
+  renderSubtitleLayer,
+} from './subtitles.mjs';
+import { defaultRenderOutputPath, expandHome } from './config.mjs';
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const SKILL_DIR = resolve(SCRIPT_DIR, '..');
+const REPO_ROOT = resolve(SKILL_DIR, '../../..');
+const STAGE_HTML = join(SKILL_DIR, 'templates', 'editorial-stage.html');
+const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+const VALID_MODES = new Set(['speaker', 'chapter-lead', 'broll-pip', 'broll-full', 'screen-focus']);
+
+const DEFAULT_LANDSCAPE_CANVAS = { width: 1920, height: 1080, fps: 30 };
+const DEFAULT_LANDSCAPE_LAYOUT = {
+  safeStageBox: [0.022, 0.098, 0.785, 0.895],
+  fullStageBox: [0.022, 0.098, 0.978, 0.895],
+  subtitleBox: [0.06, 0.905, 0.94, 0.985],
+  cameraPip: { x: 1552, y: 28, w: 336, h: 186, radius: 12, border: 3 },
+  minFontSize: 14,
+};
+
+function resolveRel(baseDir, p) {
+  if (!p) return null;
+  return isAbsolute(p) ? p : resolve(baseDir, p);
+}
+
+export function resolveOrientation(episode) {
+  const raw = episode?.orientation ?? episode?.aspect;
+  if (raw === undefined || raw === null || raw === '') return 'portrait';
+  const norm = String(raw).trim().toLowerCase();
+  if (norm === 'portrait' || norm === '9:16' || norm === 'vertical') return 'portrait';
+  if (norm === 'landscape' || norm === '16:9' || norm === 'horizontal') return 'landscape';
+  return null;
+}
+
+export function resolveThemeLayout(theme, orientation = 'portrait') {
+  const orient = orientation === 'landscape' ? 'landscape' : 'portrait';
+  const spec = theme?.orientations?.[orient];
+  if (orient === 'landscape') {
+    const canvas = { ...DEFAULT_LANDSCAPE_CANVAS, ...(spec?.canvas || {}) };
+    const layout = {
+      ...DEFAULT_LANDSCAPE_LAYOUT,
+      ...(spec?.layout || {}),
+      cameraPip: { ...DEFAULT_LANDSCAPE_LAYOUT.cameraPip, ...(spec?.layout?.cameraPip || {}) },
+    };
+    return { orientation: orient, canvas, layout };
+  }
+  const canvas = { width: 1080, height: 1920, fps: 30, ...(theme?.canvas || {}), ...(spec?.canvas || {}) };
+  const layout = { ...(theme?.layout || {}), ...(spec?.layout || {}), minFontSize: spec?.layout?.minFontSize ?? 26 };
+  return { orientation: orient, canvas, layout };
+}
+
+export function resolveRectPx(rect, refW, refH) {
+  if (!rect) return null;
+  let x, y, w, h;
+  if (Array.isArray(rect) && rect.length >= 4) {
+    [x, y, w, h] = rect.map(Number);
+  } else if (typeof rect === 'object' && rect.w !== undefined && rect.h !== undefined) {
+    x = Number(rect.x || 0);
+    y = Number(rect.y || 0);
+    w = Number(rect.w);
+    h = Number(rect.h);
+  } else {
+    return null;
+  }
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null;
+  const isNorm = x >= 0 && y >= 0 && x <= 1.0001 && y <= 1.0001 && w <= 1.0001 && h <= 1.0001;
+  let px = isNorm ? Math.round(x * refW) : Math.round(x);
+  let py = isNorm ? Math.round(y * refH) : Math.round(y);
+  let pw = isNorm ? Math.round(w * refW) : Math.round(w);
+  let ph = isNorm ? Math.round(h * refH) : Math.round(h);
+  px = Math.max(0, Math.min(refW - 2, px));
+  py = Math.max(0, Math.min(refH - 2, py));
+  pw = Math.max(2, Math.min(refW - px, pw));
+  ph = Math.max(2, Math.min(refH - py, ph));
+  return { x: px, y: py, w: pw, h: ph };
+}
+
+export function resolveCameraPip(episode, { srcW, srcH, outW, outH, layout }) {
+  if (!episode?.cameraPip?.source) return null;
+  const source = resolveRectPx(episode.cameraPip.source, srcW, srcH);
+  if (!source) return null;
+  const baseDest = layout?.cameraPip || DEFAULT_LANDSCAPE_LAYOUT.cameraPip;
+  let dest = { ...baseDest };
+  if (episode.cameraPip.dest) {
+    const dRect = resolveRectPx(episode.cameraPip.dest, outW, outH);
+    if (dRect) {
+      dest = {
+        ...baseDest,
+        ...dRect,
+        radius: episode.cameraPip.dest.radius ?? baseDest.radius,
+        border: episode.cameraPip.dest.border ?? baseDest.border,
+      };
+    }
+  }
+  return { source, dest };
+}
+
+export function resolveFocusGeometry(scene, { srcW, srcH, outW, outH, layout, hasCameraPip = false }) {
+  const focus = scene?.focus || null;
+  let crop;
+  let dest;
+  const hasCrop = Boolean(focus?.crop);
+
+  if (hasCrop) {
+    crop = resolveRectPx(focus.crop, srcW, srcH) || { x: 0, y: 0, w: srcW, h: srcH };
+    if (focus.dest) {
+      dest = resolveRectPx(focus.dest, outW, outH);
+    }
+    if (!dest) {
+      const useSafe = Boolean(hasCameraPip || scene?.slip);
+      const box = (useSafe ? layout?.safeStageBox : layout?.fullStageBox) ||
+        (useSafe ? DEFAULT_LANDSCAPE_LAYOUT.safeStageBox : DEFAULT_LANDSCAPE_LAYOUT.fullStageBox);
+      const bx = Math.round(outW * box[0]);
+      const by = Math.round(outH * box[1]);
+      const bw = Math.round(outW * (box[2] - box[0]));
+      const bh = Math.round(outH * (box[3] - box[1]));
+      const scale = Math.min(bw / crop.w, bh / crop.h);
+      const dw = Math.max(2, Math.round((crop.w * scale) / 2) * 2);
+      const dh = Math.max(2, Math.round((crop.h * scale) / 2) * 2);
+      const dx = useSafe ? bx : Math.round(bx + (bw - dw) / 2);
+      const dy = Math.round(by + (bh - dh) / 2);
+      dest = { x: dx, y: dy, w: dw, h: dh };
+    }
+  } else {
+    crop = { x: 0, y: 0, w: srcW, h: srcH };
+    const scale = Math.min(outW / srcW, outH / srcH);
+    const dw = Math.max(2, Math.round((srcW * scale) / 2) * 2);
+    const dh = Math.max(2, Math.round((srcH * scale) / 2) * 2);
+    dest = { x: Math.round((outW - dw) / 2), y: Math.round((outH - dh) / 2), w: dw, h: dh };
+  }
+
+  const sx = dest.w / crop.w;
+  const sy = dest.h / crop.h;
+
+  const mapBox = spec => {
+    if (!spec) return null;
+    const rawRect = spec.rect || spec;
+    const explicitSpace = spec.space;
+    const useCanvas = explicitSpace === 'canvas' || (!explicitSpace && !hasCrop);
+    if (useCanvas) {
+      return resolveRectPx(rawRect, outW, outH);
+    }
+    const sr = resolveRectPx(rawRect, srcW, srcH);
+    if (!sr) return null;
+    const cx = Math.round(dest.x + (sr.x - crop.x) * sx);
+    const cy = Math.round(dest.y + (sr.y - crop.y) * sy);
+    const cw = Math.max(2, Math.round(sr.w * sx));
+    const ch = Math.max(2, Math.round(sr.h * sy));
+    return {
+      x: Math.max(0, Math.min(outW - 2, cx)),
+      y: Math.max(0, Math.min(outH - 2, cy)),
+      w: Math.max(2, Math.min(outW - Math.max(0, cx), cw)),
+      h: Math.max(2, Math.min(outH - Math.max(0, cy), ch)),
+    };
+  };
+
+  let spotlight = null;
+  if (scene?.spotlight) {
+    const spRect = mapBox(scene.spotlight);
+    if (spRect) {
+      const pad = Number(scene.spotlight.pad || 0);
+      spotlight = {
+        x: Math.max(0, spRect.x - pad),
+        y: Math.max(0, spRect.y - pad),
+        w: Math.min(outW, spRect.w + pad * 2),
+        h: Math.min(outH, spRect.h + pad * 2),
+        radius: scene.spotlight.radius ?? 10,
+        dimOpacity: scene.spotlight.dimOpacity ?? 0.13,
+      };
+    }
+  }
+
+  const redactions = [];
+  if (Array.isArray(scene?.redactions)) {
+    for (const r of scene.redactions) {
+      const rr = mapBox(r);
+      if (rr) {
+        redactions.push({
+          ...rr,
+          label: r.label || '',
+          blur: r.blur ?? 14,
+        });
+      }
+    }
+  }
+
+  return {
+    hasCrop,
+    crop,
+    dest,
+    bg: focus?.bg || '#FFFFFF',
+    zoomInSec: focus?.zoomInSec ?? (hasCrop ? 0.32 : 0),
+    spotlight,
+    redactions,
+  };
+}
+
+function computeFocusGeometries(episode, { srcW, srcH, outW, outH, layout }) {
+  const map = {};
+  const hasCameraPip = Boolean(episode?.cameraPip?.source);
+  for (let i = 0; i < (episode?.scenes || []).length; i++) {
+    const sc = episode.scenes[i];
+    const id = sc.id || `scene#${i + 1}`;
+    if (sc.mode === 'screen-focus' || sc.focus || sc.spotlight || (Array.isArray(sc.redactions) && sc.redactions.length)) {
+      map[id] = resolveFocusGeometry(sc, {
+        srcW,
+        srcH,
+        outW,
+        outH,
+        layout,
+        hasCameraPip: hasCameraPip && sc.keepPip !== false,
+      });
+    }
+  }
+  return map;
+}
+
+export function shouldProbePortraitFace(episode, themePack) {
+  return Boolean((episode?.autoReframe ?? (themePack?.theme?.id === 'framed-ip')) || (episode?.scenes || []).some(sc => sc?.autoReframe === true));
+}
+
+export function resolveDefaultThemeId(episode, orientation = 'portrait') {
+  if (episode?.theme) return episode.theme;
+  if (orientation === 'landscape') return 'editorial-zine';
+  if (episode?.scenes?.[0]?.opening) return 'editorial-zine';
+  return 'framed-ip';
+}
+
+export function loadTheme(themeId = 'framed-ip') {
+  const themeDir = join(SKILL_DIR, 'themes', themeId);
+  const jsonPath = join(themeDir, 'theme.json');
+  if (!existsSync(jsonPath)) throw new Error(`Theme not found: ${themeId} (${jsonPath})`);
+  const theme = JSON.parse(readFileSync(jsonPath, 'utf8'));
+  const rawScenes = readFileSync(join(themeDir, 'scenes.js'), 'utf8');
+  const scenesJs = rawScenes.includes("from '../warm-grid/scenes.js'")
+    ? readFileSync(join(SKILL_DIR, 'themes', 'warm-grid', 'scenes.js'), 'utf8')
+    : rawScenes;
+  return {
+    theme,
+    themeDir,
+    themeCss: readFileSync(join(themeDir, 'theme.css'), 'utf8'),
+    scenesJs,
+  };
+}
+
+function readEpisodeForComposition(path) {
+  const episode = JSON.parse(readFileSync(path, 'utf8'));
+  const errors = openingErrors(episode, dirname(path));
+  if (errors.length) throw new Error(errors.join('\n'));
+  return episode;
+}
+
+export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAudio = false } = {}) {
+  const errors = [];
+  const warnings = [];
+  if (!episode || typeof episode !== 'object') {
+    return { errors: ['Episode JSON must be an object'], warnings, stats: null };
+  }
+
+  const orientation = resolveOrientation(episode);
+  if (!orientation) {
+    errors.push(`invalid orientation "${episode.orientation ?? episode.aspect}" (expected portrait|landscape|9:16|16:9)`);
+  }
+
+  if (episode.cameraPip) {
+    const src = episode.cameraPip.source;
+    if (!Array.isArray(src) || src.length < 4 || !src.slice(0, 4).every(v => typeof v === 'number' && Number.isFinite(v)) || src[2] <= 0 || src[3] <= 0) {
+      errors.push('cameraPip.source must be [x, y, w, h] with positive w and h');
+    }
+  }
+
+  const scenes = Array.isArray(episode.scenes) ? episode.scenes : [];
+  if (!scenes.length) errors.push('episode.scenes must be a non-empty array');
+  else errors.push(...openingErrors(episode, epDir));
+
+  let prevTo = -1;
+  let speakerSec = 0;
+  let chapterLeadSec = 0;
+  let screenFocusSec = 0;
+  let brollPipSec = 0;
+  let brollFullSec = 0;
+
+  for (let i = 0; i < scenes.length; i++) {
+    const sc = scenes[i];
+    if (!sc || typeof sc !== 'object') {
+      errors.push(`scenes[${i}] must be an object`);
+      continue;
+    }
+    const tag = sc.id || `scene#${i + 1}`;
+    if (!VALID_MODES.has(sc.mode)) {
+      errors.push(`${tag}: invalid mode "${sc.mode}" (expected speaker|chapter-lead|broll-pip|broll-full|screen-focus)`);
+    }
+    if (typeof sc.from !== 'number' || typeof sc.to !== 'number' || sc.to <= sc.from) {
+      errors.push(`${tag}: invalid time range [${sc.from}, ${sc.to}]`);
+      continue;
+    }
+    if (sc.from < prevTo - 0.001) {
+      errors.push(`${tag}: overlaps previous scene (from=${sc.from} < prevTo=${prevTo})`);
+    }
+    prevTo = sc.to;
+    if (videoInfo && sc.to > videoInfo.duration + 0.5) {
+      errors.push(`${tag}: ends past video duration (${sc.to} > ${videoInfo.duration.toFixed(2)})`);
+    }
+    if (sc.mode === 'broll-pip' && sc.pip !== 'left' && sc.pip !== 'right') {
+      errors.push(`${tag}: broll-pip requires pip="left" or "right"`);
+    }
+    if ((sc.mode === 'broll-pip' || sc.mode === 'broll-full' || sc.mode === 'chapter-lead') && !sc.template) {
+      errors.push(`${tag}: mode "${sc.mode}" requires a template`);
+    }
+    if (sc.focus?.crop) {
+      const c = sc.focus.crop;
+      if (!Array.isArray(c) || c.length < 4 || !c.slice(0, 4).every(v => typeof v === 'number' && Number.isFinite(v)) || c[2] <= 0 || c[3] <= 0) {
+        errors.push(`${tag}: focus.crop must be [x, y, w, h] with positive w and h`);
+      }
+    }
+
+    const dur = sc.to - sc.from;
+    if (sc.mode === 'speaker') speakerSec += dur;
+    else if (sc.mode === 'chapter-lead') chapterLeadSec += dur;
+    else if (sc.mode === 'screen-focus') screenFocusSec += dur;
+    else if (sc.mode === 'broll-pip') brollPipSec += dur;
+    else if (sc.mode === 'broll-full') brollFullSec += dur;
+  }
+
+  const totalSec = videoInfo?.duration || prevTo || 1;
+  const brollSec = brollPipSec + brollFullSec;
+  const brollRatio = brollSec / totalSec;
+  if (brollRatio > 0.72) {
+    warnings.push(`B-roll covers ${(brollRatio * 100).toFixed(0)}% of video (>72%); consider leaving more speaker breathing room.`);
+  }
+  if (brollPipSec > 0 && speakerSec + chapterLeadSec + screenFocusSec < 5) {
+    warnings.push('Almost no pure speaker / chapter-lead shots; mixing real talking-head breaths improves pacing.');
+  }
+
+  let themeJson = {};
+  try {
+    themeJson = loadTheme(resolveDefaultThemeId(episode, orientation || 'portrait')).theme;
+  } catch {}
+  const audioVal = validateEpisodeAudio(episode, {
+    themeJson,
+    orientation: orientation || 'portrait',
+    epDir: epDir || process.cwd(),
+    duration: totalSec,
+    dryAudio,
+  });
+  errors.push(...audioVal.errors);
+  warnings.push(...audioVal.warnings);
+
+  return {
+    errors,
+    warnings,
+    stats: {
+      orientation: orientation || 'portrait',
+      totalSec: Number(totalSec.toFixed(2)),
+      speakerSec: Number(speakerSec.toFixed(2)),
+      chapterLeadSec: Number(chapterLeadSec.toFixed(2)),
+      screenFocusSec: Number(screenFocusSec.toFixed(2)),
+      brollPipSec: Number(brollPipSec.toFixed(2)),
+      brollFullSec: Number(brollFullSec.toFixed(2)),
+      brollRatio: Number(brollRatio.toFixed(3)),
+      audio: audioVal.plan ? {
+        enabled: audioVal.plan.enabled,
+        bgmId: audioVal.plan.bgmId || null,
+        useBedStem: audioVal.plan.useBedStem ?? null,
+        sfxPack: audioVal.plan.sfxPack || null,
+        sfxDensity: audioVal.plan.sfxDensity || null,
+        sfxCount: audioVal.plan.sfxCount ?? 0,
+        muteRanges: audioVal.plan.muteRanges || [],
+        targetLufs: audioVal.plan.targetLufs ?? null,
+      } : null,
+    },
+  };
+}
+
+export function scenePeakTime(scene) {
+  if (typeof scene.sheetAt === 'number') return scene.sheetAt;
+  if (scene.showFrom !== undefined && scene.showTo !== undefined) {
+    return Number((scene.showFrom + (scene.showTo - scene.showFrom) * 0.65).toFixed(2));
+  }
+  const cueTimes = Object.values(scene.cues || {})
+    .flatMap(v => (Array.isArray(v) ? v : [v]))
+    .filter(v => typeof v === 'number');
+  if (cueTimes.length) {
+    const latest = Math.max(...cueTimes);
+    return Number(Math.min(scene.to - 0.5, Math.max(scene.from + 0.6, latest + 0.9)).toFixed(2));
+  }
+  return Number((scene.from + (scene.to - scene.from) * 0.68).toFixed(2));
+}
+
+async function loadChromium() {
+  const candidates = ['playwright-chromium', 'playwright-core', 'playwright'];
+  const searchRoots = [process.cwd(), REPO_ROOT, SCRIPT_DIR];
+  try {
+    const commonGit = execFileSync('git', ['-C', REPO_ROOT, 'rev-parse', '--git-common-dir'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    if (commonGit) searchRoots.push(resolve(REPO_ROOT, commonGit, '..'));
+  } catch {}
+  for (const name of candidates) {
+    try { return (await import(name)).chromium; } catch {}
+    for (const root of searchRoots) {
+      try { return createRequire(join(root, 'package.json'))(name).chromium; } catch {}
+    }
+  }
+  throw new Error('Playwright not found: install playwright-chromium, playwright-core, or playwright');
+}
+
+function mimeForImage(p) {
+  const low = String(p).toLowerCase();
+  if (low.endsWith('.png')) return 'image/png';
+  if (low.endsWith('.jpg') || low.endsWith('.jpeg')) return 'image/jpeg';
+  if (low.endsWith('.webp')) return 'image/webp';
+  if (low.endsWith('.svg')) return 'image/svg+xml';
+  return 'image/png';
+}
+
+export function resolveSceneAssets(episode, epDir, projectDir) {
+  const missing = [];
+  const resolveImg = (val, tag) => {
+    if (!val || typeof val !== 'string') return val;
+    if (/^(data:|https?:)/.test(val)) return val;
+    const abs = val.startsWith('file:') ? fileURLToPath(val) : resolveRel(epDir, val);
+    if (!abs || !existsSync(abs)) {
+      missing.push(`${tag}: image not found "${val}"`);
+      return val;
+    }
+    return projectDir ? copyAsset(projectDir, abs) : toDataUri(abs, mimeForImage(abs));
+  };
+  const scenes = (episode.scenes || []).map((sc, idx) => {
+    const tag = sc.id || `scene#${idx + 1}`;
+    const copy = { ...sc };
+    if (typeof copy.image === 'string') copy.image = resolveImg(copy.image, tag);
+    if (typeof copy.beforeImage === 'string') copy.beforeImage = resolveImg(copy.beforeImage, tag);
+    if (typeof copy.afterImage === 'string') copy.afterImage = resolveImg(copy.afterImage, tag);
+    if (Array.isArray(copy.images)) copy.images = copy.images.map(im => resolveImg(im, tag));
+    if (Array.isArray(copy.items)) {
+      copy.items = copy.items.map(it => (it && typeof it === 'object' && typeof it.image === 'string')
+        ? { ...it, image: resolveImg(it.image, tag) }
+        : it);
+    }
+    return copy;
+  });
+  return { episode: { ...episode, scenes }, missing };
+}
+
+// Studio, layout checks, review frames and the exported overlay share this stage.
+function readEpisodeStage(episodePath, destination) {
+  const absEp = resolve(episodePath);
+  const epDir = dirname(absEp);
+  const projectDir = destination ? resolve(destination) : join(epDir, '.cache-render', 'hyperframes');
+  // Studio also opens historical storyboards that need an editorial correction.
+  // The review and final export paths enforce the current opening rules.
+  const episode = JSON.parse(readFileSync(absEp, 'utf8'));
+  if (!Array.isArray(episode.scenes) || !episode.scenes.length) throw new Error('episode.scenes must be a non-empty array');
+  const orientation = resolveOrientation(episode) || 'portrait';
+  const themePack = loadTheme(resolveDefaultThemeId(episode, orientation));
+  const { canvas, layout } = resolveThemeLayout(themePack.theme, orientation);
+  const subtitlePreset = loadPreset(episode.subtitlePreset || themePack.theme.subtitlePreset || 'f1-cream-round');
+  const videoPath = resolveRel(epDir, episode.video);
+  const vid = videoPath && existsSync(videoPath) ? probeVideo(videoPath) : null;
+  const fps = episode.fps || vid?.fps || canvas.fps;
+  const duration = episode.duration || vid?.duration || Math.max(...episode.scenes.map(sc => sc.to));
+  mkdirSync(projectDir, { recursive: true });
+  const { episode: ep, missing } = resolveSceneAssets(episode, epDir, projectDir);
+  if (missing.length) throw new Error(missing.join('; '));
+  const themeAssets = {};
+  if (episode.sticker !== false) {
+    const customSticker = typeof episode.sticker === 'string' ? resolveRel(epDir, expandHome(episode.sticker)) : null;
+    const sp = customSticker || (themePack.theme?.assets?.sticker ? join(themePack.themeDir, themePack.theme.assets.sticker) : null);
+    if (sp && existsSync(sp)) themeAssets.stickerUrl = copyAsset(projectDir, sp);
+  }
+  if (episode.avatar !== false) {
+    const customAvatar = typeof episode.avatar === 'string' ? resolveRel(epDir, expandHome(episode.avatar)) : null;
+    const ap = customAvatar || (themePack.theme?.assets?.avatar ? join(themePack.themeDir, themePack.theme.assets.avatar) : null);
+    if (ap && existsSync(ap)) themeAssets.avatarUrl = copyAsset(projectDir, ap);
+  }
+  const focusGeometries = computeFocusGeometries(ep, {
+    srcW: vid?.w || episode.sourceWidth || canvas.width,
+    srcH: vid?.h || episode.sourceHeight || canvas.height,
+    outW: canvas.width, outH: canvas.height, layout,
+  });
+  return { projectDir, episode: ep, themePack, themeAssets, canvas, layout, subtitlePreset, orientation, focusGeometries, vid, fps, duration };
+}
+
+async function writeEpisodeStage(project, previewSamples = []) {
+  const { projectDir, episode, themePack, canvas, layout, subtitlePreset, orientation, focusGeometries, fps, duration } = project;
+  const settings = {
+    themeJson: themePack.theme,
+    scenesJs: themePack.scenesJs,
+    openingScenesJs: themePack.theme.id === 'warm-grid' ? null : loadTheme('warm-grid').scenesJs,
+    episode: {
+      title: episode.title || '',
+      coverTitle: episode.coverTitle || '',
+      palette: episode.palette || '',
+      handle: episode.handle || '',
+      cta: episode.cta || '',
+      frameChrome: episode.frameChrome,
+      scenes: episode.scenes,
+      cameraPip: episode.cameraPip,
+      themeAssets: project.themeAssets || {},
+    },
+    subtitlePreset, orientation, canvas, layout, focusGeometries, duration,
+  };
+  // The theme modules can contain template literals with closing HTML tags.
+  const json = value => JSON.stringify(value).replaceAll('<', '\\u003c');
+  const init = `<script>
+    window.stageReady = window.initStage(${json(settings)});
+    const samples = ${json(previewSamples)};
+    window.seekStage = async time => {
+      const sample = samples.find(s => Math.abs(s.t - time) < 0.001);
+      window.seek(time, sample?.preview);
+      await Promise.all(Array.from(document.images)
+        .filter(img => img.getAttribute('src') && img.getClientRects().length)
+        .map(img => img.decode()));
+    };
+  </script>`;
+  const floatCss = readFileSync(join(SKILL_DIR, 'themes/warm-grid/float-visual.css'), 'utf8');
+  const html = readFileSync(STAGE_HTML, 'utf8')
+    .replace('/* FANGO_FONTS */', () => collectFontsCss(projectDir))
+    .replace('/* FANGO_THEME */', () => themePack.themeCss)
+    .replace('<link rel="stylesheet" href="../themes/warm-grid/float-visual.css" />', () => `<style>${floatCss}</style>`)
+    .replace('</body>', () => init + '</body>');
+  await writeProject({
+    projectDir, html, width: canvas.width, height: canvas.height, fps, duration,
+    ready: 'window.stageReady', seek: 'window.seekStage(time)',
+  });
+}
+
+export async function buildEpisodeProject(episodePath, destination) {
+  const project = readEpisodeStage(episodePath, destination);
+  await writeEpisodeStage(project);
+  return project;
+}
+
+async function openAuditStage(browser, { projectDir, canvas }) {
+  const page = await browser.newPage({ viewport: { width: canvas.width, height: canvas.height }, deviceScaleFactor: 1 });
+  await page.goto(pathToFileURL(join(projectDir, 'index.html')).href, { waitUntil: 'load' });
+  const { templates } = await page.evaluate(() => window.stageReady);
+  return { page, templates };
+}
+
+function loadOrBuildSubtitles(episode, epDir, { orientation = 'portrait', subtitlePreset = null } = {}) {
+  if (episode.subtitles) {
+    const subPath = resolveRel(epDir, episode.subtitles);
+    if (existsSync(subPath)) {
+      const data = JSON.parse(readFileSync(subPath, 'utf8'));
+      return Array.isArray(data) ? data : data.cues;
+    }
+  }
+  if (episode.transcript) {
+    const trPath = resolveRel(epDir, episode.transcript);
+    if (existsSync(trPath)) {
+      const tr = JSON.parse(readFileSync(trPath, 'utf8'));
+      const fixes = episode.fixes
+        ? JSON.parse(readFileSync(resolveRel(epDir, episode.fixes), 'utf8'))
+        : [];
+      const words = normalizeWords(tr.words, fixes);
+      const effPreset = resolveSubtitlePreset(
+        subtitlePreset,
+        orientation === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }
+      );
+      const defaultChars = effPreset?.maxCharsPerLine || (orientation === 'landscape' ? 22 : 12);
+      return segmentWords(words, { maxChars: episode.subtitleMaxChars || defaultChars });
+    }
+  }
+  return [];
+}
+
+function toDataUri(filePath, mime) {
+  return `data:${mime};base64,${readFileSync(filePath).toString('base64')}`;
+}
+
+function ffHexColor(hex, fallback = '0xFFFFFF') {
+  const m = String(hex || '').trim().match(/^#?([0-9a-fA-F]{6})$/);
+  return m ? `0x${m[1]}` : fallback;
+}
+
+function extractFrameJpg(videoPath, sec, outJpg, { width = 1080, height = 1920 } = {}) {
+  mkdirSync(dirname(outJpg), { recursive: true });
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error',
+    '-ss', String(Math.max(0, sec)),
+    '-i', videoPath,
+    '-frames:v', '1',
+    '-vf', `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`,
+    '-q:v', '2',
+    outJpg,
+  ]);
+  return outJpg;
+}
+
+function extractLandscapeFrameJpg(videoPath, sec, outJpg, { outW, outH, geo }) {
+  mkdirSync(dirname(outJpg), { recursive: true });
+  const bg = ffHexColor(geo?.bg || '#FFFFFF');
+  const { crop, dest, redactions = [] } = geo;
+  const parts = [
+    `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1[f0]`,
+  ];
+  let cur = 'f0';
+  for (let i = 0; i < redactions.length; i++) {
+    const r = redactions[i];
+    const blur = Math.max(4, Math.min(24, Number(r.blur || 14)));
+    const next = `fr${i + 1}`;
+    parts.push(
+      `[${cur}]split[fb${i}][fc${i}];[fc${i}]crop=${r.w}:${r.h}:${r.x}:${r.y},gblur=sigma=${blur}[fbl${i}];[fb${i}][fbl${i}]overlay=${r.x}:${r.y}[${next}]`
+    );
+    cur = next;
+  }
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error',
+    '-ss', String(Math.max(0, sec)),
+    '-i', videoPath,
+    '-frames:v', '1',
+    '-filter_complex', parts.join(';'),
+    '-map', `[${cur}]`,
+    '-q:v', '2',
+    outJpg,
+  ]);
+  return outJpg;
+}
+
+function extractCameraPipFrameJpg(videoPath, sec, outJpg, camPip) {
+  mkdirSync(dirname(outJpg), { recursive: true });
+  const { source, dest } = camPip;
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error',
+    '-ss', String(Math.max(0, sec)),
+    '-i', videoPath,
+    '-frames:v', '1',
+    '-vf', `crop=${source.w}:${source.h}:${source.x}:${source.y},scale=${dest.w}:${dest.h}:flags=lanczos`,
+    '-q:v', '2',
+    outJpg,
+  ]);
+  return outJpg;
+}
+
+async function stillFromHtml(projectDir, { width, height, html }, output) {
+  await writeProject({
+    projectDir, html, width, height, duration: 1, fps: 1, seek: 'void time',
+    ready: 'Promise.all(Array.from(document.images, img => img.decode()))',
+  });
+  const [png] = await snapshotProject(projectDir, [0], join(projectDir, 'stills'));
+  if (output.endsWith('.png')) copyFileSync(png, output);
+  else execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', png, '-frames:v', '1', '-q:v', '2', output]);
+}
+
+async function ensureCameraPipAssets(workDir, dest, palette = {}) {
+  const pad = 44;
+  const radius = dest.radius ?? 12;
+  const border = dest.border ?? 3;
+  const maskPng = join(workDir, 'campip_mask.png');
+  const backPng = join(workDir, 'campip_back.png');
+  const backW = dest.w + pad * 2;
+  const backH = dest.h + pad * 2;
+  const html = (background, style) => `<!doctype html><html><body style="margin:0">
+    <div id="stage" style="position:relative;width:100vw;height:100vh;overflow:hidden;background:${background}">
+      <div style="${style}"></div>
+    </div></body></html>`;
+  await stillFromHtml(join(workDir, 'camera-mask'), {
+    width: dest.w, height: dest.h,
+    html: html('black', `width:100%;height:100%;border-radius:${radius}px;background:white`),
+  }, maskPng);
+  await stillFromHtml(join(workDir, 'camera-frame'), {
+    width: backW, height: backH,
+    html: html('transparent', `position:absolute;left:${pad-border}px;top:${pad-border}px;
+      width:${dest.w+2*border}px;height:${dest.h+2*border}px;border-radius:${radius+border}px;
+      background:${palette.paperCard || '#FBF9F4'};box-shadow:0 14px 34px rgba(27,26,24,0.22),0 0 0 1px ${palette.border || '#CBBFA9'}`),
+  }, backPng);
+  return { maskPng, backPng, pad };
+}
+
+function buildLandscapeTimeline(scenes, totalDur) {
+  const sorted = [...(scenes || [])].sort((a, b) => a.from - b.from);
+  const segs = [];
+  let cursor = 0;
+  for (const sc of sorted) {
+    const sFrom = Math.max(0, Math.min(totalDur, sc.from));
+    const sTo = Math.max(sFrom, Math.min(totalDur, sc.to));
+    if (sFrom > cursor + 0.005) {
+      segs.push({ from: cursor, to: sFrom, scene: null });
+    }
+    if (sTo > sFrom + 0.005) {
+      segs.push({ from: sFrom, to: sTo, scene: sc });
+      cursor = sTo;
+    }
+  }
+  if (totalDur > cursor + 0.005) {
+    segs.push({ from: cursor, to: totalDur, scene: null });
+  }
+  return segs;
+}
+
+export function buildLandscapeFilterParts({
+  episode,
+  dur,
+  fps,
+  srcW,
+  srcH,
+  outW,
+  outH,
+  layout,
+  palette,
+  focusGeometries,
+  camPip,
+}) {
+  const segs = buildLandscapeTimeline(episode.scenes, dur);
+  const defaultBg = ffHexColor(episode.matteColor || '#FFFFFF');
+  const paperBg = ffHexColor(palette?.paper || '#EFEAE0', '0xEFEAE0');
+  const parts = [];
+  const segLabels = [];
+
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
+    const sc = seg.scene;
+    const segDur = Math.max(1 / fps, seg.to - seg.from);
+    const lbl = `seg${i}`;
+
+    if (sc && sc.mode === 'broll-full') {
+      parts.push(`color=c=${paperBg}:s=${outW}x${outH}:r=${fps}:d=${segDur.toFixed(4)},format=rgba[${lbl}]`);
+      segLabels.push(`[${lbl}]`);
+      continue;
+    }
+
+    const scId = sc ? (sc.id || `scene#${episode.scenes.indexOf(sc) + 1}`) : null;
+    const geo = scId ? focusGeometries[scId] : null;
+
+    if (sc && geo && geo.hasCrop) {
+      const { crop, dest, redactions = [], zoomInSec = 0 } = geo;
+      const bg = ffHexColor(geo.bg || '#FFFFFF', defaultBg);
+      const rawLbl = `sraw${i}`;
+      parts.push(`[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps}[${rawLbl}]`);
+
+      let cur = `sfoc${i}`;
+      const zDur = Math.min(Math.max(0, Number(zoomInSec || 0)), Math.max(0, segDur * 0.45));
+      if (zDur > 0.04) {
+        // 1) Short cubic ease-out push-in (padded to fixed maxW x maxH so crop never sees stale inlink dims)
+        // 2) Settled segment uses razor-sharp static Lanczos crop+scale, 100% pixel-aligned with Gate 2 sheet
+        const sEnd = dest.w / crop.w;
+        const sMin = Math.max(dest.w / srcW, dest.h / srcH);
+        const sStart = Math.max(sMin, sEnd * 0.86);
+        const sDelta = Math.max(0, sEnd - sStart);
+        const maxW = Math.max(dest.w, Math.ceil((srcW * sEnd) / 2) * 2 + 4);
+        const maxH = Math.max(dest.h, Math.ceil((srcH * sEnd) / 2) * 2 + 4);
+        const cxCenter = crop.x + crop.w / 2;
+        const cyCenter = crop.y + crop.h / 2;
+        const pExpr = `(1-pow(1-min(1,t/${zDur.toFixed(4)}),3))`;
+        const sExpr = `(${sStart.toFixed(6)}+${sDelta.toFixed(6)}*${pExpr})`;
+        const wExpr = `min(${maxW},max(${dest.w},trunc((${srcW}*${sExpr})/2)*2))`;
+        const hExpr = `min(${maxH},max(${dest.h},trunc((${srcH}*${sExpr})/2)*2))`;
+        const xExpr = `max(0,min(${maxW - dest.w},trunc(${cxCenter.toFixed(2)}*${sExpr}-${(dest.w / 2).toFixed(2)})))`;
+        const yExpr = `max(0,min(${maxH - dest.h},trunc(${cyCenter.toFixed(2)}*${sExpr}-${(dest.h / 2).toFixed(2)})))`;
+        parts.push(
+          `[${rawLbl}]split[sza${i}][szb${i}]`,
+          `[sza${i}]trim=start=0:end=${zDur.toFixed(4)},setpts=PTS-STARTPTS,` +
+          `scale=w='${wExpr}':h='${hExpr}':eval=frame:flags=bilinear,` +
+          `pad=${maxW}:${maxH}:0:0:color=${bg},` +
+          `crop=${dest.w}:${dest.h}:x='${xExpr}':y='${yExpr}',` +
+          `pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1,format=rgba[sz1_${i}]`,
+          `[szb${i}]trim=start=${zDur.toFixed(4)},setpts=PTS-STARTPTS,` +
+          `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,` +
+          `pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1,format=rgba[sz2_${i}]`,
+          `[sz1_${i}][sz2_${i}]concat=n=2:v=1:a=0[${cur}]`
+        );
+      } else {
+        parts.push(
+          `[${rawLbl}]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1,format=rgba[${cur}]`
+        );
+      }
+
+      for (let rIdx = 0; rIdx < redactions.length; rIdx++) {
+        const r = redactions[rIdx];
+        const blur = Math.max(4, Math.min(24, Number(r.blur || 14)));
+        const next = `sred${i}_${rIdx}`;
+        parts.push(
+          `[${cur}]split[srb${i}_${rIdx}][src${i}_${rIdx}];[src${i}_${rIdx}]crop=${r.w}:${r.h}:${r.x}:${r.y},gblur=sigma=${blur}[srbl${i}_${rIdx}];[srb${i}_${rIdx}][srbl${i}_${rIdx}]overlay=${r.x}:${r.y}:format=auto[${next}]`
+        );
+        cur = next;
+      }
+
+      if (cur !== lbl) {
+        parts.push(`[${cur}]copy[${lbl}]`);
+      }
+      segLabels.push(`[${lbl}]`);
+      continue;
+    }
+
+    // Standard full-screen aspect-preserving fit (never crops 16:10 / 3024x1964 edges)
+    parts.push(
+      `[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps},` +
+      `scale=${outW}:${outH}:force_original_aspect_ratio=decrease:flags=lanczos,` +
+      `pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1,format=rgba[${lbl}]`
+    );
+    segLabels.push(`[${lbl}]`);
+  }
+
+  if (segLabels.length === 1) {
+    parts.push(`${segLabels[0]}copy[v0]`);
+  } else {
+    parts.push(`${segLabels.join('')}concat=n=${segLabels.length}:v=1:a=0[v0]`);
+  }
+
+  let pipEnable = null;
+  if (camPip) {
+    const keepWindows = segs
+      .filter(s => !s.scene || s.scene.keepPip !== false)
+      .map(s => `between(t,${s.from.toFixed(3)},${s.to.toFixed(3)})`);
+    if (keepWindows.length === segs.length) {
+      pipEnable = '1';
+    } else if (keepWindows.length > 0) {
+      pipEnable = keepWindows.join('+');
+    }
+  }
+
+  return { baseParts: parts, pipEnable };
+}
+
+
+function clampEven(v, lo, hi) {
+  const evenHi = Math.max(2, Math.floor(hi / 2) * 2);
+  const evenLo = Math.min(evenHi, Math.max(2, Math.ceil(lo / 2) * 2));
+  const evenV = Math.round(v / 2) * 2;
+  return Math.max(evenLo, Math.min(evenHi, evenV));
+}
+
+function clampInt(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, Math.round(v)));
+}
+
+export function computePortraitReframe({
+  srcW,
+  srcH,
+  targetW,
+  targetH,
+  faceBox = null,
+  explicitCrop = null,
+  autoReframe = true,
+  mode = 'framed',
+  framing = 'medium',
+}) {
+  if (explicitCrop) {
+    const resolved = resolveRectPx(explicitCrop, srcW, srcH);
+    if (resolved) {
+      return {
+        x: resolved.x,
+        y: resolved.y,
+        w: clampEven(resolved.w, 2, srcW - resolved.x),
+        h: clampEven(resolved.h, 2, srcH - resolved.y),
+      };
+    }
+  }
+
+  const targetAspect = targetW / Math.max(1, targetH);
+  const srcAspect = srcW / Math.max(1, srcH);
+  let baseW, baseH;
+  if (srcAspect > targetAspect) {
+    baseH = clampEven(srcH, 2, srcH);
+    baseW = clampEven(srcH * targetAspect, 2, srcW);
+  } else {
+    baseW = clampEven(srcW, 2, srcW);
+    baseH = clampEven(srcW / targetAspect, 2, srcH);
+  }
+
+  if (!autoReframe || !faceBox || !faceBox.w || !faceBox.h) {
+    return {
+      x: clampInt((srcW - baseW) / 2, 0, srcW - baseW),
+      y: clampInt((srcH - baseH) / 2, 0, srcH - baseH),
+      w: baseW,
+      h: baseH,
+    };
+  }
+
+  const faceCenterX = (faceBox.x + faceBox.w * 0.5) * srcW;
+
+  if (mode === 'circleAvatar') {
+    const headCenterY = (faceBox.y + faceBox.h * 0.54) * srcH;
+    const minSide = Math.min(srcW, srcH);
+    const desired = faceBox.h * srcH * 1.98;
+    const side = clampEven(desired, minSide * 0.40, minSide);
+    return {
+      x: clampInt(faceCenterX - side / 2, 0, srcW - side),
+      y: clampInt(headCenterY - side * 0.46, 0, srcH - side),
+      w: side,
+      h: side,
+    };
+  }
+
+  const isWide = framing === 'wide' || framing === 'desk';
+  const isTight = framing === 'tight';
+  const targetFaceRatio = isTight
+    ? (mode === 'splitStage' ? 0.285 : 0.315)
+    : isWide
+      ? (mode === 'splitStage' ? 0.225 : 0.235)
+      : (mode === 'splitStage' ? 0.260 : 0.275);
+  const maxZoom = isTight
+    ? (mode === 'splitStage' ? 1.24 : 1.34)
+    : isWide
+      ? 1.08
+      : (mode === 'splitStage' ? 1.15 : 1.18);
+  const zoom = Math.max(1.0, Math.min(maxZoom, targetFaceRatio / Math.max(0.08, faceBox.h)));
+  const cw = clampEven(baseW / zoom, 2, srcW);
+  const ch = clampEven(baseH / zoom, 2, srcH);
+  const crownY = Math.max(0, (faceBox.y - faceBox.h * 0.30) * srcH);
+  const headroomRatio = isWide ? 0.085 : isTight ? 0.055 : 0.058;
+  return {
+    x: clampInt(faceCenterX - cw / 2, 0, srcW - cw),
+    y: clampInt(crownY - headroomRatio * ch, 0, srcH - ch),
+    w: cw,
+    h: ch,
+  };
+}
+
+function resolvePortraitFaceBox(videoPath, dur, cacheDir, { enabled = true } = {}) {
+  if (!enabled || !videoPath || !existsSync(videoPath) || process.platform !== 'darwin') return null;
+  try {
+    mkdirSync(cacheDir, { recursive: true });
+    const st = statSync(videoPath);
+    const key = createHash('sha256').update(`${videoPath}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
+    const jsonCache = join(cacheDir, `face_${key}.json`);
+    if (existsSync(jsonCache)) {
+      return JSON.parse(readFileSync(jsonCache, 'utf8'));
+    }
+    const probeJpg = join(cacheDir, `face_${key}.jpg`);
+    const sampleSec = Math.min(1.5, Math.max(0, (dur || 2) * 0.25));
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(sampleSec), '-i', videoPath, '-frames:v', '1', '-q:v', '3', probeJpg]);
+    const box = detectFaceBox(probeJpg);
+    writeFileSync(jsonCache, JSON.stringify(box || null));
+    return box;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveBeautyMode(episode, themePack = null) {
+  if (episode?.beauty === false || episode?.beauty === 'off') return 'off';
+  if (typeof episode?.beauty === 'string' && episode.beauty.trim()) {
+    return episode.beauty.trim().toLowerCase();
+  }
+  if (episode?.beauty && typeof episode.beauty === 'object') {
+    return String(episode.beauty.preset || 'natural').toLowerCase();
+  }
+  return themePack?.theme?.id === 'framed-ip' ? 'natural' : 'off';
+}
+
+export function buildPortraitBeautyFilter(mode = 'natural', tag = '0', outW = 1080) {
+  if (!mode || mode === 'off') return null;
+  const sigmaS = Math.max(3, Math.min(16, Math.round(outW / 68)));
+  if (mode === 'warm') {
+    return `format=gbrp,split[bo_${tag}][bs0_${tag}];[bs0_${tag}]bilateral=sigmaS=${sigmaS}:sigmaR=0.058:planes=7[bs1_${tag}];[bo_${tag}][bs1_${tag}]blend=all_mode=normal:all_opacity=0.52,format=rgb24,colorbalance=rm=-0.012:gm=0.008:bm=0.010,curves=master='0/0 0.11/0.105 0.35/0.402 0.62/0.680 1/1',eq=saturation=0.98,cas=strength=0.30`;
+  }
+  return `format=gbrp,split[bo_${tag}][bs0_${tag}];[bs0_${tag}]bilateral=sigmaS=${sigmaS}:sigmaR=0.062:planes=7[bs1_${tag}];[bo_${tag}][bs1_${tag}]blend=all_mode=normal:all_opacity=0.56,format=rgb24,colorbalance=rm=-0.008:gm=0.004:bm=0.006:rh=0.006:gh=0.004:bh=-0.004,curves=master='0/0 0.10/0.098 0.34/0.388 0.62/0.678 0.88/0.910 1/1',selectivecolor=reds='cyan -0.08 magenta -0.04 yellow -0.03 black -0.05':yellows='cyan -0.03 yellow -0.06 black -0.03':blues='magenta -0.15',eq=saturation=1.01,cas=strength=0.30`;
+}
+
+export function measureAudioLoudness(videoPath, dur, cacheDir = null) {
+  if (!videoPath || !existsSync(videoPath)) return null;
+  try {
+    let jsonCache = null;
+    if (cacheDir) {
+      mkdirSync(cacheDir, { recursive: true });
+      const st = statSync(videoPath);
+      const key = createHash('sha256')
+        .update(`${videoPath}|${st.size}|${st.mtimeMs}|${Number(dur || 0).toFixed(2)}`)
+        .digest('hex')
+        .slice(0, 16);
+      jsonCache = join(cacheDir, `loudness_${key}.json`);
+      if (existsSync(jsonCache)) {
+        return JSON.parse(readFileSync(jsonCache, 'utf8'));
+      }
+    }
+    const res = spawnSync('ffmpeg', [
+      '-hide_banner', '-nostats',
+      '-ss', '0',
+      ...(dur ? ['-t', String(dur)] : []),
+      '-i', videoPath,
+      '-map', '0:a:0', '-af', 'highpass=f=75,loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+      '-vn', '-f', 'null', '-',
+    ], { encoding: 'utf8' });
+    if (res.error || res.status !== 0) return null;
+    const stderr = String(res.stderr || '');
+    const m = stderr.match(/\{[\s\S]*"input_i"[\s\S]*?\}/);
+    if (!m) return null;
+    const parsed = JSON.parse(m[0]);
+    const inputI = Number(parsed.input_i);
+    const out = (!Number.isFinite(inputI) || inputI <= -70)
+      ? { silent: true }
+      : {
+          silent: false,
+          inputI,
+          inputTP: Number(parsed.input_tp),
+          inputLRA: Number(parsed.input_lra),
+          inputThresh: Number(parsed.input_thresh),
+          targetOffset: Number(parsed.target_offset) || 0,
+        };
+    if (jsonCache) {
+      const tmpJson = `${jsonCache}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
+      writeFileSync(tmpJson, JSON.stringify(out));
+      renameSync(tmpJson, jsonCache);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export function buildAudioComfortFilter(episode, themePack = null, loudnessStats = null) {
+  if (episode?.audioComfort === false || episode?.audioComfort === 'off') return null;
+  if (episode?.audioComfort === true || episode?.audioComfort === 'natural' || themePack?.theme?.id === 'framed-ip') {
+    if (loudnessStats?.silent) {
+      return 'highpass=f=75';
+    }
+    if (loudnessStats && Number.isFinite(loudnessStats.inputI) && Number.isFinite(loudnessStats.inputTP)
+        && Number.isFinite(loudnessStats.inputLRA) && Number.isFinite(loudnessStats.inputThresh)) {
+      return `highpass=f=75,loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=${loudnessStats.inputI.toFixed(2)}:measured_TP=${loudnessStats.inputTP.toFixed(2)}:measured_LRA=${loudnessStats.inputLRA.toFixed(2)}:measured_thresh=${loudnessStats.inputThresh.toFixed(2)}:offset=${(loudnessStats.targetOffset || 0).toFixed(2)}:linear=true`;
+    }
+    return 'highpass=f=75,loudnorm=I=-16:TP=-1.5:LRA=11';
+  }
+  return null;
+}
+
+const PORTRAIT_CHOREO_TEMPLATES = new Set([
+  'circleAvatar',
+  'cornerChars',
+  'framePullback',
+  'tiltAside',
+  'frostedBeat',
+  'irisSignoff',
+  'splitWipe',
+  'splitStage',
+]);
+
+function scaleLayoutRect(rect, outW, outH) {
+  const sx = outW / 1080;
+  const sy = outH / 1920;
+  return {
+    x: clampInt(rect.x * sx, 0, Math.max(0, outW - 2)),
+    y: clampInt(rect.y * sy, 0, Math.max(0, outH - 2)),
+    w: clampEven(rect.w * sx, 2, outW),
+    h: clampEven(rect.h * sy, 2, outH),
+  };
+}
+
+export function resolvePortraitScenePlacement(scene, {
+  episode,
+  themePack,
+  srcW,
+  srcH,
+  outW,
+  outH,
+  layout,
+  faceBox = null,
+}) {
+  const tpl = scene?.template || null;
+  const isFramedIp = themePack?.theme?.id === 'framed-ip' && episode?.frameChrome !== false;
+  const pal = isFramedIp ? resolveFramedPalette(scene?.palette || episode?.palette, themePack?.theme) : null;
+  const frameBgHex = pal?.bg || themePack?.theme?.palette?.paper || '#F3C856';
+  const autoReframe = scene?.autoReframe ?? episode?.autoReframe ?? isFramedIp;
+  const explicitCrop = scene?.portraitCrop || episode?.portraitCrop || null;
+  const framing = scene?.framing || episode?.framing || 'medium';
+
+  if (tpl === 'circleAvatar') {
+    const spec = layout?.circleAvatar || { cx: 540, cy: 830, r: 296 };
+    const diam = spec.r * 2 + 8;
+    const dest = scaleLayoutRect({ x: spec.cx - diam / 2, y: spec.cy - diam / 2, w: diam, h: diam }, outW, outH);
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'circleAvatar' });
+    return { kind: 'window', crop, dest, bgHex: '#050505', allowBokeh: true };
+  }
+  if (tpl === 'cornerChars') {
+    const dest = scaleLayoutRect(layout?.cornerCharsWindow || { x: 186, y: 390, w: 708, h: 1140 }, outW, outH);
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'window', crop, dest, bgHex: '#080808', allowBokeh: true };
+  }
+  if (tpl === 'framePullback') {
+    const dest = scaleLayoutRect(layout?.framePullbackWindow || { x: 144, y: 380, w: 792, h: 1240 }, outW, outH);
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'window', crop, dest, bgHex: '#0B0B0A', allowBokeh: true };
+  }
+  if (tpl === 'tiltAside') {
+    const raw = layout?.tiltAsideWindow || { x: 170, y: 320, w: 740, h: 1180, angleDeg: -3.2 };
+    const dest = scaleLayoutRect(raw, outW, outH);
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'tilted', crop, dest, bgHex: '#0B0B0A', angleDeg: raw.angleDeg ?? -3.2, allowBokeh: true };
+  }
+  if (tpl === 'frostedBeat') {
+    const dest = { x: 0, y: 0, w: outW, h: outH };
+    const crop = computePortraitReframe({ srcW, srcH, targetW: outW, targetH: outH, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'frosted', crop, dest, bgHex: '#0E0E0D', allowBokeh: false };
+  }
+  if (tpl === 'irisSignoff') {
+    const dest = { x: 0, y: 0, w: outW, h: outH };
+    const crop = computePortraitReframe({ srcW, srcH, targetW: outW, targetH: outH, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'full', crop, dest, bgHex: '#060606', allowBokeh: false };
+  }
+  if (tpl === 'splitStage') {
+    const dest = scaleLayoutRect(layout?.splitStage?.lower || { x: 42, y: 766, w: 996, h: 872 }, outW, outH);
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'splitStage', framing });
+    return { kind: 'window', crop, dest, bgHex: frameBgHex, allowBokeh: true };
+  }
+  if (tpl === 'splitWipe' && !(scene?.beforeImage || scene?.afterImage || scene?.beforeText || scene?.afterText)) {
+    const dest = isFramedIp
+      ? scaleLayoutRect(layout?.framedWindow || { x: 42, y: 42, w: 996, h: 1596 }, outW, outH)
+      : { x: 0, y: 0, w: outW, h: outH };
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'liveWipe', crop, dest, bgHex: frameBgHex, allowBokeh: false };
+  }
+  if (isFramedIp) {
+    const dest = scaleLayoutRect(layout?.framedWindow || { x: 42, y: 42, w: 996, h: 1596 }, outW, outH);
+    const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+    return { kind: 'window', crop, dest, bgHex: frameBgHex, allowBokeh: true };
+  }
+  const dest = { x: 0, y: 0, w: outW, h: outH };
+  const crop = computePortraitReframe({ srcW, srcH, targetW: outW, targetH: outH, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
+  return { kind: 'full', crop, dest, bgHex: '#000000', allowBokeh: true };
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const tb = Buffer.from(type, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([tb, data])), 0);
+  return Buffer.concat([len, tb, data, crc]);
+}
+
+export function resolvePortraitBackgroundConfig(episode, scene, themePack) {
+  const raw = scene?.backgroundBokeh ?? episode?.backgroundBokeh ?? themePack?.theme?.backgroundBokeh ?? false;
+  if (raw === false || raw === 'off') return { enabled: false, style: 'studio-warm', strength: 'natural' };
+  const style = String(scene?.backgroundStyle ?? episode?.backgroundStyle ?? themePack?.theme?.backgroundStyle ?? 'studio-warm');
+  const strength = scene?.bokehStrength ?? episode?.bokehStrength ?? themePack?.theme?.bokehStrength ?? 'natural';
+  return { enabled: Boolean(raw), style, strength };
+}
+
+export function resolveBokehSigma(destW = 1080, strength = 'natural') {
+  if (strength === 'off' || strength === 'none' || strength === 0 || strength === '0') return 0;
+  if (typeof strength === 'number' && Number.isFinite(strength)) return Math.max(0, Math.min(28, Math.round(strength)));
+  if (strength === 'heavy' || strength === 'strong') return Math.max(14, Math.min(28, Math.round(destW * 0.022)));
+  if (strength === 'soft' || strength === 'medium') return Math.max(8, Math.min(14, Math.round(destW * 0.012)));
+  // 'natural' / 'light': prime-lens ~f/2.0 optical depth keeping desk computer & warm lamp silhouettes crisp
+  return Math.max(4, Math.min(8, Math.round(destW * 0.0065)));
+}
+
+export function buildPortraitBgGradeFilter(style = 'studio-warm', destW = 1080, strength = 'natural') {
+  const blurSigma = resolveBokehSigma(destW, strength);
+  const blurPrefix = blurSigma > 0 ? `gblur=sigma=${blurSigma},` : '';
+  if (style === 'studio-cool') {
+    return `${blurPrefix}eq=brightness=-0.05:contrast=1.06:saturation=0.88,colorbalance=rs=-0.015:bs=0.022:rm=-0.008:bm=0.014:rh=0.008:bh=0.012`;
+  }
+  if (style === 'tech-warm') {
+    return `${blurPrefix}eq=brightness=-0.04:contrast=1.07:saturation=0.95,colorbalance=rs=-0.012:bs=0.018:rm=0.008:gm=0.002:bm=-0.010:rh=0.026:gh=0.010:bh=-0.020`;
+  }
+  return `${blurPrefix}eq=brightness=-0.045:contrast=1.07:saturation=0.92,colorbalance=rs=-0.008:bs=0.012:rm=0.012:gm=0.004:bm=-0.014:rh=0.024:gh=0.008:bh=-0.022`;
+}
+
+export function ensureBgAtmospherePng(cacheDir, w, h, style = 'studio-warm') {
+  mkdirSync(cacheDir, { recursive: true });
+  const outPng = join(cacheDir, `bg_atm_${style}_${w}x${h}.png`);
+  if (existsSync(outPng)) return outPng;
+
+  const stride = 1 + w * 4;
+  const raw = Buffer.alloc(stride * h);
+  const warmCx = w * 0.78;
+  const warmCy = h * 0.28;
+  const warmR = Math.max(w, h) * 0.44;
+  const coolCx = w * 0.16;
+  const coolCy = h * 0.72;
+  const coolR = Math.max(w, h) * 0.50;
+  const maxR = Math.hypot(w * 0.5, h * 0.5);
+
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * stride;
+    raw[rowOff] = 0;
+    const ny = (y - h * 0.44) / (h * 0.56);
+    for (let x = 0; x < w; x++) {
+      const nx = (x - w * 0.5) / (w * 0.5);
+      const rad = Math.min(1.25, Math.hypot(nx * 0.92, ny * 0.85));
+      const vigAlpha = Math.max(0, Math.min(0.42, (rad - 0.32) * 0.48));
+
+      const dw = Math.hypot(x - warmCx, y - warmCy) / warmR;
+      const warmFall = dw < 1 ? Math.pow(1 - dw * dw, 2) : 0;
+      const warmAlpha = style === 'studio-cool' ? warmFall * 0.10 : style === 'tech-warm' ? warmFall * 0.24 : warmFall * 0.20;
+
+      const dc = Math.hypot(x - coolCx, y - coolCy) / coolR;
+      const coolFall = dc < 1 ? Math.pow(1 - dc * dc, 2) : 0;
+      const coolAlpha = coolFall * 0.09;
+
+      // Porter-Duff combine: vignette darkness + warm amber studio practical + cool ambient fill
+      const totalA = Math.min(0.75, vigAlpha + warmAlpha + coolAlpha);
+      let r = 0, g = 0, b = 0;
+      if (totalA > 0.001) {
+        const vr = 12, vg = 10, vb = 9;
+        const wr = style === 'studio-cool' ? 170 : 255;
+        const wg = style === 'studio-cool' ? 205 : 196;
+        const wb = style === 'studio-cool' ? 245 : 132;
+        const cr = style === 'tech-warm' ? 54 : 74, cg = style === 'tech-warm' ? 86 : 98, cb = style === 'tech-warm' ? 138 : 132;
+        r = (vr * vigAlpha + wr * warmAlpha + cr * coolAlpha) / totalA;
+        g = (vg * vigAlpha + wg * warmAlpha + cg * coolAlpha) / totalA;
+        b = (vb * vigAlpha + wb * warmAlpha + cb * coolAlpha) / totalA;
+      }
+      const px = rowOff + 1 + x * 4;
+      raw[px] = Math.max(0, Math.min(255, Math.round(r)));
+      raw[px + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      raw[px + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      raw[px + 3] = Math.max(0, Math.min(255, Math.round(totalA * 255)));
+    }
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  const png = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw, { level: 3 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+  const tmpPng = `${outPng}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
+  writeFileSync(tmpPng, png);
+  renameSync(tmpPng, outPng);
+  return outPng;
+}
+
+export function buildPortraitFilterParts({
+  episode,
+  themePack,
+  dur,
+  fps,
+  srcW,
+  srcH,
+  outW,
+  outH,
+  layout,
+  faceBox = null,
+  bokehMap = {},
+  bgAtmMap = {},
+}) {
+  const beautyMode = resolveBeautyMode(episode, themePack);
+  const isFramedIp = themePack?.theme?.id === 'framed-ip' && episode?.frameChrome !== false;
+  const themeBokeh = Boolean(themePack?.theme?.backgroundBokeh);
+  const hasChoreo = (episode?.scenes || []).some(s => PORTRAIT_CHOREO_TEMPLATES.has(s.template) || s.portraitCrop || s.backgroundBokeh || s.autoReframe === true);
+  const useAdvanced = isFramedIp || beautyMode !== 'off' || Boolean(episode?.autoReframe) || Boolean(episode?.portraitCrop) || Boolean(episode?.backgroundBokeh) || themeBokeh || hasChoreo;
+
+  if (!useAdvanced) {
+    return {
+      baseParts: [
+        `[0:v]scale=${outW}:${outH}:force_original_aspect_ratio=increase,crop=${outW}:${outH},setsar=1,fps=${fps}[v0]`,
+      ],
+    };
+  }
+
+  const segs = buildLandscapeTimeline(episode.scenes, dur);
+  const paperBg = ffHexColor(themePack?.theme?.palette?.paper || '#F4F1EA', '0xF4F1EA');
+  const parts = [];
+  const segLabels = [];
+
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
+    const sc = seg.scene;
+    const segDur = Math.max(1 / fps, seg.to - seg.from);
+    const lbl = `pseg${i}`;
+
+    if (sc && sc.mode === 'broll-full') {
+      parts.push(`color=c=${paperBg}:s=${outW}x${outH}:r=${fps}:d=${segDur.toFixed(4)},format=rgba[${lbl}]`);
+      segLabels.push(`[${lbl}]`);
+      continue;
+    }
+
+    const place = resolvePortraitScenePlacement(sc, {
+      episode, themePack, srcW, srcH, outW, outH, layout, faceBox,
+    });
+    const { crop, dest, bgHex } = place;
+    const bg = ffHexColor(bgHex, '0x0B0B0A');
+    const beautyChain = buildPortraitBeautyFilter(beautyMode, `p${i}`, dest.w);
+    const trimScale = `[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps},crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1`;
+
+    if (place.kind === 'liveWipe') {
+      const wipeBeauty = buildPortraitBeautyFilter(beautyMode === 'off' ? 'natural' : beautyMode, `pw${i}`, dest.w);
+      const wDur = Math.max(0.4, (sc?.to ?? seg.to) - (sc?.from ?? seg.from)).toFixed(4);
+      const relExpr = `(T/${wDur})`;
+      const ratioExpr = `if(lt(${relExpr},0.35),0.22+0.56*(0.5-0.5*cos(PI*${relExpr}/0.35)),if(lt(${relExpr},0.65),0.78-0.28*(0.5-0.5*cos(PI*(${relExpr}-0.35)/0.30)),0.50))`;
+      parts.push(
+        `${trimScale},split[pw_raw0_${i}][pw_clean0_${i}]`,
+        `[pw_raw0_${i}]eq=saturation=0.84:brightness=-0.03,format=rgb24[pw_left_${i}]`,
+        `[pw_clean0_${i}]${wipeBeauty},format=rgb24[pw_right_full_${i}]`,
+        `[pw_left_${i}][pw_right_full_${i}]blend=all_expr='if(lt(X,W*(${ratioExpr})),A,B)',pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},format=rgba[${lbl}]`
+      );
+      segLabels.push(`[${lbl}]`);
+      continue;
+    }
+
+    let winLabel = `pwin${i}`;
+    parts.push(`${trimScale}${beautyChain ? ',' + beautyChain : ''}[${winLabel}]`);
+
+    const bokehInputIdx = bokehMap[i];
+    if (bokehInputIdx !== undefined && place.allowBokeh) {
+      const bgCfg = resolvePortraitBackgroundConfig(episode, sc, themePack);
+      const bgGrade = buildPortraitBgGradeFilter(bgCfg.style, dest.w, bgCfg.strength);
+      const atmIdx = bgAtmMap[i];
+      if (atmIdx !== undefined) {
+        parts.push(
+          `[${winLabel}]${bgGrade}[pbk_bg0_${i}]`,
+          `[${atmIdx}:v]format=rgba[pbk_atm_${i}]`,
+          `[pbk_bg0_${i}][pbk_atm_${i}]overlay=0:0:format=auto:eof_action=repeat[pbk_bg${i}]`,
+          `[${bokehInputIdx}:v]fps=${fps},scale=${dest.w}:${dest.h}:flags=lanczos[pbk_fg${i}]`,
+          `[pbk_bg${i}][pbk_fg${i}]overlay=0:0:format=auto:eof_action=pass[pbk_merged${i}]`
+        );
+      } else {
+        parts.push(
+          `[${winLabel}]${bgGrade}[pbk_bg${i}]`,
+          `[${bokehInputIdx}:v]fps=${fps},scale=${dest.w}:${dest.h}:flags=lanczos[pbk_fg${i}]`,
+          `[pbk_bg${i}][pbk_fg${i}]overlay=0:0:format=auto:eof_action=pass[pbk_merged${i}]`
+        );
+      }
+      winLabel = `pbk_merged${i}`;
+    }
+
+    if (place.kind === 'frosted') {
+      const blurSigma = Math.max(5, Math.round(outW * 0.024));
+      parts.push(`[${winLabel}]gblur=sigma=${blurSigma},eq=brightness=-0.08:saturation=0.92,format=rgba[${lbl}]`);
+    } else if (place.kind === 'tilted') {
+      const rad = ((place.angleDeg || -3.2) * Math.PI) / 180;
+      parts.push(
+        `[${winLabel}]pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},rotate=${rad.toFixed(5)}:c=${bg}:ow=${outW}:oh=${outH},format=rgba[${lbl}]`
+      );
+    } else if (dest.w === outW && dest.h === outH) {
+      parts.push(`[${winLabel}]format=rgba[${lbl}]`);
+    } else {
+      parts.push(`[${winLabel}]pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},format=rgba[${lbl}]`);
+    }
+    segLabels.push(`[${lbl}]`);
+  }
+
+  if (segLabels.length === 1) {
+    parts.push(`${segLabels[0]}copy[v0]`);
+  } else {
+    parts.push(`${segLabels.join('')}concat=n=${segLabels.length}:v=1:a=0[v0]`);
+  }
+  return { baseParts: parts, segments: segs };
+}
+
+function extractPortraitFrameJpg(videoPath, sec, outJpg, {
+  episode,
+  scene,
+  themePack,
+  vid,
+  outW = 1080,
+  outH = 1920,
+  layout,
+  faceBox = null,
+  cacheDir,
+  sampleIdx = 0,
+}) {
+  mkdirSync(dirname(outJpg), { recursive: true });
+  const beautyMode = resolveBeautyMode(episode, themePack);
+  const isFramedIp = themePack?.theme?.id === 'framed-ip' && episode?.frameChrome !== false;
+  const bgCfg = resolvePortraitBackgroundConfig(episode, scene, themePack);
+  const hasChoreo = PORTRAIT_CHOREO_TEMPLATES.has(scene?.template) || scene?.portraitCrop || scene?.autoReframe === true || bgCfg.enabled;
+  if (!isFramedIp && beautyMode === 'off' && !episode?.autoReframe && !episode?.portraitCrop && !bgCfg.enabled && !hasChoreo) {
+    return extractFrameJpg(videoPath, sec, outJpg, { width: outW, height: outH });
+  }
+
+  const place = resolvePortraitScenePlacement(scene, {
+    episode, themePack, srcW: vid.w, srcH: vid.h, outW, outH, layout, faceBox,
+  });
+  const { crop, dest, bgHex } = place;
+  const bg = ffHexColor(bgHex, '0x0B0B0A');
+  const beautyChain = buildPortraitBeautyFilter(beautyMode, 'sh', dest.w);
+  const wantBokeh = Boolean(bgCfg.enabled && place.allowBokeh && process.platform === 'darwin');
+
+  const winJpg = wantBokeh ? join(cacheDir, `win_clean_${sampleIdx}.jpg`) : null;
+  if (wantBokeh) {
+    const f0 = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${beautyChain ? ',' + beautyChain : ''}[wout]`;
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, sec)), '-i', videoPath, '-frames:v', '1', '-filter_complex', f0, '-map', '[wout]', '-q:v', '2', winJpg]);
+    const fgPng = join(cacheDir, `win_fg_${sampleIdx}.png`);
+    cutoutFrame(winJpg, fgPng, { quality: 'accurate', width: dest.w, height: dest.h });
+    const atmPng = ensureBgAtmospherePng(cacheDir, dest.w, dest.h, bgCfg.style);
+    const bgGrade = buildPortraitBgGradeFilter(bgCfg.style, dest.w, bgCfg.strength);
+    let endTransform = '';
+    if (place.kind === 'tilted') {
+      const rad = ((place.angleDeg || -3.2) * Math.PI) / 180;
+      endTransform = `,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},rotate=${rad.toFixed(5)}:c=${bg}:ow=${outW}:oh=${outH}`;
+    } else if (dest.w !== outW || dest.h !== outH) {
+      endTransform = `,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg}`;
+    }
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error', '-i', winJpg, '-i', fgPng, '-i', atmPng,
+      '-filter_complex', `[0:v]${bgGrade}[bg0];[bg0][2:v]overlay=0:0:format=auto[bg];[bg][1:v]overlay=0:0${endTransform}[fout]`,
+      '-map', '[fout]', '-frames:v', '1', '-q:v', '2', outJpg,
+    ]);
+    return outJpg;
+  }
+
+  let graph;
+  if (place.kind === 'liveWipe') {
+    const wipeBeauty = buildPortraitBeautyFilter(beautyMode === 'off' ? 'natural' : beautyMode, 'shw', dest.w);
+    const scDur = Math.max(0.4, (scene?.to ?? 1) - (scene?.from ?? 0));
+    const wipeRatio = computeSplitWipeRatio((sec - (scene?.from ?? 0)) / scDur);
+    const leftW = clampEven(dest.w * wipeRatio, 2, dest.w - 2);
+    graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1,split[r0][c0];[r0]eq=saturation=0.84:brightness=-0.03,crop=${leftW}:${dest.h}:0:0[lft];[c0]${wipeBeauty}[rgt];[rgt][lft]overlay=0:0,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg}[fout]`;
+  } else if (place.kind === 'frosted') {
+    const blurSigma = Math.max(5, Math.round(outW * 0.024));
+    graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${beautyChain ? ',' + beautyChain : ''},gblur=sigma=${blurSigma},eq=brightness=-0.08:saturation=0.92[fout]`;
+  } else if (place.kind === 'tilted') {
+    const rad = ((place.angleDeg || -3.2) * Math.PI) / 180;
+    graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${beautyChain ? ',' + beautyChain : ''},pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},rotate=${rad.toFixed(5)}:c=${bg}:ow=${outW}:oh=${outH}[fout]`;
+  } else {
+    const padClause = (dest.w === outW && dest.h === outH) ? '' : `,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg}`;
+    graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${beautyChain ? ',' + beautyChain : ''}${padClause}[fout]`;
+  }
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error', '-ss', String(Math.max(0, sec)), '-i', videoPath,
+    '-frames:v', '1', '-filter_complex', graph, '-map', '[fout]', '-q:v', '2', outJpg,
+  ]);
+  return outJpg;
+}
+
+export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
+  const absEp = resolve(episodePath);
+  const epDir = dirname(absEp);
+  const episode = JSON.parse(readFileSync(absEp, 'utf8'));
+  const videoPath = resolveRel(epDir, episode.video);
+  const videoInfo = videoPath && existsSync(videoPath) ? probeVideo(videoPath) : null;
+  const val = validateEpisode(episode, videoInfo, epDir, { dryAudio });
+  if (val.errors.length) return { ...val, ok: false, qaIssues: [] };
+  const qaIssues = [];
+  const { missing } = resolveSceneAssets(episode, epDir);
+  val.errors.push(...missing);
+  if (!missing.length) {
+    const project = await buildEpisodeProject(absEp);
+    const { themePack, episode: ep } = project;
+    const chromium = await loadChromium();
+    const browser = await chromium.launch({
+      headless: true,
+      ...(existsSync(CHROME_PATH) ? { executablePath: CHROME_PATH } : {}),
+    });
+    try {
+      const { page, templates } = await openAuditStage(browser, project);
+      const tplSet = new Set(templates);
+      for (const sc of ep.scenes) {
+        const effTpl = sc.template || (sc.mode === 'screen-focus' ? 'screenFocus' : null);
+        if (effTpl && !tplSet.has(effTpl)) {
+          val.errors.push(`${sc.id || sc.from}: unknown template "${effTpl}" in theme "${themePack.theme.id}"`);
+          continue;
+        }
+        const opening = sc === ep.scenes[0] && sc.opening?.card?.precomposed !== true ? sc.opening : null;
+        const card = opening?.card;
+        const auditChrome = themePack.theme.id === 'framed-ip' && project.orientation === 'portrait' && ep.frameChrome !== false && sc === ep.scenes[0];
+        if (!effTpl && !opening && !auditChrome) continue;
+        const sampleTs = [...new Set([
+          Number((sc.from + Math.min(0.6, (sc.to - sc.from) * 0.25)).toFixed(2)),
+          scenePeakTime(sc),
+          ...(opening?.titlePlate ? [Number(Math.min(1, (sc.to - sc.from) * 0.5).toFixed(3))] : []),
+          ...(card ? [Number(((card.from + card.to) / 2).toFixed(3))] : []),
+        ])];
+        for (const t of sampleTs) {
+          const res = await page.evaluate(ts => window.__qaAudit(ts), t);
+          if (res.issues.length) {
+            qaIssues.push(...res.issues);
+          }
+        }
+      }
+      if (qaIssues.length) {
+        const first = qaIssues[0];
+        const [png] = await snapshotProject(project.projectDir, [first.t], join(epDir, '.cache-sheet', 'audit'));
+        execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', png, '-frames:v', '1', '-q:v', '2', join(epDir, 'qa-audit.jpg')]);
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+
+  return {
+    ok: val.errors.length === 0 && qaIssues.length === 0,
+    errors: val.errors,
+    warnings: val.warnings,
+    qaIssues,
+    stats: val.stats,
+  };
+}
+
+export async function buildContactSheet(episodePath, outPath) {
+  return buildPreview(episodePath, outPath);
+}
+
+// With no sheet destination, capture only the two opening review frames.
+async function buildPreview(episodePath, outPath) {
+  const absEp = resolve(episodePath);
+  const epDir = dirname(absEp);
+  const episode = readEpisodeForComposition(absEp);
+  const videoPath = resolveRel(epDir, episode.video);
+  if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
+
+  const frameHash = outPath ? null : openingFrameHash(episode, epDir);
+  const cacheDir = join(epDir, '.cache-sheet');
+  const project = readEpisodeStage(absEp, join(cacheDir, 'review'));
+  const { projectDir, episode: ep, vid, canvas, layout, orientation, subtitlePreset, focusGeometries, themePack } = project;
+  const { width: W, height: H } = canvas;
+  const effSubBase = resolveSubtitlePreset(subtitlePreset, { width: W, height: H });
+  const cues = sliceCuesByScenes(
+    loadOrBuildSubtitles(ep, epDir, { orientation, subtitlePreset }),
+    ep.scenes,
+    { baseYRatio: effSubBase?.yRatio || 0.722, isLandscape: orientation === 'landscape' },
+  );
+  const camPip = orientation === 'landscape'
+    ? resolveCameraPip(ep, { srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout })
+    : null;
+  const wantFaceProbe = orientation === 'portrait' && shouldProbePortraitFace(ep, themePack);
+  const faceBox = wantFaceProbe ? resolvePortraitFaceBox(videoPath, vid.duration, cacheDir) : null;
+
+  const samples = outPath
+    ? episode.scenes.map(sc => ({ sc, t: scenePeakTime(sc) }))
+    : openingFrameSpecs(episode).map(spec => {
+        const fps = episode.fps || vid.fps || canvas.fps;
+        // At a cut, take the final output frame of the requested second.
+        const t = spec.second ? (Math.ceil(spec.second * fps) - 1) / fps : spec.at;
+        const sc = episode.scenes.find(scene => scene.from <= t && t < scene.to);
+        if (!sc || t >= vid.duration) throw new Error(`${spec.label}缺少可供审核的画面`);
+        return { sc, t, previewSpec: spec };
+      });
+  const previewSamples = [];
+  for (const [i, { sc, t }] of samples.entries()) {
+    const scId = sc.id || `scene#${episode.scenes.indexOf(sc) + 1}`;
+    const rawJpg = join(cacheDir, `raw_${String(i + 1).padStart(2, '0')}.jpg`);
+
+    let bgUrl = null;
+    let pipUrl = null;
+    let cameraPipUrl = null;
+
+    if (orientation === 'landscape') {
+      if (sc.mode !== 'broll-full') {
+        const geo = focusGeometries[scId] || resolveFocusGeometry(sc, {
+          srcW: vid.w,
+          srcH: vid.h,
+          outW: W,
+          outH: H,
+          layout,
+          hasCameraPip: Boolean(camPip && sc.keepPip !== false),
+        });
+        extractLandscapeFrameJpg(videoPath, t, rawJpg, { outW: W, outH: H, geo });
+        bgUrl = copyAsset(projectDir, rawJpg);
+      }
+      if (camPip && sc.keepPip !== false) {
+        const camJpg = join(cacheDir, `campip_${String(i + 1).padStart(2, '0')}.jpg`);
+        extractCameraPipFrameJpg(videoPath, t, camJpg, camPip);
+        cameraPipUrl = copyAsset(projectDir, camJpg);
+      }
+    } else {
+      extractPortraitFrameJpg(videoPath, t, rawJpg, {
+        episode: ep, scene: sc, themePack, vid, outW: W, outH: H, layout, faceBox, cacheDir, sampleIdx: i + 1,
+      });
+      bgUrl = copyAsset(projectDir, rawJpg);
+      if (sc.mode === 'broll-pip') {
+        const pipRawJpg = join(cacheDir, `pip_src_${String(i + 1).padStart(2, '0')}.jpg`);
+        extractFrameJpg(videoPath, t, pipRawJpg, { width: W, height: H });
+        const pipPng = join(cacheDir, `pip_${String(i + 1).padStart(2, '0')}.png`);
+        cutoutFrame(pipRawJpg, pipPng, { quality: 'accurate', width: 454, height: 808 });
+        pipUrl = copyAsset(projectDir, pipPng);
+      }
+    }
+
+    const cue = subtitleAtTime(cues, t);
+    const effSub = resolveSubtitlePreset(subtitlePreset, { width: W, height: H });
+    const cueYRatio = cue ? subtitleYRatioForCue(ep.scenes, cue, effSub?.yRatio || 0.722, { isLandscape: orientation === 'landscape' }) : null;
+    previewSamples.push({ t, preview: {
+      bgUrl, pipUrl, cameraPipUrl, cameraPipDest: camPip?.dest,
+      subtitleHtml: cue ? formatSubtitleHtml(cue.text) : '',
+      hideSubtitle: subtitleHiddenAtTime(ep.scenes, t),
+      subtitleTopPx: cueYRatio !== null ? Math.round(H * cueYRatio) : undefined,
+      isLight: lightModeAtTime(ep.scenes, t),
+    } });
+  }
+
+  await writeEpisodeStage(project, previewSamples);
+  if (frameHash && !episode.scenes[0]?.opening?.card?.precomposed) {
+    const chromium = await loadChromium();
+    const browser = await chromium.launch({
+      headless: true,
+      ...(existsSync(CHROME_PATH) ? { executablePath: CHROME_PATH } : {}),
+    });
+    try {
+      const { page } = await openAuditStage(browser, project);
+      for (const { t, previewSpec } of samples) {
+        const audit = await page.evaluate(ts => window.__qaAudit(ts), t);
+        if (audit.issues.length) throw new Error(`${previewSpec.label}审核帧排版异常：${JSON.stringify(audit.issues)}`);
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+  const stills = await snapshotProject(projectDir, samples.map(s => s.t), join(cacheDir, 'stills'));
+  const sheetDir = join(cacheDir, 'sheet');
+  const cards = [];
+  for (const [i, { sc, t, previewSpec }] of samples.entries()) {
+    const shotPng = stills[i];
+    if (previewSpec) {
+      copyFileSync(shotPng, join(epDir, previewSpec.file));
+      frameHash.update(readFileSync(shotPng));
+      continue;
+    }
+    cards.push({
+      index: i + 1,
+      id: sc.id || `S${String(i + 1).padStart(2, '0')}`,
+      mode: sc.mode,
+      pip: sc.pip || (camPip && sc.keepPip !== false ? 'cam' : null),
+      template: sc.template || (sc.mode === 'screen-focus' ? 'screenFocus' : 'pure-speaker'),
+      from: sc.from,
+      to: sc.to,
+      t,
+      imgUrl: copyAsset(sheetDir, shotPng),
+    });
+  }
+
+  if (frameHash) {
+    writeFileSync(join(epDir, openingFrameStamp), frameHash.digest('hex'));
+    return;
+  }
+  const isLandscape = orientation === 'landscape';
+  const cols = isLandscape
+    ? (cards.length <= 4 ? 2 : 3)
+    : (cards.length <= 6 ? 3 : 4);
+  const rows = Math.ceil(cards.length / cols);
+  const tileW = isLandscape ? 640 : 420;
+  const tileH = Math.round(tileW * H / W);
+  const pad = 28;
+  const capH = 74;
+  const headerH = 128;
+  const sheetW = cols * tileW + (cols + 1) * pad;
+  const sheetH = headerH + rows * (tileH + capH) + (rows + 1) * pad;
+
+  const modeColor = m => ({
+    'speaker': '#4B5563',
+    'chapter-lead': '#7C4A1F',
+    'screen-focus': '#9E3A26',
+    'broll-pip': '#B53B27',
+    'broll-full': '#255F41',
+  }[m] || '#333');
+
+  const gridHtml = cards.map(c => `
+    <div class="tile">
+      <img src="${c.imgUrl}" />
+      <div class="cap">
+        <div class="row1">
+          <span class="num">#${String(c.index).padStart(2, '0')} ${c.id}</span>
+          <span class="pill" style="background:${modeColor(c.mode)}">${c.mode}${c.pip ? '·' + c.pip : ''}</span>
+        </div>
+        <div class="row2">${c.from.toFixed(1)}s–${c.to.toFixed(1)}s (@${c.t.toFixed(1)}s) · ${c.template}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const sheetHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
+    ${collectFontsCss(sheetDir)}
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    #stage { width:${sheetW}px; height:${sheetH}px; background:#191714; color:#F5EFE6; font-family:'Noto Sans CJK SC','PingFang SC',sans-serif; padding:24px ${pad}px; }
+    .top { display:flex; flex-direction:column; gap:8px; margin-bottom:22px; border-bottom:1px solid #3A342C; padding-bottom:16px; }
+    .top h1 { font-size:34px; font-weight:700; }
+    .top .meta { font-family:'Maple Mono NF CN',monospace; font-size:20px; color:#C4B8A5; }
+    .grid { display:grid; grid-template-columns:repeat(${cols}, ${tileW}px); gap:${pad}px; }
+    .tile { background:#24201C; border-radius:12px; overflow:hidden; border:1px solid #3C352C; }
+    .tile img { display:block; width:${tileW}px; height:${tileH}px; object-fit:cover; }
+    .cap { height:${capH}px; padding:10px 14px; display:flex; flex-direction:column; justify-content:center; gap:6px; }
+    .row1 { display:flex; align-items:center; justify-content:space-between; }
+    .num { font-family:'Maple Mono NF CN',monospace; font-size:19px; font-weight:700; color:#FFF9EB; }
+    .pill { font-family:'Maple Mono NF CN',monospace; font-size:15px; font-weight:700; color:#FFF; padding:3px 10px; border-radius:99px; }
+    .row2 { font-family:'Maple Mono NF CN',monospace; font-size:15px; color:#BEB3A1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  </style></head><body><div id="stage">
+    <div class="top">
+      <h1>Gate 2 Contact Sheet · ${episode.title || 'Episode'}</h1>
+      <div class="meta">theme:${themePack.theme.id} · ${orientation} (${W}x${H}) · ${cards.length} scenes · sub:${subtitlePreset.name}</div>
+    </div>
+    <div class="grid">${gridHtml}</div>
+  </div></body></html>`;
+  const absOut = resolve(outPath);
+  mkdirSync(dirname(absOut), { recursive: true });
+  await stillFromHtml(sheetDir, { width: sheetW, height: sheetH, html: sheetHtml }, absOut);
+  return { outPath: absOut, scenes: cards.length, orientation };
+}
+
+export async function renderEpisode(episodePath, outPath, { alphaOut = null, skipCheck = false, cutoutQuality = 'accurate', reuseBroll = false, dryAudio = false, remuxVideo = false, remuxFrom = null } = {}) {
+  const absEp = resolve(episodePath);
+  const epDir = dirname(absEp);
+  const episode = readEpisodeForComposition(absEp);
+  requireOpeningApproval(episode, epDir);
+  const videoPath = resolveRel(epDir, episode.video);
+  if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
+
+  if (!skipCheck) {
+    const chk = await checkEpisode(absEp, { dryAudio });
+    if (!chk.ok) throw new Error(`QA check failed: ${JSON.stringify({ errors: chk.errors, qaIssues: chk.qaIssues }, null, 2)}`);
+  }
+
+  const isSameFile = (a, b) => {
+    try {
+      if (realpathSync(a) === realpathSync(b)) return true;
+      const sa = statSync(a);
+      const sb = statSync(b);
+      return sa.dev === sb.dev && sa.ino === sb.ino;
+    } catch {
+      return resolve(a) === resolve(b);
+    }
+  };
+
+  const runId = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const workDir = join(epDir, '.cache-render');
+  mkdirSync(workDir, { recursive: true });
+  const isRemuxMode = Boolean(remuxVideo || remuxFrom || episode.videoPrecomposed === true);
+  const isolatedProjectDir = (!isRemuxMode && !reuseBroll && !alphaOut)
+    ? join(workDir, `hf-proj-${runId}`)
+    : undefined;
+  let subMov = null;
+  let isolatedBrollMov = null;
+  let audioMixResult = null;
+  const absOut = resolve(outPath);
+  const renderTmp = join(dirname(absOut), `.render-${runId}.mp4`);
+
+  try {
+  const project = await buildEpisodeProject(absEp, isolatedProjectDir);
+  const { projectDir, vid, themePack, orientation, layout, episode: ep, focusGeometries,
+    canvas: { width: W, height: H }, fps: FPS, duration: DUR, subtitlePreset } = project;
+  const totalFrames = Math.ceil(DUR * FPS);
+  const camPip = orientation === 'landscape'
+    ? resolveCameraPip(ep, { srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout })
+    : null;
+
+  // 1. Subtitles (.json + .srt + ProRes 4444 alpha .mov)
+  const cues = loadOrBuildSubtitles(episode, epDir, { orientation, subtitlePreset });
+  mkdirSync(dirname(absOut), { recursive: true });
+  const srtPath = absOut.replace(/\.[^.]+$/, '.srt');
+  if (cues.length) {
+    writeFileSync(srtPath, formatSrt(cues));
+  }
+
+  // Fast lossless video-copy audio remux path: keeps composited video stream while mixing from dry speech source
+  if (isRemuxMode) {
+    const dryVoicePath = episode.dryVideo ? resolveRel(epDir, episode.dryVideo) : videoPath;
+    if (episode.dryVideo && (!dryVoicePath || !existsSync(dryVoicePath))) {
+      throw new Error(`dryVideo not found: ${episode.dryVideo}`);
+    }
+    const dryVidInfo = dryVoicePath === videoPath ? vid : probeVideo(dryVoicePath);
+    let remuxSrcPath = null;
+    if (remuxFrom) {
+      remuxSrcPath = existsSync(resolve(remuxFrom)) ? resolve(remuxFrom) : resolve(epDir, remuxFrom);
+      if (!existsSync(remuxSrcPath)) throw new Error(`--remux-from video not found: ${remuxFrom}`);
+    } else if (typeof remuxVideo === 'string' && remuxVideo.trim()) {
+      remuxSrcPath = existsSync(resolve(remuxVideo)) ? resolve(remuxVideo) : resolve(epDir, remuxVideo);
+      if (!existsSync(remuxSrcPath)) throw new Error(`--remux-video source not found: ${remuxVideo}`);
+    } else if (episode.videoPrecomposed === true) {
+      remuxSrcPath = videoPath;
+    } else if (existsSync(absOut) && !isSameFile(absOut, videoPath) && !isSameFile(absOut, dryVoicePath)) {
+      remuxSrcPath = absOut;
+    } else {
+      throw new Error(`--remux-video requires an existing composited video at "${outPath}", --remux-from <composited.mp4>, or episode.videoPrecomposed=true`);
+    }
+    if ((isSameFile(remuxSrcPath, dryVoicePath) || isSameFile(remuxSrcPath, videoPath)) && episode.videoPrecomposed !== true) {
+      throw new Error(`--remux-video/--remux-from source "${remuxSrcPath}" cannot be the raw dry voice clip unless episode.videoPrecomposed=true`);
+    }
+
+    const muxTarget = join(dirname(absOut), `.remux-${runId}.mp4`);
+    try {
+      const audioDisabledInEp = episode.audio === false || episode.audio === 'off' || (episode.audio && episode.audio.enabled === false);
+      if (!dryAudio && !audioDisabledInEp) {
+        const explicitAudio = Boolean(episode.audio && typeof episode.audio === 'object');
+        const customLib = episode.audio?.libraryDir ? resolveRel(epDir, episode.audio.libraryDir) : undefined;
+        const hasCatalog = Boolean(loadAudioCatalog(customLib));
+        if (explicitAudio || hasCatalog) {
+          audioMixResult = renderEpisodeAudioMix({
+            episode,
+            videoPath: dryVoicePath,
+            hasSourceAudio: Boolean(dryVidInfo.audio),
+            duration: DUR,
+            themeJson: themePack.theme,
+            orientation,
+            epDir,
+            workDir,
+          });
+        }
+      }
+      const muxArgs = ['-y', '-loglevel', 'error', '-i', remuxSrcPath];
+      if (audioMixResult?.masterWav) {
+        muxArgs.push('-i', audioMixResult.masterWav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000');
+      } else {
+        const loudnessStats = dryVidInfo.audio ? measureAudioLoudness(dryVoicePath, DUR, workDir) : null;
+        const af = dryVidInfo.audio ? buildAudioComfortFilter(ep, themePack, loudnessStats) : null;
+        const voiceArgs = af
+          ? ['-af', af, '-c:a', 'aac', '-b:a', '192k']
+          : (dryVidInfo.audio === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k']);
+        if (remuxSrcPath === dryVoicePath) {
+          muxArgs.push('-map', '0:v:0', '-map', '0:a?', '-c:v', 'copy', ...voiceArgs);
+        } else {
+          muxArgs.push('-i', dryVoicePath, '-map', '0:v:0', '-map', '1:a?', '-c:v', 'copy', ...voiceArgs);
+        }
+      }
+      muxArgs.push('-movflags', '+faststart', '-t', String(DUR), muxTarget);
+      execFileSync('ffmpeg', muxArgs, { stdio: 'inherit' });
+      renameSync(muxTarget, absOut);
+      return {
+        outPath: absOut,
+        srtPath: cues.length ? srtPath : null,
+        orientation,
+        totalFrames,
+        projectDir,
+        reused: false,
+        pipClips: 0,
+        cameraPip: Boolean(camPip),
+        remuxedVideo: true,
+        remuxSource: remuxSrcPath,
+        audio: audioMixResult ? {
+          mode: 'mixed',
+          bgmId: audioMixResult.plan.bgmId,
+          useBedStem: audioMixResult.plan.useBedStem,
+          sfxCount: audioMixResult.plan.sfxCount,
+          targetLufs: audioMixResult.plan.targetLufs,
+          integratedLufs: audioMixResult.stats.integratedLufs,
+          truePeakDb: audioMixResult.stats.truePeakDb,
+        } : {
+          mode: 'dry-audio',
+        },
+      };
+    } finally {
+      rmSync(muxTarget, { force: true });
+    }
+  }
+  subMov = join(workDir, `subtitles-${runId}.mov`);
+  isolatedBrollMov = alphaOut ? null : join(workDir, `broll_alpha-${runId}.mov`);
+  if (cues.length) {
+    await renderSubtitleLayer({
+      videoPath,
+      cues,
+      preset: subtitlePreset,
+      outPath: subMov,
+      scenes: episode.scenes,
+      fps: FPS,
+      duration: DUR,
+      width: W,
+      height: H,
+    });
+  }
+
+  // 2. Portrait cutout PiP clips for broll-pip scenes (skipped automatically in landscape / 0% broll-pip!)
+  const pipScenes = orientation === 'portrait'
+    ? episode.scenes.filter(sc => sc.mode === 'broll-pip' && (sc.pip === 'left' || sc.pip === 'right'))
+    : [];
+  const pipClips = [];
+  if (pipScenes.length) {
+    const pipW = Math.round(W * layout.pip.left.w);
+    const pipH = Math.round(pipW * 16 / 9);
+    for (const sc of pipScenes) {
+      const key = `${sc.id || 'pip'}_${sc.from.toFixed(2)}_${sc.to.toFixed(2)}_${cutoutQuality}_stab2.mov`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const clipMov = join(workDir, key);
+      if (!existsSync(clipMov)) {
+        await cutoutClipToMov(videoPath, sc.from, sc.to, clipMov, {
+          fps: FPS,
+          width: pipW,
+          height: pipH,
+          quality: cutoutQuality,
+        });
+      }
+      const spec = layout.pip[sc.pip];
+      const x = Math.round(W * spec.x);
+      const y = Math.round(H - pipH + (spec.bottomBleedPx || 36));
+      pipClips.push({ sc, mov: clipMov, x, y });
+    }
+  }
+
+  // 3. HyperFrames exports the same timed stage that Studio previews.
+  const sharedBrollMov = join(workDir, 'broll_alpha.mov');
+  const fingerprint = createHash('sha256').update(readFileSync(join(projectDir, 'index.html')))
+    .update(String(FPS)).update(episode.openingApproval?.reviewId || 'no-opening').digest('hex');
+  const fpBrollMov = join(workDir, `broll_alpha.${fingerprint.slice(0, 12)}.mov`);
+  const stamp = (alphaOut ? resolve(alphaOut) : sharedBrollMov) + '.opening-review';
+  const legacyCachedOk = !alphaOut && existsSync(sharedBrollMov) && existsSync(stamp)
+    && readFileSync(stamp, 'utf8') === fingerprint;
+  const cachedBrollSrc = alphaOut
+    ? (existsSync(resolve(alphaOut)) && existsSync(stamp) && readFileSync(stamp, 'utf8') === fingerprint ? resolve(alphaOut) : null)
+    : (existsSync(fpBrollMov) ? fpBrollMov : (legacyCachedOk ? sharedBrollMov : null));
+  const reused = Boolean(reuseBroll && cachedBrollSrc);
+  const brollMov = reused ? cachedBrollSrc : (alphaOut ? resolve(alphaOut) : isolatedBrollMov);
+  mkdirSync(dirname(brollMov), { recursive: true });
+  if (!reused) {
+    await renderProject(projectDir, brollMov, { fps: FPS, format: 'mov' });
+  }
+  const camPipAssets = camPip ? await ensureCameraPipAssets(workDir, camPip.dest, themePack.theme.palette) : null;
+
+  // 4. Final ffmpeg composite
+  const ffInputs = ['-i', videoPath, '-i', brollMov];
+  const filterParts = [];
+  let curLabel = 'v1';
+  let nextInputIdx = 2;
+
+  if (orientation === 'landscape') {
+    const { baseParts, pipEnable } = buildLandscapeFilterParts({
+      episode: ep,
+      dur: DUR,
+      fps: FPS,
+      srcW: vid.w,
+      srcH: vid.h,
+      outW: W,
+      outH: H,
+      layout,
+      palette: themePack.theme.palette,
+      focusGeometries,
+      camPip,
+    });
+    filterParts.push(...baseParts);
+    filterParts.push(`[v0][1:v]overlay=0:0:format=auto:eof_action=pass[v1]`);
+
+    if (camPip && camPipAssets && pipEnable) {
+      const backIdx = nextInputIdx++;
+      const maskIdx = nextInputIdx++;
+      ffInputs.push('-i', camPipAssets.backPng);
+      ffInputs.push('-i', camPipAssets.maskPng);
+      const { source, dest } = camPip;
+      const backX = Math.round(dest.x - camPipAssets.pad);
+      const backY = Math.round(dest.y - camPipAssets.pad);
+      const enableClause = pipEnable === '1' ? '' : `:enable='${pipEnable}'`;
+      filterParts.push(
+        `[0:v]trim=start=0:end=${DUR.toFixed(4)},setpts=PTS-STARTPTS,fps=${FPS},crop=${source.w}:${source.h}:${source.x}:${source.y},scale=${dest.w}:${dest.h}:flags=lanczos,format=rgba[campip_raw]`,
+        `[${maskIdx}:v]format=gray[campip_mask]`,
+        `[campip_raw][campip_mask]alphamerge=eof_action=repeat[campip_round]`,
+        `[${curLabel}][${backIdx}:v]overlay=${backX}:${backY}:format=auto:eof_action=repeat${enableClause}[v_camback]`,
+        `[v_camback][campip_round]overlay=${dest.x}:${dest.y}:format=auto:eof_action=pass${enableClause}[v_cam]`
+      );
+      curLabel = 'v_cam';
+    }
+  } else {
+    const wantFaceProbe = shouldProbePortraitFace(ep, themePack);
+    const faceBox = wantFaceProbe ? resolvePortraitFaceBox(videoPath, DUR, workDir) : null;
+    const bokehMap = {};
+    const bgAtmMap = {};
+    if (process.platform === 'darwin') {
+      const beautyMode = resolveBeautyMode(ep, themePack);
+      const videoSt = statSync(videoPath);
+      const videoSig = createHash('sha256')
+        .update(`${videoPath}|${videoSt.size}|${videoSt.mtimeMs}|${FPS}`)
+        .digest('hex')
+        .slice(0, 12);
+      const segs = buildLandscapeTimeline(ep.scenes, DUR);
+      for (let i = 0; i < segs.length; i++) {
+        const seg = segs[i];
+        const sc = seg.scene;
+        if (!sc || sc.mode === 'broll-full') continue;
+        const bgCfg = resolvePortraitBackgroundConfig(ep, sc, themePack);
+        if (!bgCfg.enabled) continue;
+        const place = resolvePortraitScenePlacement(sc, {
+          episode: ep, themePack, srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout, faceBox,
+        });
+        if (!place.allowBokeh) continue;
+        const { crop, dest } = place;
+        const keyBase = `bokeh_${videoSig}_${i}_${seg.from.toFixed(2)}_${seg.to.toFixed(2)}_${crop.x}_${crop.y}_${crop.w}_${crop.h}_${dest.w}x${dest.h}_${beautyMode}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+        const bokehFgMov = join(workDir, `${keyBase}.mov`);
+        if (!existsSync(bokehFgMov)) {
+          const bokehSrcMp4 = join(workDir, `${keyBase}.${process.pid}_src.mp4`);
+          const bokehTmpMov = join(workDir, `${keyBase}.${process.pid}.tmp.mov`);
+          const bChain = buildPortraitBeautyFilter(beautyMode, `bks${i}`, dest.w);
+          const vf = `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${bChain ? ',' + bChain : ''}`;
+          execFileSync('ffmpeg', [
+            '-y', '-loglevel', 'error',
+            '-ss', String(seg.from), '-to', String(seg.to),
+            '-i', videoPath,
+            '-an', '-r', String(FPS),
+            '-filter_complex', `[0:v]${vf}[vout]`,
+            '-map', '[vout]',
+            '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+            bokehSrcMp4,
+          ]);
+          await cutoutClipToMov(bokehSrcMp4, 0, Math.max(1 / FPS, seg.to - seg.from), bokehTmpMov, {
+            fps: FPS,
+            width: dest.w,
+            height: dest.h,
+            quality: cutoutQuality,
+          });
+          renameSync(bokehTmpMov, bokehFgMov);
+          rmSync(bokehSrcMp4, { force: true });
+        }
+        ffInputs.push('-i', bokehFgMov);
+        bokehMap[i] = nextInputIdx++;
+        const atmPng = ensureBgAtmospherePng(workDir, dest.w, dest.h, bgCfg.style);
+        ffInputs.push('-i', atmPng);
+        bgAtmMap[i] = nextInputIdx++;
+      }
+    }
+    const { baseParts } = buildPortraitFilterParts({
+      episode: ep,
+      themePack,
+      dur: DUR,
+      fps: FPS,
+      srcW: vid.w,
+      srcH: vid.h,
+      outW: W,
+      outH: H,
+      layout,
+      faceBox,
+      bokehMap,
+      bgAtmMap,
+    });
+    filterParts.push(
+      ...baseParts,
+      `[v0][1:v]overlay=0:0:format=auto:eof_action=pass[v1]`
+    );
+    for (let i = 0; i < pipClips.length; i++) {
+      const p = pipClips[i];
+      ffInputs.push('-itsoffset', String(p.sc.from), '-i', p.mov);
+      const outLabel = `vp${i}`;
+      filterParts.push(
+        `[${curLabel}][${nextInputIdx}:v]overlay=${p.x}:${p.y}:format=auto:eof_action=pass:enable='between(t,${p.sc.from.toFixed(3)},${p.sc.to.toFixed(3)})'[${outLabel}]`
+      );
+      curLabel = outLabel;
+      nextInputIdx++;
+    }
+  }
+
+  if (cues.length && existsSync(subMov)) {
+    ffInputs.push('-i', subMov);
+    filterParts.push(`[${curLabel}][${nextInputIdx}:v]overlay=0:0:format=auto:eof_action=pass[vsub]`);
+    curLabel = 'vsub';
+    nextInputIdx++;
+  }
+
+  filterParts.push(`[${curLabel}]format=yuv420p[vfinal]`);
+
+  // 5. Audio mix (Voice + sidechain-ducked BGM + editorial SFX -> two-pass linear loudnorm) unless --dry-audio
+  const audioDisabledInEp = episode.audio === false || episode.audio === 'off' || (episode.audio && episode.audio.enabled === false);
+  if (!dryAudio && !audioDisabledInEp) {
+    const explicitAudio = Boolean(episode.audio && typeof episode.audio === 'object');
+    const customLib = episode.audio?.libraryDir ? resolveRel(epDir, episode.audio.libraryDir) : undefined;
+    const hasCatalog = Boolean(loadAudioCatalog(customLib));
+    if (explicitAudio || hasCatalog) {
+      audioMixResult = renderEpisodeAudioMix({
+        episode,
+        videoPath,
+        hasSourceAudio: Boolean(vid.audio),
+        duration: DUR,
+        themeJson: themePack.theme,
+        orientation,
+        epDir,
+        workDir,
+      });
+    }
+  }
+
+  let audioArgs;
+  if (audioMixResult?.masterWav) {
+    const mixIdx = nextInputIdx++;
+    ffInputs.push('-i', audioMixResult.masterWav);
+    audioArgs = ['-map', `${mixIdx}:a:0`, '-c:a', 'aac', '-b:a', '256k', '-ar', '48000'];
+  } else {
+    const loudnessStats = vid.audio ? measureAudioLoudness(videoPath, DUR, workDir) : null;
+    const af = vid.audio ? buildAudioComfortFilter(ep, themePack, loudnessStats) : null;
+    audioArgs = af
+      ? ['-map', '0:a:0?', '-af', af, '-c:a', 'aac', '-b:a', '192k']
+      : ['-map', '0:a:0?', ...(vid.audio === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k'])];
+  }
+
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      ...ffInputs,
+      '-filter_complex', filterParts.join(';'),
+      '-map', '[vfinal]',
+      '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-profile:v', 'high',
+      ...audioArgs,
+      '-movflags', '+faststart',
+      '-t', String(DUR),
+      renderTmp,
+    ], { stdio: 'inherit' });
+    renameSync(renderTmp, absOut);
+    if (isolatedBrollMov && !reused && existsSync(isolatedBrollMov)) {
+      // Publish content-addressed cache atomically first, then update shared alias for --reuse-broll / tests
+      const tmpFp = `${fpBrollMov}.tmp.${runId}`;
+      try {
+        try {
+          linkSync(isolatedBrollMov, fpBrollMov);
+        } catch {
+          if (!existsSync(fpBrollMov)) {
+            copyFileSync(isolatedBrollMov, tmpFp);
+            renameSync(tmpFp, fpBrollMov);
+          }
+        }
+      } catch {} finally {
+        try { rmSync(tmpFp, { force: true }); } catch {}
+      }
+      renameSync(isolatedBrollMov, sharedBrollMov);
+    }
+    if (!reused) {
+      const tmpStamp = `${stamp}.tmp.${runId}`;
+      writeFileSync(tmpStamp, fingerprint);
+      renameSync(tmpStamp, stamp);
+    }
+    return {
+      outPath: absOut,
+      srtPath: cues.length ? srtPath : null,
+      orientation,
+      totalFrames,
+      projectDir,
+      reused,
+      pipClips: pipClips.length,
+      cameraPip: Boolean(camPip),
+      audio: audioMixResult ? {
+        mode: 'mixed',
+        bgmId: audioMixResult.plan.bgmId,
+        useBedStem: audioMixResult.plan.useBedStem,
+        sfxCount: audioMixResult.plan.sfxCount,
+        targetLufs: audioMixResult.plan.targetLufs,
+        integratedLufs: audioMixResult.stats.integratedLufs,
+        truePeakDb: audioMixResult.stats.truePeakDb,
+      } : {
+        mode: 'dry-audio',
+      },
+    };
+  } finally {
+    rmSync(renderTmp, { force: true });
+    if (subMov) rmSync(subMov, { force: true });
+    if (isolatedBrollMov) rmSync(isolatedBrollMov, { force: true });
+    if (isolatedProjectDir) rmSync(isolatedProjectDir, { recursive: true, force: true });
+    if (audioMixResult?.mixDir) rmSync(audioMixResult.mixDir, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const episodeArg = args.find(a => !a.startsWith('--'));
+  const has = flag => args.includes(flag);
+  const opt = flag => {
+    const i = args.indexOf(flag);
+    return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : null;
+  };
+
+  if (!episodeArg) {
+    console.error('usage:\n  node compose.mjs <episode.json> --project [directory]\n  node compose.mjs <episode.json> --check\n  node compose.mjs <episode.json> --opening-frames\n  node compose.mjs <episode.json> --opening-review\n  node compose.mjs <episode.json> --sheet <out.jpg>\n  node compose.mjs <episode.json> --audio-preview <out.mp3|out.wav>\n  node compose.mjs <episode.json> --render <final.mp4> [--dry-audio] [--remux-video] [--alpha broll.mov] [--skip-check]');
+    process.exit(1);
+  }
+
+  if (has('--opening-frames')) {
+    await buildPreview(episodeArg);
+    return;
+  }
+  if (has('--opening-review')) {
+    const path = resolve(episodeArg);
+    console.log(JSON.stringify(openingReview(readEpisodeForComposition(path), dirname(path)), null, 2));
+    return;
+  }
+
+  if (has('--project')) {
+    const { projectDir } = await buildEpisodeProject(episodeArg, opt('--project'));
+    console.log(projectDir);
+    return;
+  }
+
+  if (has('--check')) {
+    const res = await checkEpisode(episodeArg, { dryAudio: has('--dry-audio') });
+    console.log(JSON.stringify(res, null, 2));
+    if (!res.ok) process.exit(1);
+    return;
+  }
+
+  if (has('--sheet')) {
+    const out = opt('--sheet') || join(dirname(resolve(episodeArg)), 'gate2-sheet.jpg');
+    const t0 = Date.now();
+    const res = await buildContactSheet(episodeArg, out);
+    console.log(`contact sheet (${res.scenes} scenes, ${res.orientation}) in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${res.outPath}`);
+    return;
+  }
+
+  if (has('--audio-preview')) {
+    const absEp = resolve(episodeArg);
+    const epDir = dirname(absEp);
+    const episode = JSON.parse(readFileSync(absEp, 'utf8'));
+    const orientation = resolveOrientation(episode) || 'portrait';
+    const themePack = loadTheme(resolveDefaultThemeId(episode, orientation));
+    const videoPath = resolveRel(epDir, episode.video);
+    if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
+    const vid = probeVideo(videoPath);
+    const dur = episode.duration || vid.duration;
+    const workDir = join(epDir, '.cache-audio-preview');
+    const res = renderEpisodeAudioMix({
+      episode,
+      videoPath,
+      hasSourceAudio: Boolean(vid.audio),
+      duration: dur,
+      themeJson: themePack.theme,
+      orientation,
+      epDir,
+      workDir,
+    });
+    if (!res?.masterWav) {
+      console.log(JSON.stringify({ enabled: false, mode: 'dry-audio' }, null, 2));
+      return;
+    }
+    const out = resolve(opt('--audio-preview') || join(epDir, 'audio-preview.mp3'));
+    mkdirSync(dirname(out), { recursive: true });
+    try {
+      if (out.toLowerCase().endsWith('.wav')) {
+        copyFileSync(res.masterWav, out);
+      } else {
+        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', res.masterWav, '-c:a', 'libmp3lame', '-q:a', '2', out]);
+      }
+    } finally {
+      if (res?.mixDir) rmSync(res.mixDir, { recursive: true, force: true });
+    }
+    console.log(JSON.stringify({
+      outPath: out,
+      bgmId: res.plan.bgmId,
+      useBedStem: res.plan.useBedStem,
+      bgmEnterAt: res.plan.bgmEnterAt,
+      muteRanges: res.plan.muteRanges,
+      sfxCount: res.plan.sfxCount,
+      events: res.plan.events.map(e => ({ at: e.at, id: e.id, reason: e.reason, gainDb: e.gainDb })),
+      stats: res.stats,
+    }, null, 2));
+    return;
+  }
+
+  if (has('--render')) {
+    const out = opt('--render') || defaultRenderOutputPath(episodeArg, JSON.parse(readFileSync(resolve(episodeArg), 'utf8')));
+    const t0 = Date.now();
+    const res = await renderEpisode(episodeArg, out, {
+      alphaOut: opt('--alpha'),
+      skipCheck: has('--skip-check'),
+      cutoutQuality: opt('--cutout-quality') || 'accurate',
+      reuseBroll: has('--reuse-broll'),
+      dryAudio: has('--dry-audio'),
+      remuxVideo: has('--remux-video'),
+      remuxFrom: opt('--remux-from'),
+    });
+    const audioTag = res.audio?.mode === 'mixed' ? `, audio=${res.audio.bgmId || 'sfx-only'}(${res.audio.integratedLufs}LUFS,${res.audio.sfxCount}sfx)` : ', audio=dry';
+    console.log(`rendered ${res.totalFrames} frames (${res.orientation}, ${res.reused ? 'cached' : 'HyperFrames'} B-roll, ${res.pipClips} cutout PiP, cameraPip=${res.cameraPip}${audioTag}) in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${res.outPath}`);
+    return;
+  }
+
+  console.error('Specify one of --project [directory], --check, --opening-frames, --opening-review, --sheet <out.jpg>, --audio-preview <out.mp3>, or --render <final.mp4>');
+  process.exit(1);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main();
+}

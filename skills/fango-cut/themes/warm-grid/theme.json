@@ -1,0 +1,50 @@
+{
+  "id": "warm-grid",
+  "name": "清爽暖米网格 (Warm Grid)",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "以真人口播为主轴（70–85%）、零抠图画中画的清爽风格：A-roll 顶部暖白宋体字 + 偶发哑光相框 + 上半屏截图/AI 概念浮卡 + 克制的暖米方格纸全屏结构图，100% SIL OFL 开源可商用字体。",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "palette": {
+    "paper": "#EAE3DA",
+    "gridLine": "#F8F6F0",
+    "paperCard": "#FFFBF8",
+    "paperMuted": "#F6EFE7",
+    "frameBorder": "#E5E1DA",
+    "ink": "#231F1C",
+    "inkMuted": "#7A7067",
+    "accent": "#E87A30",
+    "accentSoft": "#FBEFE3",
+    "ok": "#2E7D52",
+    "okSoft": "#E3F2E8",
+    "border": "#DFD3C5",
+    "videoTitle": "#FFFDF9"
+  },
+  "fonts": {
+    "serif": "'Noto Serif CJK SC', 'Songti SC', serif",
+    "display": "'Noto Sans CJK SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif",
+    "subnote": "'Noto Sans CJK SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif",
+    "mono": "'Maple Mono NF CN', 'JetBrains Mono', ui-monospace, monospace",
+    "licenses": {
+      "Noto Serif CJK SC": "SIL OFL 1.1",
+      "Noto Sans CJK SC": "SIL OFL 1.1",
+      "Maple Mono NF CN": "SIL OFL 1.1"
+    }
+  },
+  "layout": {
+    "headerY": [0.082, 0.165],
+    "subnoteY": [0.17, 0.22],
+    "stageBox": [0.055, 0.22, 0.945, 0.68],
+    "subtitleBox": [0.055, 0.705, 0.945, 0.79],
+    "railBox": [0.855, 0.44, 1, 0.88],
+    "pip": {
+      "left": { "x": -0.04, "y": 0.64, "w": 0.46, "h": 0.42, "bottomBleedPx": 196 },
+      "right": { "x": 0.58, "y": 0.64, "w": 0.46, "h": 0.42, "bottomBleedPx": 196 }
+    }
+  },
+  "subtitlePreset": "s2-clean-shadow"
+}

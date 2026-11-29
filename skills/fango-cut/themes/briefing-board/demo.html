@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Briefing Board — Prompt vs Context Engineering</title>
+<style>
+  @font-face { font-family: 'Marker'; src: url('/fonts/LXGWMarkerGothic-Regular.ttf') format('truetype'); font-weight: 400; }
+  @font-face { font-family: 'SansCN'; src: url('/fonts/NotoSansCJKsc-Bold.otf') format('opentype'); font-weight: 700; }
+  @font-face { font-family: 'MonoCN'; src: url('/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype'); font-weight: 700; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #DCD8D0; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+import { clamp, lerp, seg, ss, eo, eio, back, spring, mulberry } from '/motion.js';
+
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+window.DUR = 7.5;
+window.READY = false;
+
+const C = {
+  wall: '#D8D3CA',
+  enamel: '#F7F8F9',
+  graphite: '#2B2D32',
+  blue: '#1C62B8',
+  red: '#C8342A',
+  draft: '#9CA3AF',
+  magnetBg: '#FFFDF8',
+};
+
+// Pre-bake physical enamel whiteboard wall (subtle window falloff, wiped ghost smudges, aluminium frame)
+const boardCv = document.createElement('canvas');
+boardCv.width = W; boardCv.height = H;
+{
+  const g = boardCv.getContext('2d');
+  g.fillStyle = C.wall;
+  g.fillRect(0, 0, W, H);
+
+  // Board frame spans x=44..956 (w=912, clear of right rail), y=92..1344 (above y=1360 subtitle zone!)
+  const bx = 44, by = 92, bw = 912, bh = 1252;
+
+  // Frame shadow on warm grey studio wall
+  g.save();
+  g.shadowColor = 'rgba(28, 24, 20, 0.28)';
+  g.shadowBlur = 32;
+  g.shadowOffsetX = 8;
+  g.shadowOffsetY = 14;
+  g.fillStyle = '#B8BDC4';
+  g.beginPath(); g.roundRect(bx - 12, by - 12, bw + 24, bh + 24, 14); g.fill();
+  g.restore();
+
+  // Aluminium bezel
+  const alum = g.createLinearGradient(bx - 12, by - 12, bx + bw + 12, by + bh + 12);
+  alum.addColorStop(0, '#D4D8DE');
+  alum.addColorStop(0.5, '#A9B0B9');
+  alum.addColorStop(1, '#C9CED6');
+  g.fillStyle = alum;
+  g.beginPath(); g.roundRect(bx - 12, by - 12, bw + 24, bh + 24, 14); g.fill();
+  g.strokeStyle = '#7E8691';
+  g.lineWidth = 2;
+  g.stroke();
+
+  // Enamel surface with soft natural window light falloff from top-left
+  const enam = g.createRadialGradient(bx + 180, by + 180, 60, bx + bw * 0.55, by + bh * 0.65, 1300);
+  enam.addColorStop(0, '#FFFFFF');
+  enam.addColorStop(0.55, '#F5F7F9');
+  enam.addColorStop(1, '#E7EBEF');
+  g.fillStyle = enam;
+  g.beginPath(); g.roundRect(bx, by, bw, bh, 6); g.fill();
+
+  // Very subtle architectural drafting grid (enamel faint grid)
+  g.strokeStyle = 'rgba(130, 145, 165, 0.08)';
+  g.lineWidth = 1;
+  for (let x = bx + 40; x < bx + bw; x += 40) {
+    g.beginPath(); g.moveTo(x, by); g.lineTo(x, by + bh); g.stroke();
+  }
+  for (let y = by + 40; y < by + bh; y += 40) {
+    g.beginPath(); g.moveTo(bx, y); g.lineTo(bx + bw, y); g.stroke();
+  }
+
+  // Faint wiped marker smudges (real-board authenticity)
+  const rng = mulberry(662026);
+  for (let i = 0; i < 18; i++) {
+    const sx = bx + 60 + rng() * (bw - 120);
+    const sy = by + 80 + rng() * (bh - 160);
+    const sw = 80 + rng() * 160;
+    const rg = g.createRadialGradient(sx, sy, 4, sx, sy, sw * 0.6);
+    rg.addColorStop(0, 'rgba(90, 105, 125, 0.025)');
+    rg.addColorStop(1, 'rgba(90, 105, 125, 0)');
+    g.fillStyle = rg;
+    g.fillRect(sx - sw, sy - sw, sw * 2, sw * 2);
+  }
+
+  // Diagonal soft window sheen across enamel
+  g.save();
+  g.beginPath(); g.roundRect(bx, by, bw, bh, 6); g.clip();
+  const sheen = g.createLinearGradient(bx + 80, by, bx + 520, by + 620);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = sheen;
+  g.beginPath();
+  g.moveTo(bx + 120, by); g.lineTo(bx + 440, by);
+  g.lineTo(bx + 140, by + bh); g.lineTo(bx - 120, by + bh);
+  g.closePath();
+  g.fill();
+  g.restore();
+
+  // Aluminium marker tray at bottom edge of board (with 3 dry-erase markers + eraser)
+  const ty = by + bh + 6;
+  g.fillStyle = '#9EA6B0';
+  g.strokeStyle = '#6D747E';
+  g.lineWidth = 2;
+  g.beginPath(); g.roundRect(bx + 120, ty, 520, 22, 6); g.fill(); g.stroke();
+  // 3 markers sitting in tray
+  const mCols = [C.graphite, C.blue, C.red];
+  mCols.forEach((mc, i) => {
+    const mx = bx + 152 + i * 116;
+    g.fillStyle = '#F9FAFB';
+    g.strokeStyle = '#5D646E';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.roundRect(mx, ty - 11, 86, 13, 4); g.fill(); g.stroke();
+    g.fillStyle = mc;
+    g.beginPath(); g.roundRect(mx + 64, ty - 11, 22, 13, [0, 4, 4, 0]); g.fill();
+  });
+  // Felt eraser
+  g.fillStyle = '#3C4048';
+  g.beginPath(); g.roundRect(bx + 518, ty - 16, 94, 18, 4); g.fill();
+  g.fillStyle = '#24272D';
+  g.fillRect(bx + 518, ty - 4, 94, 6);
+}
+
+// Whiteboard marker stroke (multiply mode, flat colour + wet tip highlight!)
+function markerLine(pts, prog, { color = C.graphite, lw = 6, dash = null, alpha = 0.92, seed = 1 } = {}) {
+  if (prog <= 0 || alpha <= 0 || pts.length < 2) return;
+  const p = clamp(prog);
+  const lens = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lens.push(total);
+  }
+  const target = total * p;
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (dash) ctx.setLineDash(dash);
+
+  let tipX = pts[0][0], tipY = pts[0][1];
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    if (lens[i] <= target) {
+      ctx.lineTo(pts[i][0], pts[i][1]);
+      tipX = pts[i][0]; tipY = pts[i][1];
+    } else {
+      const u = (target - lens[i - 1]) / (lens[i] - lens[i - 1] || 1);
+      tipX = lerp(pts[i - 1][0], pts[i][0], u);
+      tipY = lerp(pts[i - 1][1], pts[i][1], u);
+      ctx.lineTo(tipX, tipY);
+      break;
+    }
+  }
+  ctx.stroke();
+
+  // Wet-tip glint while actively drawing
+  if (p > 0.02 && p < 0.98) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(tipX, tipY, lw * 0.72, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Dimension ruler line in engineering blue (`|---- 20% ----|`)
+function dimLine(x1, y, x2, prog, label, { color = C.blue, alpha = 1 } = {}) {
+  if (prog <= 0 || alpha <= 0) return;
+  const p = eo(prog);
+  const ex = lerp(x1, x2, p);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // Left tick
+  markerLine([[x1, y - 16], [x1, y + 16]], clamp(p * 3), { color, lw: 4.5, alpha: 0.95 });
+  // Main bar
+  markerLine([[x1, y], [ex, y]], 1, { color, lw: 6, alpha: 0.92 });
+  // Arrowhead + right tick when done
+  if (p > 0.85) {
+    const tp = seg(p, 0.85, 1.0);
+    markerLine([[ex, y - 16], [ex, y + 16]], tp, { color, lw: 4.5, alpha: 0.95 });
+    markerLine([[ex - 16, y - 10], [ex, y], [ex - 16, y + 10]], tp, { color, lw: 4.5, alpha: 0.95 });
+  }
+  // Measured number
+  if (p > 0.35) {
+    ctx.globalAlpha = alpha * eo(seg(p, 0.35, 0.85));
+    ctx.fillStyle = color;
+    ctx.font = '700 32px MonoCN, SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, ex + 18, y + 1);
+  }
+  ctx.restore();
+}
+
+// Magnetic physical card landing onto the board with weight + coloured round magnet pin!
+function magnetCard(x, y, w, h, { title, sub, pinCol = C.graphite, tLand, t, rot = 0, ghost = 0 } = {}) {
+  const dt = t - tLand;
+  if (dt < 0) return;
+  const landP = clamp(dt / 0.36);
+  const dropScale = lerp(1.14, 1.0, eo(landP));
+  const lift = lerp(22, 0, eo(landP));
+  const swing = dt < 0.85 ? Math.sin(dt * 18) * Math.exp(-dt * 4.5) * 0.025 : 0;
+
+  ctx.save();
+  ctx.globalAlpha = lerp(1.0, 0.22, ghost) * clamp(landP * 2.5);
+  ctx.translate(x + w / 2, y + h / 2 - lift * 0.4);
+  ctx.rotate(rot + swing);
+  ctx.scale(dropScale, dropScale);
+  ctx.translate(-w / 2, -h / 2);
+
+  // Soft elevation shadow tightens as print lands
+  ctx.save();
+  ctx.shadowColor = `rgba(30, 32, 38, ${lerp(0.28, 0.16, eo(landP))})`;
+  ctx.shadowBlur = lerp(28, 12, eo(landP));
+  ctx.shadowOffsetX = lerp(12, 4, eo(landP));
+  ctx.shadowOffsetY = lerp(16, 6, eo(landP));
+  ctx.fillStyle = C.magnetBg;
+  ctx.beginPath(); ctx.roundRect(0, 0, w, h, 8); ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = '#D1D5DC';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(0, 0, w, h, 8); ctx.stroke();
+
+  // Left stripe
+  ctx.fillStyle = pinCol;
+  ctx.fillRect(0, 0, 10, h);
+
+  // Content
+  ctx.fillStyle = C.graphite;
+  ctx.font = '700 31px SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 30, h * 0.38);
+
+  if (sub) {
+    ctx.fillStyle = '#606773';
+    ctx.font = '700 22px MonoCN, SansCN, sans-serif';
+    ctx.fillText(sub, 30, h * 0.72);
+  }
+
+  // Physical round magnet clacking onto top-right corner slightly after card lands!
+  const mP = seg(dt, 0.14, 0.36);
+  if (mP > 0) {
+    const ms = lerp(1.55, 1.0, back(mP, 1.4));
+    ctx.save();
+    ctx.translate(w - 28, 24);
+    ctx.scale(ms, ms);
+    ctx.shadowColor = 'rgba(0,0,0,0.28)';
+    ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = pinCol;
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+    // Specular highlight dot on magnet
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.arc(-4, -4, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Hand-drawn rough marker oval loop (red verdict circle)
+function markerOval(cx, cy, rx, ry, prog, color = C.red) {
+  if (prog <= 0) return;
+  const pts = [];
+  const N = 40;
+  for (let i = 0; i <= N; i++) {
+    const a = -Math.PI * 0.85 + (i / N) * Math.PI * 2.12;
+    const wob = 1 + Math.sin(i * 1.7) * 0.03;
+    pts.push([cx + Math.cos(a) * rx * wob, cy + Math.sin(a) * ry * wob]);
+  }
+  markerLine(pts, prog, { color, lw: 7.5, alpha: 0.92 });
+}
+
+function render(t) {
+  // Subtle micro-jolt when the red verdict stamp slams at t=6.15s!
+  const joltDt = t - 6.15;
+  const jolt = joltDt > 0 && joltDt < 0.25 ? Math.sin(joltDt * 68) * Math.exp(-joltDt * 14) * 7 : 0;
+
+  ctx.save();
+  ctx.translate(jolt * 0.4, jolt);
+
+  ctx.drawImage(boardCv, 0, 0);
+
+  const bx = 44, bw = 912;
+
+  // --- BOARD TOP HEADER WRITTEN IN GRAPHITE MARKER (t = 0.05..0.85s) ---
+  const pHead = eo(seg(t, 0.05, 0.7));
+  ctx.save();
+  ctx.globalAlpha = pHead;
+  ctx.fillStyle = C.graphite;
+  ctx.font = '400 50px Marker, SansCN, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('别死磕提示词，先补齐上下文', bx + 44, 166);
+  ctx.restore();
+  markerLine([[bx + 44, 206], [bx + 748, 204]], seg(t, 0.25, 0.85), { color: C.graphite, lw: 5 });
+
+  ctx.save();
+  ctx.globalAlpha = eo(seg(t, 0.45, 0.9));
+  ctx.fillStyle = '#606773';
+  ctx.font = '700 22px MonoCN, SansCN, sans-serif';
+  ctx.fillText('BRIEFING WALL  ·  PROMPT vs CONTEXT ENGINEERING', bx + 44, 238);
+  ctx.restore();
+
+  // =========================================================================
+  // SECTION A (y = 286..536): 只改 Prompt → 量出短尺 → 擦成幽灵笔迹！
+  // =========================================================================
+  const ghostA = eio(seg(t, 2.35, 3.05)); // Erased to ghost once Section B takes over!
+
+  ctx.save();
+  ctx.globalAlpha = lerp(1.0, 0.25, ghostA) * eo(seg(t, 0.55, 0.95));
+  ctx.fillStyle = C.graphite;
+  ctx.font = '400 34px Marker, SansCN, sans-serif';
+  ctx.fillText('A. 只改 Prompt（换 10 种语气词）', bx + 48, 306);
+  ctx.restore();
+
+  magnetCard(bx + 48, 336, 650, 108, {
+    title: '「请你扮演资深架构师，帮我写好一点」',
+    sub: '缺少背景 · AI 只能靠猜',
+    pinCol: '#6C7380',
+    tLand: 0.72,
+    t,
+    rot: -0.008,
+    ghost: ghostA,
+  });
+
+  // Engineering blue dimension line: short 22% bar
+  dimLine(bx + 54, 488, bx + 270, seg(t, 1.25, 1.85), '上限 ≈ 20%（反复抽卡）', {
+    color: C.blue,
+    alpha: lerp(1.0, 0.25, ghostA),
+  });
+
+  // Red marker strike-through right before erasing to ghost
+  if (t >= 1.95) {
+    markerLine([[bx + 42, 444], [bx + 706, 338]], seg(t, 1.95, 2.35), {
+      color: C.red, lw: 8, alpha: lerp(0.88, 0.22, ghostA),
+    });
+  }
+
+  // Horizontal drafting dashed divider
+  markerLine([[bx + 36, 544], [bx + bw - 36, 544]], seg(t, 2.6, 3.0), {
+    color: C.draft, lw: 3, dash: [12, 10], alpha: 0.7,
+  });
+
+  // =========================================================================
+  // SECTION B (y = 574..1074): 补齐 3 块上下文磁贴 → 蓝尺拉满！
+  // =========================================================================
+  ctx.save();
+  ctx.globalAlpha = eo(seg(t, 2.85, 3.25));
+  ctx.fillStyle = C.graphite;
+  ctx.font = '400 36px Marker, SansCN, sans-serif';
+  ctx.fillText('B. 补齐 Context（给 AI 摆上 3 份证据）', bx + 48, 594);
+  ctx.restore();
+
+  // 3 physical magnet cards clacking onto board in rhythm
+  magnetCard(bx + 48, 634, 816, 104, {
+    title: '① 项目规矩与目录结构',
+    sub: 'AGENTS.md / 现有代码风格 · AI 不再瞎编路径',
+    pinCol: C.blue,
+    tLand: 3.05,
+    t,
+    rot: -0.004,
+  });
+  magnetCard(bx + 48, 756, 816, 104, {
+    title: '② 真实报错原文与限制边界',
+    sub: '完整堆栈 +「只改 A 不碰 B」· 一次定位根因',
+    pinCol: C.blue,
+    tLand: 3.62,
+    t,
+    rot: 0.005,
+  });
+  magnetCard(bx + 48, 878, 816, 104, {
+    title: '③ 1 个你认可的好例子',
+    sub: 'Few-shot 标杆样例 · 风格直接对齐不用返工',
+    pinCol: C.red,
+    tLand: 4.18,
+    t,
+    rot: -0.003,
+  });
+
+  // Blue dimension line stretching all the way across the board!
+  dimLine(bx + 54, 1034, bx + 648, seg(t, 4.65, 5.45), '90%+ 一次过', {
+    color: C.blue,
+    alpha: 1,
+  });
+
+  // =========================================================================
+  // BOTTOM VERDICT ZONE ON BOARD (y = 1094..1308): Red Oval + Slammed Rubber Stamp!
+  // =========================================================================
+  const pVerdict = eo(seg(t, 5.25, 5.75));
+  if (pVerdict > 0) {
+    ctx.save();
+    ctx.globalAlpha = pVerdict;
+    ctx.fillStyle = C.graphite;
+    ctx.font = '400 44px Marker, SansCN, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('决定下限的是模型，', bx + 54, 1152);
+    ctx.fillStyle = C.red;
+    ctx.font = '400 50px Marker, SansCN, sans-serif';
+    ctx.fillText('决定上限的是上下文', bx + 54, 1228);
+    ctx.restore();
+
+    // Red dry-erase marker circling "上下文"
+    markerOval(bx + 432, 1228, 94, 42, seg(t, 5.65, 6.20), C.red);
+  }
+
+  // Pitted Red Rubber Stamp slamming down at t=6.15s!
+  const pStamp = seg(t, 6.12, 6.45);
+  if (pStamp > 0) {
+    const sc = lerp(2.1, 1.0, back(pStamp, 1.3));
+    ctx.save();
+    ctx.translate(bx + 724, 1196);
+    ctx.rotate(-0.14);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = clamp(pStamp * 3) * 0.90;
+    ctx.globalCompositeOperation = 'multiply';
+
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.roundRect(-132, -52, 264, 104, 14); ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-122, -42, 244, 84, 8); ctx.stroke();
+
+    ctx.fillStyle = C.red;
+    ctx.font = '700 46px SansCN, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('差 10 倍', 0, -6);
+    ctx.font = '700 18px MonoCN, sans-serif';
+    ctx.fillText('CONTEXT FIRST', 0, 28);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+window.render = render;
+document.fonts.ready.then(() => {
+  render(0);
+  window.READY = true;
+});
+</script>
+</body>
+</html>

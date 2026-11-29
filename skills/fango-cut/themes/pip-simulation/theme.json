@@ -1,0 +1,109 @@
+{
+  "id": "pip-simulation",
+  "name": "并发小人仿真 (Pip Simulation)",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "清爽实验室细网格 + 珊瑚红/薄荷绿通道对照 + 确定性小人队列仿真，适合并发提速、吞吐瓶颈与 Worktree 拆解。",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "palette": {
+    "paper": "#F6F8FA",
+    "gridLine": "#E2E8F0",
+    "paperCard": "#FFFFFF",
+    "paperMuted": "#F1F5F9",
+    "frameBorder": "#0F172A",
+    "ink": "#0F172A",
+    "inkMuted": "#475569",
+    "accent": "#059669",
+    "accentSoft": "#D1FAE5",
+    "ok": "#10B981",
+    "okSoft": "#D1FAE5",
+    "border": "#CBD5E1",
+    "videoTitle": "#FFFFFF"
+  },
+  "fonts": {
+    "serif": "'Noto Sans CJK SC', sans-serif",
+    "display": "'Noto Sans CJK SC', sans-serif",
+    "subnote": "'Noto Sans CJK SC', sans-serif",
+    "mono": "'Maple Mono NF CN', ui-monospace, monospace",
+    "licenses": {
+      "LXGW Marker Gothic": "SIL OFL 1.1",
+      "Noto Serif CJK SC": "SIL OFL 1.1",
+      "Noto Sans CJK SC": "SIL OFL 1.1",
+      "Maple Mono NF CN": "SIL OFL 1.1"
+    }
+  },
+  "layout": {
+    "headerY": [
+      0.082,
+      0.165
+    ],
+    "subnoteY": [
+      0.17,
+      0.22
+    ],
+    "stageBox": [
+      0.055,
+      0.22,
+      0.945,
+      0.68
+    ],
+    "subtitleBox": [
+      0.055,
+      0.705,
+      0.945,
+      0.79
+    ],
+    "railBox": [
+      0.855,
+      0.44,
+      1,
+      0.88
+    ],
+    "pip": {
+      "left": {
+        "x": -0.04,
+        "y": 0.64,
+        "w": 0.46,
+        "h": 0.42,
+        "bottomBleedPx": 196
+      },
+      "right": {
+        "x": 0.58,
+        "y": 0.64,
+        "w": 0.46,
+        "h": 0.42,
+        "bottomBleedPx": 196
+      }
+    }
+  },
+  "subtitlePreset": "s2-clean-shadow",
+  "animDemo": {
+    "entry": "demo.html",
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "aspect": "16:9",
+    "mode": "broll-full"
+  },
+  "category": "15 Data & Maps",
+  "orientations": {
+    "portrait": {
+      "canvas": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      }
+    },
+    "landscape": {
+      "canvas": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 30
+      }
+    }
+  }
+}

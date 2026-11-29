@@ -62,17 +62,20 @@ npx skills update
 
 ## 效果预览：`fango-cut`
 
-`fango-cut` 内置 21 套主题（3 套核心视频底盘 + 18 套图解与 Canvas 动效主题），基于 [HyperFrames](https://github.com/heygen-com/hyperframes) 与 FFmpeg 实现确定性渲染。下方预览均由 [`skills/fango-cut/themes/`](skills/fango-cut/themes/) 直接渲染生成：
+把一段手机直出的口播原片（左）交给 `fango-cut`，一条命令跑完自动剪成可直接发布的成片与 `.srt` 字幕（右）：
 
-| Living Screencast | Swiss Motion | Paper Popup |
-|---|---|---|
-| <img src="skills/fango-cut/docs/previews/living-screencast.gif" alt="living-screencast 预览" width="260" /> | <img src="skills/fango-cut/docs/previews/swiss-motion.gif" alt="swiss-motion 预览" width="260" /> | <img src="skills/fango-cut/docs/previews/paper-popup.gif" alt="paper-popup 预览" width="260" /> |
+<p align="center">
+  <img src="assets/fango-cut-before-after.gif" alt="口播原片与 fango-cut 一键成片效果对比" width="600" />
+</p>
 
-| Risograph | Iso Infographic | Sketchnote |
-|---|---|---|
-| <img src="skills/fango-cut/docs/previews/risograph.gif" alt="risograph 预览" width="260" /> | <img src="skills/fango-cut/docs/previews/iso-infographic.gif" alt="iso-infographic 预览" width="260" /> | <img src="skills/fango-cut/docs/previews/sketchnote.gif" alt="sketchnote 预览" width="260" /> |
+整条视频从 `2:43` 原始口播直出到 `2:24` 成片，自动完成了这几件事：
 
-完整 21 套主题清单与预览见 [`skills/fango-cut/THEMES.md`](skills/fango-cut/THEMES.md)。
+- **构图与画面包装**：人脸自动黄金构图，人像抠图换成暖调虚化背景，再叠上杂志边框和带 IP 形象的底部进度条。
+- **节奏剪辑与版式切换**：自动收紧气口和停顿（`2:43 -> 2:24`），按语句节奏切出 `tiltAside`、`cornerNote`、`splitStage` 等版式，不用手动拉时间轴。
+- **定制字体字幕**：本机 `whisper.cpp` 做词级时间对齐并按语义断句，自动避让画面里的要点卡和主视觉。
+- **人声清理与混音**：DSP 清理口水声和吞咽杂音，配乐自动闪避人声，最后做两遍扫描 EBU R128 响度归一（竖屏 `-14 LUFS` / 横屏 `-16 LUFS`）。
+
+如果视频中间需要插入数据图解、流程动效或录屏特写，`fango-cut` 还内置了 21 套基于 [HyperFrames](https://github.com/heygen-com/hyperframes) 的 HTML/Canvas 主题，全部预览见 [`skills/fango-cut/THEMES.md`](skills/fango-cut/THEMES.md)。
 
 ### 最小运行示例
 
@@ -145,15 +148,9 @@ node "$SKILL/scripts/compose.mjs" "output/把一件事跑通/_work/episode.json"
 
 ---
 
-## 相关项目
-
-- [`0xFANGO/codex-zen`](https://github.com/0xFANGO/codex-zen)：Codex 与 ChatGPT 双代理工程与写作协作流。
-- [`0xFANGO/fetchy`](https://github.com/0xFANGO/fetchy)：社媒视频本地保存工具（浏览器扩展、CLI、Node API）。
-- [`0xFANGO/agent-inbox`](https://github.com/0xFANGO/agent-inbox)：Claude Code 与 Codex 会话提醒与快速回跳工具。
-
 ## 许可证
 
-代码与文档采用 [MIT 许可证](LICENSE)。创作者 IP 形象图片（`assets/fango-mascot.png` 及 `skills/fango-cut/themes/framed-ip/assets/` 中的默认示例素材）版权归 0xFANGO 所有，仅用于仓库展示与默认示例渲染，详见 [LICENSE](LICENSE) 中的 Artwork Notice。
+代码与文档采用 [MIT 许可证](LICENSE)。创作者 IP 形象与对比演示素材（`assets/fango-mascot.png`、`assets/fango-cut-before-after.gif` 及 `skills/fango-cut/themes/framed-ip/assets/` 中的默认示例素材）版权归 0xFANGO 所有，仅用于仓库展示与默认示例渲染，详见 [LICENSE](LICENSE) 中的 Artwork Notice。
 
 ---
 

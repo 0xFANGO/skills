@@ -4,6 +4,10 @@
 
 `fango-cut` turns raw talking-head footage or 16:9 software screencasts into finished `.mp4` and `.srt` files from declarative JSON and HTML/Canvas themes—no timeline dragging required.
 
+<p align="center">
+  <img src="../../assets/fango-cut-before-after.gif" alt="Before and after comparison: raw talking-head footage vs fango-cut output" width="560" />
+</p>
+
 ## Install & Setup
 
 ```sh

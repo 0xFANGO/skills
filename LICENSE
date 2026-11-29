@@ -24,10 +24,12 @@ SOFTWARE.
 
 Artwork Notice
 
-The creator mascot artwork files (`assets/fango-mascot.png`,
+The creator mascot artwork and showcase media (`assets/fango-mascot.png`,
+`assets/fango-cut-before-after.gif`,
 `skills/fango-cut/themes/framed-ip/assets/fango-sticker.png`, and
 `skills/fango-cut/themes/framed-ip/assets/fango-avatar.jpg`) are copyright
-(c) 0xFANGO and are included for repository showcase and default demo rendering.
-They are not licensed for commercial redistribution or impersonation. Replace
-them with your own artwork via `.fango-cut.json` (`sticker` / `avatar`) or
-disable them by setting `"sticker": false` and `"avatar": false`.
+(c) 0xFANGO and are included solely for repository showcase and default demo
+rendering. They are not licensed for commercial redistribution, AI training, or
+impersonation. Replace the default mascot files with your own artwork via
+`.fango-cut.json` (`sticker` / `avatar`) or disable them by setting
+`"sticker": false` and `"avatar": false`.

@@ -241,6 +241,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
       enabled: true,
       explicit,
       explicitBgm,
+      explicitLibraryDir: Boolean(epAudio && typeof epAudio === 'object' && epAudio.libraryDir),
       libraryDir,
       orientation,
       bgm: bgmDisabled ? null : resolvedBgmReq,
@@ -889,7 +890,7 @@ export function validateEpisodeAudio(episode, {
 
   const catalog = loadAudioCatalog(config.libraryDir);
   if (!catalog) {
-    if (config.explicit) {
+    if (config.explicitLibraryDir || config.explicitBgm) {
       errors.push(`audio catalog not found at ${join(config.libraryDir, 'catalog.json')}`);
     } else {
       warnings.push(`audio library not found at ${config.libraryDir}; use --dry-audio or populate catalog.json before --render`);

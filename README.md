@@ -62,17 +62,20 @@ npx skills update
 
 ## Showcase: `fango-cut`
 
-`fango-cut` ships 21 built-in themes (3 core video chassis + 18 motion graphics and diagram themes) rendered deterministically via [HyperFrames](https://github.com/heygen-com/hyperframes) and FFmpeg. Preview samples below are generated directly from [`skills/fango-cut/themes/`](skills/fango-cut/themes/):
+Feed `fango-cut` raw talking-head footage (left) and render a finished, publish-ready cut + `.srt` subtitles (right) from one declarative pipeline:
 
-| Living Screencast | Swiss Motion | Paper Popup |
-|---|---|---|
-| <img src="skills/fango-cut/docs/previews/living-screencast.gif" alt="living-screencast preview" width="260" /> | <img src="skills/fango-cut/docs/previews/swiss-motion.gif" alt="swiss-motion preview" width="260" /> | <img src="skills/fango-cut/docs/previews/paper-popup.gif" alt="paper-popup preview" width="260" /> |
+<p align="center">
+  <img src="assets/fango-cut-before-after.gif" alt="Before and after comparison: raw talking-head footage vs fango-cut output" width="600" />
+</p>
 
-| Risograph | Iso Infographic | Sketchnote |
-|---|---|---|
-| <img src="skills/fango-cut/docs/previews/risograph.gif" alt="risograph preview" width="260" /> | <img src="skills/fango-cut/docs/previews/iso-infographic.gif" alt="iso-infographic preview" width="260" /> | <img src="skills/fango-cut/docs/previews/sketchnote.gif" alt="sketchnote preview" width="260" /> |
+From a `2:43` raw camera recording to a `2:24` finished episode in one pass:
 
-Browse all 21 themes and previews in [`skills/fango-cut/THEMES.md`](skills/fango-cut/THEMES.md).
+- **Framing & studio look**: golden-ratio face reframing, portrait segmentation with warm studio background bokeh, editorial frame bezel, and an animated progress bar.
+- **Pacing & layout switches**: automatic breath/silence tightening (`2:43 -> 2:24`) plus declarative scene templates (`tiltAside`, `cornerNote`, `splitStage`, `frostedBeat`) without touching a timeline.
+- **Custom-font subtitles**: local `whisper.cpp` word-level timing, semantic line breaks, and automatic layout avoidance.
+- **Audio cleanup & mix**: mouth-noise DSP cleanup, vocal-pocket EQ, sidechain BGM ducking, and two-pass EBU R128 loudness normalization (`-14 LUFS` portrait / `-16 LUFS` landscape).
+
+When an episode also needs animated diagrams or B-roll inserts, `fango-cut` includes 21 built-in HTML/Canvas themes rendered deterministically via [HyperFrames](https://github.com/heygen-com/hyperframes) — browse all 21 previews in [`skills/fango-cut/THEMES.md`](skills/fango-cut/THEMES.md).
 
 ### Minimal `fango-cut` workflow
 
@@ -145,15 +148,9 @@ All code and skill documentation in this repository are open-source under MIT. F
 
 ---
 
-## Related
-
-- [`0xFANGO/codex-zen`](https://github.com/0xFANGO/codex-zen) — bounded two-agent engineering and editing workflow for Codex and ChatGPT.
-- [`0xFANGO/fetchy`](https://github.com/0xFANGO/fetchy) — save social videos to a local folder (browser extension, CLI, Node API).
-- [`0xFANGO/agent-inbox`](https://github.com/0xFANGO/agent-inbox) — notifications and session jumping for Claude Code and Codex.
-
 ## License
 
-Code and documentation are licensed under the [MIT License](LICENSE). The creator mascot artwork (`assets/fango-mascot.png` and default demo assets in `skills/fango-cut/themes/framed-ip/assets/`) is © 0xFANGO for repository showcase and demo use; see the Artwork Notice in [LICENSE](LICENSE).
+Code and documentation are licensed under the [MIT License](LICENSE). The creator mascot artwork and showcase media (`assets/fango-mascot.png`, `assets/fango-cut-before-after.gif`, and default demo assets in `skills/fango-cut/themes/framed-ip/assets/`) are © 0xFANGO for repository showcase and demo use; see the Artwork Notice in [LICENSE](LICENSE).
 
 ---
 

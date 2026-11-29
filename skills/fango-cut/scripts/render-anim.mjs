@@ -34,10 +34,10 @@ try {
   // The original demos import these two modules and fonts from their site root.
   // Keep sibling resources available while inspecting the source.
   for (const entry of fs.readdirSync(path.dirname(input))) {
-    if ([path.basename(input), 'motion.js', 'fango-actor.js', 'fonts'].includes(entry)) continue;
+    if ([path.basename(input), 'motion.js', 'fonts'].includes(entry)) continue;
     fs.symlinkSync(path.join(path.dirname(input), entry), path.join(site, entry));
   }
-  for (const name of ['motion.js', 'fango-actor.js']) fs.symlinkSync(path.join(scripts, name), path.join(site, name));
+  fs.symlinkSync(path.join(scripts, 'motion.js'), path.join(site, 'motion.js'));
   for (const face of ['LXGWMarkerGothic-Regular.ttf', 'NotoSansCJKsc-Bold.otf', 'NotoSansCJKsc-Regular.otf',
     'NotoSerifCJKsc-Bold.otf', 'MapleMono-NF-CN-Bold.ttf', 'MapleMono-NF-CN-Regular.ttf']) {
     const candidates = [

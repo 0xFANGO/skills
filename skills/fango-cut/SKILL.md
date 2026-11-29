@@ -87,7 +87,9 @@ Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `-
    node "$SKILL/scripts/transcribe.mjs" talk.mp4 _work/transcript.json --language zh
    ```
 2. Record term corrections in `_work/fixes.json`.
-3. Choose a theme from [`THEMES.md`](./THEMES.md) (21 built-in themes: 3 core chassis `framed-ip`, `warm-grid`, `editorial-zine`, plus 18 diagram and Canvas motion themes) and confirm the beat sheet before rendering.
+3. Pick a `framed-ip` palette (`Y1`–`Y8`: `mustard-cobalt`, `ice-blue`, `pistachio`, `apricot`, `periwinkle`, `butter-lemon`, `oat-milk`, `washed-denim`) and plan beat templates before rendering:
+   - **Speaker & framing beats**: `cornerNote` (corner callout pill), `cornerChars` (4-corner kinetic label), `tiltAside` (tilted talking-head aside), `splitStage` (upper card/screenshot + lower speaker), `splitWipe` (before/after live wipe), `frostedBeat` (frosted chapter emphasis), `circleAvatar` (circular portrait + kinetic copy), `framePullback` (pulled-back viewport), `irisSignoff` (closing iris sign-off).
+   - **Clean diagram & floating cards**: `gridFlow`, `gridStack`, `gridNote`, `gridQuote`, `gridConcept`, `floatVisual`.
    - Keep 75%+ of a talking-head video on the speaker; insert overlays or full-screen diagrams only on genuine topic shifts.
    - Preserve the speaker's opening words and order.
 
@@ -160,13 +162,12 @@ Replaces lip-smacks and swallows with real sampled room tone using 30ms cosine c
 
 ### Canvas Animation Renderer (`scripts/render-anim.mjs`)
 
-Renders deterministic `window.render(t)` HTML/Canvas scenes (`themes/<id>/demo.html`) into MP4, GIF, or QA frame strips via HyperFrames.
+Renders any custom deterministic `window.render(t)` HTML/Canvas scene into MP4, GIF, or QA frame strips via HyperFrames.
 
 ## References
 
 | File | Covers |
 |---|---|
-| [`THEMES.md`](./THEMES.md) | Catalog of all 21 built-in themes, visual selection guide, and GIF previews |
 | [`references/visual-grammar.md`](./references/visual-grammar.md) | Layout safety zones, contrast thresholds, cold-hook pacing, audio ducking & LUFS specs, studio lighting tips |
 | [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Four-tier visual overlay strategy (typography, real screenshots, minimal concepts, HTML diagrams) |
 | [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline and mouth-noise DSP cleanup usage |

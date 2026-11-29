@@ -174,39 +174,33 @@ function createTempAudioLibrary(rootDir) {
 }
 
 test('theme acoustic defaults set -14 LUFS portrait / -16 LUFS landscape and map zero SFX onto A-roll speaker jump cuts', () => {
-  const ez = loadTheme('editorial-zine').theme;
-  const wg = loadTheme('warm-grid').theme;
+  const fip = loadTheme('framed-ip').theme;
 
-  const pCfg = resolveAudioConfig({ theme: 'editorial-zine' }, ez, 'portrait').config;
+  const pCfg = resolveAudioConfig({ theme: 'framed-ip' }, fip, 'portrait').config;
   assert.equal(pCfg.targetLufs, -14);
-  assert.equal(pCfg.sfxPack, 'zine-foley');
-  assert.equal(pCfg.useBedStem, true);
+  assert.equal(pCfg.sfxPack, 'framed-editorial');
+  assert.equal(pCfg.sfxDensity, 'normal');
 
-  const lCfg = resolveAudioConfig({ theme: 'editorial-zine', orientation: 'landscape' }, ez, 'landscape').config;
+  const lCfg = resolveAudioConfig({ theme: 'framed-ip', orientation: 'landscape' }, fip, 'landscape').config;
   assert.equal(lCfg.targetLufs, -16);
   assert.equal(lCfg.sfxPack, 'landscape-screencast');
 
-  const wCfg = resolveAudioConfig({ theme: 'warm-grid' }, wg, 'portrait').config;
-  assert.equal(wCfg.targetLufs, -14);
-  assert.equal(wCfg.sfxPack, 'warm-minimal');
-  assert.equal(wCfg.sfxDensity, 'minimal');
-
   // Verify pure A-roll speaker jump cuts get ZERO SFX, while visual components get precise cues
   const ep = {
-    theme: 'editorial-zine',
+    theme: 'framed-ip',
     audio: {
       muteRanges: [[24.8, 25.4], { from: 40.0, to: 41.0, reason: '反转留白', snap: true }],
     },
     scenes: [
       { id: 'S01', from: 0, to: 5, mode: 'speaker' },
       { id: 'S02', from: 5, to: 10, mode: 'speaker' }, // Jump cut! Must NOT trigger SFX
-      { id: 'S03', from: 10, to: 16, mode: 'chapter-lead', template: 'chapterLead', showFrom: 10.2, typeEnd: 10.9, tag: '#1', title: '第一章' },
-      { id: 'S04', from: 16, to: 28, mode: 'broll-pip', pip: 'left', template: 'versusCard', cues: { strikeAt: 20.5, revealAt: 25.5 } },
+      { id: 'S03', from: 10, to: 16, mode: 'speaker', template: 'cornerNote', badge: '原则 1', notes: ['先备份'] },
+      { id: 'S04', from: 16, to: 28, mode: 'speaker', template: 'frostedBeat', num: '01.', title: '核心分水岭' },
       { id: 'S05', from: 28, to: 35, mode: 'speaker' }, // Another plain speaker jump cut -> 0 SFX
-      { id: 'S06', from: 35, to: 44, mode: 'broll-pip', pip: 'right', template: 'ruleSlip', sfx: false }, // Explicitly disabled
+      { id: 'S06', from: 35, to: 44, mode: 'speaker', template: 'cornerNote', badge: '静音', notes: ['关闭音效'], sfx: false }, // Explicitly disabled
     ],
   };
-  const cfgWithMutes = resolveAudioConfig(ep, ez, 'portrait').config;
+  const cfgWithMutes = resolveAudioConfig(ep, fip, 'portrait').config;
   const { events, errors } = planSceneSfxEvents(ep, cfgWithMutes, { duration: 45 });
   assert.deepEqual(errors, []);
 
@@ -214,10 +208,8 @@ test('theme acoustic defaults set -14 LUFS portrait / -16 LUFS landscape and map
   for (const silentId of ['S01', 'S02', 'S05', 'S06']) {
     assert.equal(events.filter(e => e.sceneId === silentId).length, 0, `expected 0 SFX on ${silentId}`);
   }
-  assert.ok(events.some(e => e.sceneId === 'S03' && e.id === 'paper-desk/paper-slide-in'));
-  assert.ok(events.some(e => e.sceneId === 'S03' && e.id === 'ui-tech/typewriter-return' && e.at === 10.9));
-  assert.ok(events.some(e => e.sceneId === 'S04' && e.id === 'paper-desk/pen-strike' && e.at === 20.5));
-  assert.ok(events.some(e => e.sceneId === 'S04' && e.id === 'emphasis/chime-reveal-warm' && e.at === 25.5));
+  assert.ok(events.some(e => e.sceneId === 'S03' && e.id === 'paper-desk/marker-highlight'));
+  assert.ok(events.some(e => e.sceneId === 'S04' && e.id === 'emphasis/felt-piano-warm'));
   assert.ok(events.some(e => e.reason === 'muteRange.snap' && e.id === 'emphasis/crisp-snap' && e.at === 40.0));
 });
 
@@ -250,29 +242,29 @@ test('validateEpisodeAudio & checkEpisode reject missing tracks and non-commerci
     });
     writeFileSync(catPath, JSON.stringify(cat, null, 2));
 
-    const ez = loadTheme('editorial-zine').theme;
+    const fip = loadTheme('framed-ip').theme;
 
     // 1. Missing BGM
     const miss = validateEpisodeAudio({
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
       audio: { libraryDir: libDir, bgm: 'upbeat-groove/does-not-exist' },
       scenes: [{ id: 'S1', from: 0, to: 4, mode: 'speaker' }],
-    }, { themeJson: ez, epDir: dir });
+    }, { themeJson: fip, epDir: dir });
     assert.ok(miss.errors.some(e => /not found in catalog/.test(e)));
 
     // 2. Non-commercial BGM license
     const ncBgm = validateEpisodeAudio({
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
       audio: { libraryDir: libDir, bgm: 'focus-tech/nc-bad-track' },
       scenes: [{ id: 'S1', from: 0, to: 4, mode: 'speaker' }],
-    }, { themeJson: ez, epDir: dir });
+    }, { themeJson: fip, epDir: dir });
     assert.ok(ncBgm.errors.some(e => /non-commercial|CC-BY-NC/i.test(e)));
 
     // 3. Forbidden BBC RemArc SFX license via compose.mjs checkEpisode
     const epPath = join(dir, 'episode.json');
     writeFileSync(epPath, JSON.stringify({
       title: 'License QA Test',
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
       audio: { libraryDir: libDir, bgm: 'upbeat-groove/rhodes-workbench-92bpm' }, // alias works!
       scenes: [
         { id: 'S1', from: 0, to: 4, mode: 'speaker', sfx: [{ id: 'emphasis/bbc-forbidden', at: 1.2 }] },
@@ -285,7 +277,7 @@ test('validateEpisodeAudio & checkEpisode reject missing tracks and non-commerci
     // 4. Valid commercial-safe alias + CC0 SFX passes checkEpisode cleanly
     writeFileSync(epPath, JSON.stringify({
       title: 'License QA Valid',
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
       audio: { libraryDir: libDir, bgm: 'upbeat-groove/rhodes-workbench-92bpm' },
       scenes: [
         { id: 'S1', from: 0, to: 4, mode: 'speaker', sfx: [{ id: 'emphasis/crisp-snap', at: 1.2 }] },
@@ -318,7 +310,8 @@ test('compose.mjs --render outputs -14±1 LUFS portrait & -16±1 LUFS landscape 
     const epPortrait = join(dir, 'ep-portrait.json');
     writeFileSync(epPortrait, JSON.stringify({
       title: 'Portrait Mix Test',
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
+      audioComfort: false,
       video: 'talk.mp4',
       fps: 15,
       audio: {
@@ -328,7 +321,7 @@ test('compose.mjs --render outputs -14±1 LUFS portrait & -16±1 LUFS landscape 
       },
       scenes: [
         { id: 'S01', from: 0, to: 2.5, mode: 'speaker' },
-        { id: 'S02', from: 2.5, to: 5.0, mode: 'chapter-lead', template: 'chapterLead', showFrom: 2.6, typeEnd: 3.3, tag: '#1', title: '测试混音' },
+        { id: 'S02', from: 2.5, to: 5.0, mode: 'speaker', template: 'cornerNote', badge: '#1', notes: ['测试混音'] },
       ],
     }));
 
@@ -398,7 +391,7 @@ test('compose.mjs --render outputs -14±1 LUFS portrait & -16±1 LUFS landscape 
     const epLandscape = join(dir, 'ep-landscape.json');
     writeFileSync(epLandscape, JSON.stringify({
       title: 'Landscape Mix Test',
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
       orientation: 'landscape',
       video: 'talk.mp4',
       fps: 15,
@@ -593,12 +586,12 @@ test('renderEpisodeAudioMix keeps BGM audible near target voiceTargetLufs + bgmU
   }
 });
 
-test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and editorial-zine landscape BGM+SFX work cleanly', () => {
-  const ez = loadTheme('editorial-zine').theme;
-  const lsCfg = resolveAudioConfig({ theme: 'editorial-zine', orientation: 'landscape' }, ez, 'landscape').config;
+test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and framed-ip landscape BGM+SFX work cleanly', () => {
+  const fip = loadTheme('framed-ip').theme;
+  const lsCfg = resolveAudioConfig({ theme: 'framed-ip', orientation: 'landscape' }, fip, 'landscape').config;
   assert.equal(lsCfg.bgm, 'focus-tech/lofi-rhodes-boombap-86bpm');
   assert.equal(lsCfg.sfxPack, 'landscape-screencast');
-  assert.equal(lsCfg.sfxDensity, 'normal');
+  assert.equal(lsCfg.sfxDensity, 'minimal');
   assert.equal(lsCfg.targetLufs, -16);
   assert.equal(lsCfg.bgmUnderVoiceDb, -16.5);
 
@@ -621,7 +614,6 @@ test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and edi
     }
     writeFileSync(catPath, JSON.stringify(cat, null, 2));
 
-    const fip = loadTheme('framed-ip').theme;
     const epPortrait = {
       theme: 'framed-ip',
       audio: { libraryDir: libDir, bgmEnterAt: 1.9 },
@@ -644,18 +636,18 @@ test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and edi
     assert.ok(marker.gainDb > 0, `quiet -33.2 LUFS marker-highlight should receive positive LUFS compensation, got ${marker.gainDb}`);
 
     const epLandscape = {
-      theme: 'editorial-zine',
+      theme: 'framed-ip',
       orientation: 'landscape',
-      audio: { libraryDir: libDir },
+      audio: { libraryDir: libDir, sfxDensity: 'normal' },
       scenes: [
         { id: 'S01', from: 0, to: 4, mode: 'chapter-lead', template: 'chapterLead', showFrom: 0.2, tag: '#1', title: '开场' },
         { id: 'S02', from: 4, to: 10, mode: 'broll-pip', pip: 'right', template: 'ruleSlip', cues: { highlightAt: 6.0 } },
         { id: 'S03', from: 10, to: 16, mode: 'speaker', template: 'cornerNote', badge: '要点', notes: ['先跑通'] },
       ],
     };
-    const lVal = validateEpisodeAudio(epLandscape, { themeJson: ez, orientation: 'landscape', epDir: dir, duration: 16 });
+    const lVal = validateEpisodeAudio(epLandscape, { themeJson: fip, orientation: 'landscape', epDir: dir, duration: 16 });
     assert.deepEqual(lVal.errors, []);
-    assert.ok(lVal.plan.bgmId, 'editorial-zine landscape should resolve default BGM');
+    assert.ok(lVal.plan.bgmId, 'framed-ip landscape should resolve default BGM');
     assert.ok(lVal.plan.events.some(e => e.id === 'paper-desk/tape-tear-soft'));
     assert.ok(lVal.plan.events.some(e => e.id === 'paper-desk/marker-highlight'));
   } finally {

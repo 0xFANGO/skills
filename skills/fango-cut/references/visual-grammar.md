@@ -15,10 +15,9 @@ Engineering rules for talking-head and screencast video composition in `fango-cu
 3. **Fonts & subtitle avoidance**: Prefer local `Hannotate SC` on macOS (extracted at runtime into `~/.cache/fango-fonts/hannotate/`, never committed to Git) and fall back to SIL OFL rounded fonts on Linux/CI. Automatically hide regular bottom subtitles during full-screen kinetic text scenes, and anchor subtitles to the lower viewport during `splitStage`.
 4. **Auto-reframing & selective beauty finishing**: On macOS, Apple Vision (`VNDetectFaceRectanglesRequest`) estimates the speaker's crown from the detected face box, keeps target headroom (default `6.8%`) while cropping ceiling fixtures, and guards chin framing in `splitStage` lower windows (centering vertically on the face if face height exceeds the lower crop height). `framed-ip` defaults to subtle beauty (`beauty: "natural"`, anchoring black levels `0/0`, `0.11/0.102`) for raw unretouched camera footage; when the source footage already has sufficient in-camera or app beauty smoothing, set `beauty: "off"` (or `--no-beauty`) to skip redundant smoothing and preserve facial detail. Optional `backgroundBokeh` softens room clutter behind the speaker.
 
-## 3. Editorial Palette Discipline
+## 3. Palette Discipline (`framed-ip` Y1–Y8)
 
-- **`warm-grid`**: Warm oat paper `#EAE3DA`, cream cards `#FFFBF8`, charcoal ink `#231F1C`, and a single warm accent `#E87A30`.
-- **`editorial-zine`**: Warm uncoated paper `#EFEAE0` with subtle SVG `fractalNoise` texture (no engineering grid), off-white cards `#FBF9F4`, charcoal ink `#1B1A18`, and vermilion accent `#B53B27` (plus muted green `#255F41` for positive/negative contrast).
+- Choose one of the 8 built-in `framed-ip` palettes (`Y1` `mustard-cobalt`, `Y2` `ice-blue`, `Y3` `pistachio`, `Y4` `apricot`, `Y5` `periwinkle`, `Y6` `butter-lemon`, `Y7` `oat-milk`, `Y8` `washed-denim`) per episode and keep all cards on its warm paper surface (`#FFFDF8`–`#FFFFFF`).
 - Keep every frame within 2–3 dominant tones; avoid neon gradients and multi-color clutter.
 
 ## 4. Opening Rules & Optional Key-Point Card

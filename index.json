@@ -7,7 +7,7 @@
     {
       "name": "fango-cut",
       "path": "skills/fango-cut",
-      "summary": "Edit talking-head and screencast videos end-to-end with HyperFrames, Whisper, custom-font subtitles, 21 themes, and FFmpeg.",
+      "summary": "Edit 9:16 talking-head and 16:9 screencast videos end-to-end with framed-ip, HyperFrames, Whisper, custom-font subtitles, mouth-noise cleanup, and FFmpeg.",
       "install": "npx skills add 0xFANGO/skills --skill fango-cut",
       "setup": "npm --prefix .agents/skills/fango-cut install"
     },

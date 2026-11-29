@@ -134,7 +134,7 @@ function defaultPackForTheme(themeJson, orientation) {
   if (orientation === 'landscape') return 'landscape-screencast';
   if (themeJson?.id === 'framed-ip') return 'framed-editorial';
   if (themeJson?.id === 'warm-grid') return 'warm-minimal';
-  return 'zine-foley';
+  return 'framed-editorial';
 }
 
 export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portrait', { epDir = process.cwd() } = {}) {
@@ -330,7 +330,7 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
       if (sc.sfxReplace === true) continue;
     }
 
-    // Opening keyPoints card (warm-grid floatVisual overlaid on S01)
+    // Opening keyPoints card (floatVisual overlaid on S01)
     if (i === 0 && sc.opening?.card && typeof sc.opening.card.from === 'number') {
       pushEv('ui-tech/ui-pop-warm', sc.opening.card.from, {
         sceneId: scId,
@@ -610,7 +610,7 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
       } else if (sc.mode === 'broll-full' || ['gridConcept', 'gridFlow', 'gridStack', 'gridNote', 'gridQuote'].includes(sc.template)) {
         pushEv('transition/soft-whoosh-short', sc.from, {
           sceneId: scId,
-          reason: 'warm-grid-enter',
+          reason: 'diagram-card-enter',
           priority: 3,
           gainOffsetDb: -1.5,
         });

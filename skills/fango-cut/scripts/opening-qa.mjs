@@ -52,8 +52,8 @@ export function openingErrors(episode, dir) {
   }
 
   const card = opening.card;
-  if (card?.theme !== 'warm-grid' || card.template !== 'floatVisual') {
-    errors.push('opening.card 需要 warm-grid 的 floatVisual 局部浮卡');
+  if (card?.template !== 'floatVisual' || (card.theme && !['framed-ip', 'warm-grid'].includes(card.theme))) {
+    errors.push('opening.card 需要 floatVisual 局部浮卡');
     return errors;
   }
   if (!Number.isFinite(card.from) || !Number.isFinite(card.to) ||

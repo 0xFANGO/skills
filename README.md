@@ -55,17 +55,16 @@ npx skills update
 
 | What you want to do | Skill | Install | Docs |
 |---|---|---|---|
-| Edit 9:16 talking-head or 16:9 screencast videos end-to-end (ASR, mouth-noise cleanup, 21 themes, smart subtitles, audio mix, MP4/SRT render) | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [Guide & Showcase](docs/fango-cut.md) · [中文](docs/fango-cut.zh-CN.md) · [21 Themes](docs/fango-cut-themes.md) |
+| Edit 9:16 talking-head or 16:9 screencast videos end-to-end (ASR, mouth-noise cleanup, `framed-ip` chassis, UI spotlighting, smart subtitles, audio mix, MP4/SRT render) | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [Guide & Showcase](docs/fango-cut.md) · [中文](docs/fango-cut.zh-CN.md) |
 | Audit and polish an open-source repository as a first-time visitor (README, API, CI, releases, community files, slop check) | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [README](skills/open-source-polish/README.md) · [Checklist](skills/open-source-polish/references/checklist.md) |
 
 ### About `fango-cut`
 
-`fango-cut` turns raw **9:16 talking-head footage** or **16:9 software screencasts** into publish-ready `.mp4` + `.srt` files via declarative JSON, HyperFrames, Whisper, and FFmpeg—covering portrait framing & background bokeh, breath/mouth-noise cleanup, 16:9 UI spotlighting & locked webcam PiP, custom-font subtitles, 21 built-in motion themes, and EBU R128 loudness normalization.
+`fango-cut` turns raw **9:16 talking-head footage** or **16:9 software screencasts** into publish-ready `.mp4` + `.srt` files via declarative JSON, HyperFrames, Whisper, and FFmpeg—combining our `framed-ip` portrait chassis (8 palettes, 9 layout beats, Apple Vision reframing & bokeh), 16:9 semantic UI spotlighting with locked webcam PiP, mouth-noise DSP cleanup, custom-font subtitles, and EBU R128 loudness normalization.
 
 - Full capability breakdown, **portrait & landscape before/after comparisons**, and setup guide: **[`docs/fango-cut.md`](docs/fango-cut.md)** ([简体中文](docs/fango-cut.zh-CN.md))
-- Visual preview gallery for all 21 built-in themes: **[`docs/fango-cut-themes.md`](docs/fango-cut-themes.md)**
 
-> Showcase media (`assets/`) and long-form guides (`docs/`) live outside `skills/` so installing a skill only downloads lightweight runtime files (~1.8 MB for `fango-cut`, zero preview GIF bloat).
+> Showcase media (`assets/`) and long-form guides (`docs/`) live outside `skills/` so installing `fango-cut` only downloads lightweight runtime files (< 1 MB, zero preview GIF bloat).
 
 ---
 

@@ -4,13 +4,13 @@
 
 English · [简体中文](fango-cut.zh-CN.md) · [← 0xFANGO/skills](../README.md)
 
-`fango-cut` is an end-to-end agent video editing skill covering **9:16 portrait talking-head videos**, **16:9 landscape software screencasts**, and **21 deterministic HTML/Canvas motion themes**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and broadcast-standard loudness—no manual timeline dragging required.
+`fango-cut` is an end-to-end agent video editing skill focused on two production pipelines: **9:16 portrait talking-head videos** and **16:9 landscape software screencasts**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and broadcast-standard loudness—no manual timeline dragging required.
 
 ---
 
 ## Before & After Showcase: Portrait & Landscape
 
-### 1. Portrait 9:16 — One-Command Talking-Head Editing
+### 1. Portrait 9:16 — One-Command Talking-Head Editing (`framed-ip`)
 
 Feed `fango-cut` raw phone/camera talking-head footage (left) and render a finished, publish-ready cut with `.srt` subtitles (right):
 
@@ -20,8 +20,8 @@ Feed `fango-cut` raw phone/camera talking-head footage (left) and render a finis
 
 From a `2:43` unedited recording to a `2:24` finished episode in one declarative pass:
 
-- **Portrait framing & studio bezel**: Apple Vision golden-ratio face reframing and portrait segmentation replace cluttered room backgrounds with warm studio bokeh, framed inside a high-contrast editorial bezel with a customizable progress bar. Built-in selective beauty skips double-smoothing when source footage is already camera-retouched.
-- **Pacing & declarative layout switches**: automatic silence/breath tightening (`2:43 -> 2:24`) paired with semantic beat templates (`tiltAside`, `cornerNote`, `splitStage`, `frostedBeat`) that stay strictly inside mobile platform safe areas.
+- **Portrait framing & studio bezel**: Apple Vision golden-ratio face reframing and portrait segmentation replace cluttered room backgrounds with warm studio bokeh, framed inside a high-contrast editorial bezel with 8 curated palettes (`Y1`–`Y8`) and a customizable progress bar. Built-in selective beauty skips double-smoothing when source footage is already camera-retouched (`--no-beauty`).
+- **Pacing & 9 declarative layout beats**: automatic silence/breath tightening (`2:43 -> 2:24`) paired with semantic beat templates (`cornerNote`, `cornerChars`, `tiltAside`, `splitStage`, `splitWipe`, `frostedBeat`, `circleAvatar`, `framePullback`, `irisSignoff`) plus clean diagram cards (`gridFlow`, `gridStack`, `gridNote`) that stay strictly inside mobile platform safe areas.
 - **Word-timed custom subtitles**: local `whisper.cpp` word alignment, semantic line breaks, and automatic collision avoidance around cards and overlays.
 - **Mouth-noise cleanup & editorial audio mix**: DSP room-tone replacement for lip-smacks/swallows, vocal-pocket EQ, sidechain BGM ducking, and two-pass EBU R128 loudness normalization (`-14 LUFS` portrait).
 
@@ -40,16 +40,6 @@ Built specifically to fix unreadable text, cluttered menus, and jarring zoom fat
 - **Locked rounded webcam PiP**: extracts the raw corner webcam into a crisp, locked rounded PiP card that never gets zoomed, clipped, or dimmed during spotlight passes, while seamlessly inpainting the original footprint.
 - **Chapter pills & landscape loudness**: automatically surfaces top-left chapter badges alongside custom-font subtitles and two-pass `-16 LUFS` normalization tuned for YouTube and Bilibili.
 
-### 3. 21 Built-In HTML/Canvas Motion & Diagram Themes
-
-When a talking-head video or walkthrough needs an animated diagram, comparison card, or visual cutaway, `fango-cut` ships 21 themes (3 core video chassis + 18 motion graphics and diagram themes) rendered deterministically via [HyperFrames](https://github.com/heygen-com/hyperframes):
-
-| Living Screencast | Swiss Motion | Paper Popup |
-|---|---|---|
-| <img src="../assets/fango-cut/previews/living-screencast.gif" alt="living-screencast preview" width="260" /> | <img src="../assets/fango-cut/previews/swiss-motion.gif" alt="swiss-motion preview" width="260" /> | <img src="../assets/fango-cut/previews/paper-popup.gif" alt="paper-popup preview" width="260" /> |
-
-Browse all 21 themes, selection guidelines, and live GIF previews in [`docs/fango-cut-themes.md`](fango-cut-themes.md).
-
 ---
 
 ## Full Capability Overview
@@ -60,10 +50,10 @@ Browse all 21 themes, selection guidelines, and live GIF previews in [`docs/fang
 |---|---|---|
 | **1. Speech transcription & term fixes** | Word-level timing and domain terminology accuracy | [`scripts/transcribe.mjs`](../skills/fango-cut/scripts/transcribe.mjs) (`whisper.cpp` / ElevenLabs) + `fixes.json` dictionary |
 | **2. Vocal cleanup & breath cutting** | Strips lip-smacks/swallows and tightens dead pauses | [`scripts/clean-mouth-noise.py`](../skills/fango-cut/scripts/clean-mouth-noise.py) (sampled room-tone + 30ms cosine crossfades; `audio-clean` & `breath-cut`) |
-| **3. Portrait talking-head direction** | Face reframing, bokeh cutout, platform safe zones, beat layouts | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
+| **3. Portrait talking-head direction** | Face reframing, bokeh cutout, 8 palettes & 9 beat layouts, safe zones | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
 | **4. 16:9 screencast semantic focus** | Chrome cropping, UI spotlights, locked webcam PiP, chapter pills | [`scripts/screencast-focus.py`](../skills/fango-cut/scripts/screencast-focus.py) (deterministic OpenCV + Pillow compositor) |
 | **5. Custom-font smart subtitles** | Semantic line alignment, PiP/card avoidance, light/dark switching | [`scripts/subtitles.mjs`](../skills/fango-cut/scripts/subtitles.mjs) (3 presets; MP4 burn-in, ProRes 4444 alpha MOV, SRT) |
-| **6. Automated QA, audio mix & render** | DOM contrast/overlap checks, license QA, EBU R128 loudness | [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) (Playwright QA + contact sheets) + [`scripts/audio-mix.mjs`](../skills/fango-cut/scripts/audio-mix.mjs) |
+| **6. Automated QA, audio mix & render** | DOM contrast/overlap checks, license QA, EBU R128 loudness, custom HTML scenes | [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) (Playwright QA + contact sheets) + [`scripts/audio-mix.mjs`](../skills/fango-cut/scripts/audio-mix.mjs) + [`scripts/render-anim.mjs`](../skills/fango-cut/scripts/render-anim.mjs) |
 
 ### Three-Gate Quality Workflow
 
@@ -106,10 +96,12 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "Ship one thing cle
 node "$SKILL/scripts/compose.mjs" "output/Ship one thing cleanly/_work/episode.json" --check
 
 # 3. Inspect a visual contact sheet with real footage + subtitles
-node "$SKILL/scripts/compose.mjs" "output/Ship one thing cleanly/_work/episode.json"   --sheet "output/Ship one thing cleanly/_work/sheet.jpg"
+node "$SKILL/scripts/compose.mjs" "output/Ship one thing cleanly/_work/episode.json" \
+  --sheet "output/Ship one thing cleanly/_work/sheet.jpg"
 
 # 4. Fast audio mix preview + final MP4 & SRT render
-node "$SKILL/scripts/compose.mjs" "output/Ship one thing cleanly/_work/episode.json"   --audio-preview "output/Ship one thing cleanly/_work/audio-preview.mp3"
+node "$SKILL/scripts/compose.mjs" "output/Ship one thing cleanly/_work/episode.json" \
+  --audio-preview "output/Ship one thing cleanly/_work/audio-preview.mp3"
 node "$SKILL/scripts/compose.mjs" "output/Ship one thing cleanly/_work/episode.json" --render
 ```
 
@@ -125,6 +117,9 @@ python3 "$SKILL/scripts/clean-mouth-noise.py" --input raw.mp4 --output clean.mp4
 
 # 16:9 screencast semantic focus compositor
 python3 "$SKILL/scripts/screencast-focus.py" --spec shots.json --output screencast_final.mp4
+
+# Render any custom deterministic window.render(t) HTML/Canvas scene
+node "$SKILL/scripts/render-anim.mjs" custom-scene.html --out clip.mp4
 ```
 
 ---
@@ -161,13 +156,13 @@ Drop a `.fango-cut.json` file in your project root to route renders straight int
 
 Set `"sticker": false` and `"avatar": false` (or pass `--no-mascot`) to hide the built-in demo mascot, or `"beauty": "off"` when your camera/app already applies beauty smoothing. Configuration precedence: CLI flags > `FANGO_CUT_*` environment variables > `.fango-cut.json` > defaults.
 
-> **Demo mascot & derivative use**: All scripts, 21 themes, frame layouts, and progress-bar code are MIT-licensed and free to fork, remix, or use commercially. The bundled `framed-ip` mascot and avatar (`themes/framed-ip/assets/`) are 0xFANGO's personal IP artwork included only so first-run demos work out of the box—before publishing or remixing, swap in your own mascot/logo via `.fango-cut.json` or disable them with `--no-mascot` (`"sticker": false`, `"avatar": false`) for a clean text-only progress bar.
+> **Demo mascot & derivative use**: All scripts, frame layouts, templates, and progress-bar code are MIT-licensed and free to fork, remix, or use commercially. The bundled `framed-ip` mascot and avatar (`themes/framed-ip/assets/`) are 0xFANGO's personal IP artwork included only so first-run demos work out of the box—before publishing or remixing, swap in your own mascot/logo via `.fango-cut.json` or disable them with `--no-mascot` (`"sticker": false`, `"avatar": false`) for a clean text-only progress bar.
 
 ---
 
 ## Scope & Limits
 
-- Requires local FFmpeg and Node.js 22+. Apple Vision auto-reframing and portrait cutout run on macOS; Linux and Windows run all HTML/Canvas themes, subtitles, 16:9 screencast focus, audio mixing, and rendering without Vision cutout.
+- Requires local FFmpeg and Node.js 22+. Apple Vision auto-reframing and portrait cutout run on macOS; Linux and Windows run all HTML template renders, subtitles, 16:9 screencast focus, audio mixing, and rendering without Vision cutout.
 - Built for automated talking-head, screencast, and explainer editing—not a replacement for multi-track nonlinear color grading or complex keyframe VFX.
 - Does not bundle copyrighted fonts, music, or SFX. Point `FANGO_CUT_AUDIO_LIBRARY` or `.fango-cut.json` to your own commercial-safe audio catalog (`CC0-1.0`, `Apache-2.0`, `MIT`, or verified royalty-free; `CC-BY-NC` is automatically blocked).
 
@@ -184,7 +179,6 @@ Set `"sticker": false` and `"avatar": false` (or pass `--no-mascot`) to hide the
 - **[OpenCV](https://opencv.org/)**, **[SciPy](https://scipy.org/)**, **[NumPy](https://numpy.org/)**, and **[Pillow](https://python-pillow.org/)** — screencast semantic focus and mouth-noise DSP cleanup.
 - **Apple Vision & CoreImage** — macOS face framing and portrait segmentation.
 - **Open-Source CJK & Mono Fonts (SIL OFL 1.1)** — [Noto CJK](https://github.com/notofonts/noto-cjk), [Resource Han Rounded](https://github.com/CyanoHao/Resource-Han-Rounded), [LXGW Marker Gothic](https://github.com/lxgw/LxgwMarkerGothic), and [Maple Mono](https://github.com/subframe7536/maple-font).
-- **[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar)** — editorial pacing and physical-media visual inspiration for video direction (all rules and code in this repository are authored independently).
 
 ## Tests
 

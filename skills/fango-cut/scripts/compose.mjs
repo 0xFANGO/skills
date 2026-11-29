@@ -255,10 +255,7 @@ export function shouldProbePortraitFace(episode, themePack) {
 }
 
 export function resolveDefaultThemeId(episode, orientation = 'portrait') {
-  if (episode?.theme) return episode.theme;
-  if (orientation === 'landscape') return 'editorial-zine';
-  if (episode?.scenes?.[0]?.opening) return 'editorial-zine';
-  return 'framed-ip';
+  return episode?.theme || 'framed-ip';
 }
 
 export function loadTheme(themeId = 'framed-ip') {
@@ -266,10 +263,7 @@ export function loadTheme(themeId = 'framed-ip') {
   const jsonPath = join(themeDir, 'theme.json');
   if (!existsSync(jsonPath)) throw new Error(`Theme not found: ${themeId} (${jsonPath})`);
   const theme = JSON.parse(readFileSync(jsonPath, 'utf8'));
-  const rawScenes = readFileSync(join(themeDir, 'scenes.js'), 'utf8');
-  const scenesJs = rawScenes.includes("from '../warm-grid/scenes.js'")
-    ? readFileSync(join(SKILL_DIR, 'themes', 'warm-grid', 'scenes.js'), 'utf8')
-    : rawScenes;
+  const scenesJs = readFileSync(join(themeDir, 'scenes.js'), 'utf8');
   return {
     theme,
     themeDir,
@@ -523,7 +517,7 @@ async function writeEpisodeStage(project, previewSamples = []) {
   const settings = {
     themeJson: themePack.theme,
     scenesJs: themePack.scenesJs,
-    openingScenesJs: themePack.theme.id === 'warm-grid' ? null : loadTheme('warm-grid').scenesJs,
+    openingScenesJs: readFileSync(join(SKILL_DIR, 'templates/opening-card.js'), 'utf8'),
     episode: {
       title: episode.title || '',
       coverTitle: episode.coverTitle || '',
@@ -550,11 +544,11 @@ async function writeEpisodeStage(project, previewSamples = []) {
         .map(img => img.decode()));
     };
   </script>`;
-  const floatCss = readFileSync(join(SKILL_DIR, 'themes/warm-grid/float-visual.css'), 'utf8');
+  const floatCss = readFileSync(join(SKILL_DIR, 'templates/float-visual.css'), 'utf8');
   const html = readFileSync(STAGE_HTML, 'utf8')
     .replace('/* FANGO_FONTS */', () => collectFontsCss(projectDir))
     .replace('/* FANGO_THEME */', () => themePack.themeCss)
-    .replace('<link rel="stylesheet" href="../themes/warm-grid/float-visual.css" />', () => `<style>${floatCss}</style>`)
+    .replace('<link rel="stylesheet" href="./float-visual.css" />', () => `<style>${floatCss}</style>`)
     .replace('</body>', () => init + '</body>');
   await writeProject({
     projectDir, html, width: canvas.width, height: canvas.height, fps, duration,

@@ -55,17 +55,16 @@ npx skills update
 
 | 你想做什么 | Skill | 安装命令 | 文档 |
 |---|---|---|---|
-| 竖版口播与横版 16:9 录屏全流程剪辑（Whisper 转写、去口腔杂音、21 套主题动效、避让字幕、混音响度归一、导出 MP4/SRT） | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [完整说明与效果对比](docs/fango-cut.zh-CN.md) · [English](docs/fango-cut.md) · [21 套主题画廊](docs/fango-cut-themes.md) |
+| 竖版口播与横版 16:9 录屏全流程剪辑（Whisper 转写、去口腔杂音、`framed-ip` 画框底盘、录屏聚光、避让字幕、混音响度归一、导出 MP4/SRT） | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [完整说明与效果对比](docs/fango-cut.zh-CN.md) · [English](docs/fango-cut.md) |
 | 以首次访客视角检查并打磨开源仓库（README、API、CI、发版、社区文件与质量自检） | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [说明](skills/open-source-polish/README.md) · [检查清单](skills/open-source-polish/references/checklist.md) |
 
 ### 认识 `fango-cut`
 
-`fango-cut` 是一套面向 AI Agent 的全流程视频剪辑技能，覆盖**竖版 9:16 口播**与**横版 16:9 实机录屏**两条产线。它基于声明式 JSON、HyperFrames、Whisper 和 FFmpeg，把人脸黄金构图、人像虚化包装、气口与口腔杂音清理、录屏输入区聚光、锁定圆角画中画、定制字体避让字幕、21 套内置动效主题，以及 EBU R128 响度混音串成一条可复现的流水线，全程不用手动拉时间轴。
+`fango-cut` 是一套面向 AI Agent 的全流程视频剪辑技能，聚焦**竖版 9:16 口播**与**横版 16:9 实机录屏**两条高频产线。它基于声明式 JSON、HyperFrames、Whisper 和 FFmpeg，把 `framed-ip` 画框底盘（8 套配色与 9 种镜头版式）、人脸黄金构图与背景虚化、气口与口腔杂音清理、录屏输入区聚光与锁定圆角画中画、定制字体避让字幕，以及 EBU R128 响度混音串成一条可复现的流水线，全程不用手动拉时间轴。
 
 - 完整能力说明、**横版与竖版前后对比动图**及快速上手：**[`docs/fango-cut.zh-CN.md`](docs/fango-cut.zh-CN.md)**（[English](docs/fango-cut.md)）
-- 全部 21 套内置动效与图解主题预览：**[`docs/fango-cut-themes.md`](docs/fango-cut-themes.md)**
 
-> 展示动图（`assets/`）与长文档（`docs/`）均存放在 `skills/` 目录之外，安装 `fango-cut` 时只下载轻量运行文件（约 1.8 MB），不会把演示动图带进你的本地项目。
+> 展示动图（`assets/`）与长文档（`docs/`）均存放在 `skills/` 目录之外，安装 `fango-cut` 时只下载轻量运行文件（不到 1 MB），不会把演示动图带进你的本地项目。
 
 ---
 

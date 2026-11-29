@@ -25,8 +25,8 @@ SOFTWARE.
 Artwork Notice
 
 The creator mascot artwork and showcase media (`assets/fango-mascot.png`,
-`assets/fango-cut-before-after.gif`,
-`assets/fango-cut-landscape-before-after.gif`,
+`assets/fango-cut/before-after-portrait.gif`,
+`assets/fango-cut/before-after-landscape.gif`,
 `skills/fango-cut/themes/framed-ip/assets/fango-sticker.png`, and
 `skills/fango-cut/themes/framed-ip/assets/fango-avatar.jpg`) are copyright
 (c) 0xFANGO and are included solely for repository showcase and default demo

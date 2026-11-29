@@ -1,5 +1,7 @@
 # fango-cut 主题画廊（21 套内置主题 · 全 15 品类覆盖）
 
+> Visual GIF previews for all 21 themes live outside the installable skill directory to keep installs lightweight: https://github.com/0xFANGO/skills/blob/main/docs/fango-cut-themes.md
+
 `fango-cut` 目前内置 **21 套主题**：3 套基础底盘主题（`framed-ip`、`editorial-zine`、`warm-grid`）+ **8 套原理/图解动画主题** + **10 套 Character / IP 全品类动画主题**（完整覆盖 15 个视觉品类）。
 
 所有主题均同时支持 **9:16 竖屏口播** 与 **16:9 横屏录制（`1920×1080` / `1280×720`）**：
@@ -36,12 +38,6 @@
 
 ---
 
-## 真人口播实贴效果（`warm-grid` 浮卡 + `ipad-sketch` 动画）
-
-> 直接贴入真人口播上半屏空白区的成片效果（9:16 竖屏）；横屏录屏中可直接全屏切入或画中画叠入。
-
-<img src="docs/previews/ipad-sketch-on-aroll.gif" width="320" alt="ipad-sketch-on-aroll" />
-
 ---
 
 ## 一、Character / IP 全品类动画主题（16:9 横屏原生 · 均支持 1920×1080 导出与 9:16 声明式卡片）
@@ -52,61 +48,41 @@
 - **演示**：单 Agent 过载冒烟 → Fango 无语 `一_一` 打响指拆分成 3 专职 Bot → 开心 `^ ^` 喝冰美式
 - **源码**：[`themes/cel-anime/demo.html`](themes/cel-anime/demo.html)
 
-<img src="docs/previews/cel-anime.gif" width="600" alt="cel-anime" />
-
 ### 2. `pixel-rpg` — 16-bit 像素 RPG（`09 Games`）
 - **演示**：真 `320×180 ×4` 像素 Fango + 36×36 像素头像，`git commit` 水晶存档与 `-999 HP` 一键回档
 - **源码**：[`themes/pixel-rpg/demo.html`](themes/pixel-rpg/demo.html)
-
-<img src="docs/previews/pixel-rpg.gif" width="600" alt="pixel-rpg" />
 
 ### 3. `crayon-book` — 暖色绘本水粉（`02 Painting & Illustration`）
 - **演示**：Fango 与 **二狗** 一起发问，Bot 冲向 `RAG 书架` 抽出发光金页点亮金色 `✓`
 - **源码**：[`themes/crayon-book/demo.html`](themes/crayon-book/demo.html)
 
-<img src="docs/previews/crayon-book.gif" width="600" alt="crayon-book" />
-
 ### 4. `swiss-motion` — 国际瑞士网格（`06 Graphic & Type`）
 - **演示**：Fango 推着瑞士红刮刀把满屏灰色废话扫出画面，对齐 `01 角色 / 02 目标 / 03 边界`
 - **源码**：[`themes/swiss-motion/demo.html`](themes/swiss-motion/demo.html)
-
-<img src="docs/previews/swiss-motion.gif" width="600" alt="swiss-motion" />
 
 ### 5. `paper-lantern` — 背光纸雕光盒（`04 Traditional Crafts`）
 - **演示**：狂躁折线依次穿过 `输入 / 规则 / 权限 / 校验` 四层纸雕拱门逐渐平缓，照亮发光眼镜剪影 Fango
 - **源码**：[`themes/paper-lantern/demo.html`](themes/paper-lantern/demo.html)
 
-<img src="docs/previews/paper-lantern.gif" width="600" alt="paper-lantern" />
-
 ### 6. `ascii-crt` — 曲面荧光 CRT（`10 Film & Tape`）
 - **演示**：`LOOP!` 狂烧 Token 触发红警，荧光线稿 Fango 猛拍 `CTRL+C` 键帽碎裂回绿
 - **源码**：[`themes/ascii-crt/demo.html`](themes/ascii-crt/demo.html)
-
-<img src="docs/previews/ascii-crt.gif" width="600" alt="ascii-crt" />
 
 ### 7. `circuit-board` — 祖母绿电路板（`12 Light & Lines`）
 - **演示**：Fango 接 1 根金线入 `MCP` 芯片，45° 铜线光脉瞬间点亮 `文件 / 网页 / 数据 / 日历` 并回传绿光
 - **源码**：[`themes/circuit-board/demo.html`](themes/circuit-board/demo.html)
 
-<img src="docs/previews/circuit-board.gif" width="600" alt="circuit-board" />
-
 ### 8. `paper-popup` — 3D 立体书（`13 3D & Miniature`）
 - **演示**：橡木桌翻开硬壳立体书，依次折起 `01 画草图` → `02 AI 拼装` → `03 一键跑通` 撒纸屑
 - **源码**：[`themes/paper-popup/demo.html`](themes/paper-popup/demo.html)
-
-<img src="docs/previews/paper-popup.gif" width="600" alt="paper-popup" />
 
 ### 9. `split-compare` — 纪录片分屏对比（`01 Edit & Documentary`）
 - **演示**：左红乱线 `68% 返工率` vs 右绿三步流 `12%`，居中 Fango 先朝左 `一_一`，再转右 `^ ^` 端冰美式
 - **源码**：[`themes/split-compare/demo.html`](themes/split-compare/demo.html)
 
-<img src="docs/previews/split-compare.gif" width="600" alt="split-compare" />
-
 ### 10. `pip-simulation` — 并发小人仿真（`15 Data & Maps`）
 - **演示**：上方 1 车道小人堵车冒汗 vs Fango 拨动 `1 → 3` 开关打开 `wt-1/2/3` 三车道并行提速 `2.6×`
 - **源码**：[`themes/pip-simulation/demo.html`](themes/pip-simulation/demo.html)
-
-<img src="docs/previews/pip-simulation.gif" width="600" alt="pip-simulation" />
 
 ---
 
@@ -115,27 +91,17 @@
 ### 11. `sketchnote` — 视觉笔记
 - **源码**：[`themes/sketchnote/demo.html`](themes/sketchnote/demo.html)
 
-<img src="docs/previews/sketchnote.gif" width="320" alt="sketchnote" />
-
 ### 12. `assembly-line-diagram` — 流水线图解
 - **源码**：[`themes/assembly-line-diagram/demo.html`](themes/assembly-line-diagram/demo.html)
-
-<img src="docs/previews/assembly-line-diagram.gif" width="320" alt="assembly-line-diagram" />
 
 ### 13. `instruction-manual` — 宜家说明书
 - **源码**：[`themes/instruction-manual/demo.html`](themes/instruction-manual/demo.html)
 
-<img src="docs/previews/instruction-manual.gif" width="320" alt="instruction-manual" />
-
 ### 14. `briefing-board` — 工程简报白板
 - **源码**：[`themes/briefing-board/demo.html`](themes/briefing-board/demo.html)
 
-<img src="docs/previews/briefing-board.gif" width="320" alt="briefing-board" />
-
 ### 15. `risograph` — 孔版套印印刷
 - **源码**：[`themes/risograph/demo.html`](themes/risograph/demo.html)
-
-<img src="docs/previews/risograph.gif" width="320" alt="risograph" />
 
 ---
 
@@ -144,17 +110,11 @@
 ### 16. `ipad-sketch` — 平板速写
 - **源码**：[`themes/ipad-sketch/demo.html`](themes/ipad-sketch/demo.html)
 
-<img src="docs/previews/ipad-sketch.gif" width="540" alt="ipad-sketch" />
-
 ### 17. `living-screencast` — 活体录屏
 - **源码**：[`themes/living-screencast/demo.html`](themes/living-screencast/demo.html)
 
-<img src="docs/previews/living-screencast.gif" width="540" alt="living-screencast" />
-
 ### 18. `iso-infographic` — 等距积木图解
 - **源码**：[`themes/iso-infographic/demo.html`](themes/iso-infographic/demo.html)
-
-<img src="docs/previews/iso-infographic.gif" width="540" alt="iso-infographic" />
 
 ---
 

@@ -2,7 +2,7 @@
 
 > 把口播原片和 16:9 实机录屏交给 AI Agent，用声明式 JSON、HyperFrames、Whisper 和 FFmpeg 直接产出可发布的成片与字幕。
 
-[English](README.md) · 简体中文 · [← 0xFANGO/skills](../../README.zh-CN.md)
+[English](fango-cut.md) · 简体中文 · [← 0xFANGO/skills](../README.zh-CN.md)
 
 `fango-cut` 是一套端到端的视频剪辑 Skill，覆盖**竖版 9:16 口播**与**横版 16:9 实机录屏**两条主产线，同时自带 **21 套 HTML/Canvas 动效与图解主题**。你把原片交给 Agent，从语音转写、人声清理，到人像包装、录屏聚焦与避让字幕，再到质量自检和响度混音，整套流程都按声明式工程自动跑完，不需要在剪辑软件里手动拖时间轴。
 
@@ -15,7 +15,7 @@
 把一段手机直出的口播原片（左）交给 `fango-cut`，自动产出可直接发布的成片和 `.srt` 字幕（右）：
 
 <p align="center">
-  <img src="../../assets/fango-cut-before-after.gif" alt="竖版 9:16 口播原片与 fango-cut 成片对比" width="600" />
+  <img src="../assets/fango-cut/before-after-portrait.gif" alt="竖版 9:16 口播原片与 fango-cut 成片对比" width="600" />
 </p>
 
 整条视频从 `2:43` 原始直出精剪到 `2:24` 成片，流水线自动处理了这几件事：
@@ -30,7 +30,7 @@
 把一段未裁切的 16:9 桌面实机录屏（左）交给 `fango-cut`，自动完成画框裁切与操作聚光，同时锁定右下角人像并补齐章节包装（右）：
 
 <p align="center">
-  <img src="../../assets/fango-cut-landscape-before-after.gif" alt="横版 16:9 录屏原片与 fango-cut 语义聚光成片对比" width="840" />
+  <img src="../assets/fango-cut/before-after-landscape.gif" alt="横版 16:9 录屏原片与 fango-cut 语义聚光成片对比" width="840" />
 </p>
 
 面向软件演示和桌面教程，横屏流水线重点处理画面字太小、镜头乱晃和重点发散，自动完成下面四步：
@@ -46,9 +46,9 @@
 
 | Living Screencast | Swiss Motion | Paper Popup |
 |---|---|---|
-| <img src="docs/previews/living-screencast.gif" alt="living-screencast 预览" width="260" /> | <img src="docs/previews/swiss-motion.gif" alt="swiss-motion 预览" width="260" /> | <img src="docs/previews/paper-popup.gif" alt="paper-popup 预览" width="260" /> |
+| <img src="../assets/fango-cut/previews/living-screencast.gif" alt="living-screencast 预览" width="260" /> | <img src="../assets/fango-cut/previews/swiss-motion.gif" alt="swiss-motion 预览" width="260" /> | <img src="../assets/fango-cut/previews/paper-popup.gif" alt="paper-popup 预览" width="260" /> |
 
-全部 21 套主题的适用场景与动图预览见 [`THEMES.md`](THEMES.md)。
+全部 21 套主题的适用场景与动图预览见 [`docs/fango-cut-themes.md`](fango-cut-themes.md)。
 
 ---
 
@@ -58,16 +58,16 @@
 
 | 阶段 | 解决什么问题 | 对应脚本与核心能力 |
 |---|---|---|
-| **1. 语音转写与校对** | 词级时间戳对齐、专业术语纠偏 | [`scripts/transcribe.mjs`](scripts/transcribe.mjs)（本机 `whisper.cpp` 或 ElevenLabs）+ `fixes.json` 词表替换 |
-| **2. 人声清理与气口剪辑** | 去掉口水声/吞咽杂音、收紧冷场停顿 | [`scripts/clean-mouth-noise.py`](scripts/clean-mouth-noise.py)（真实底噪采样 + 30ms 余弦交叉淡化，支持 `audio-clean` 无跳切清理与 `breath-cut` 气口裁剪） |
-| **3. 竖版口播导演与合成** | 黄金构图、背景虚化、版式切换、安全区避让 | [`scripts/init-talking-head.mjs`](scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](scripts/compose.mjs) + [`scripts/cutout.swift`](scripts/cutout.swift) |
-| **4. 横版 16:9 录屏聚焦** | 去桌面杂边、输入区聚光、锁定圆角画中画、章节胶囊 | [`scripts/screencast-focus.py`](scripts/screencast-focus.py)（OpenCV + Pillow 确定性帧级合成） |
-| **5. 定制字体避让字幕** | 语义断句、避开图卡和画中画、浅深底自动反色 | [`scripts/subtitles.mjs`](scripts/subtitles.mjs)（3 套预设，支持 MP4 烧录、ProRes 4444 透明通道 MOV 与 SRT 导出） |
-| **6. 质检、混音与出片** | DOM 对比度/遮挡自检、音效版权拦截、响度归一 | [`scripts/compose.mjs`](scripts/compose.mjs)（Playwright QA + 联系表）+ [`scripts/audio-mix.mjs`](scripts/audio-mix.mjs)（EBU R128） |
+| **1. 语音转写与校对** | 词级时间戳对齐、专业术语纠偏 | [`scripts/transcribe.mjs`](../skills/fango-cut/scripts/transcribe.mjs)（本机 `whisper.cpp` 或 ElevenLabs）+ `fixes.json` 词表替换 |
+| **2. 人声清理与气口剪辑** | 去掉口水声/吞咽杂音、收紧冷场停顿 | [`scripts/clean-mouth-noise.py`](../skills/fango-cut/scripts/clean-mouth-noise.py)（真实底噪采样 + 30ms 余弦交叉淡化，支持 `audio-clean` 无跳切清理与 `breath-cut` 气口裁剪） |
+| **3. 竖版口播导演与合成** | 黄金构图、背景虚化、版式切换、安全区避让 | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
+| **4. 横版 16:9 录屏聚焦** | 去桌面杂边、输入区聚光、锁定圆角画中画、章节胶囊 | [`scripts/screencast-focus.py`](../skills/fango-cut/scripts/screencast-focus.py)（OpenCV + Pillow 确定性帧级合成） |
+| **5. 定制字体避让字幕** | 语义断句、避开图卡和画中画、浅深底自动反色 | [`scripts/subtitles.mjs`](../skills/fango-cut/scripts/subtitles.mjs)（3 套预设，支持 MP4 烧录、ProRes 4444 透明通道 MOV 与 SRT 导出） |
+| **6. 质检、混音与出片** | DOM 对比度/遮挡自检、音效版权拦截、响度归一 | [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs)（Playwright QA + 联系表）+ [`scripts/audio-mix.mjs`](../skills/fango-cut/scripts/audio-mix.mjs)（EBU R128） |
 
 ### 三道质量闸门（先验再染）
 
-Agent 执行 `fango-cut` 时不会盲目直接出片，而是按 [`SKILL.md`](SKILL.md) 走三道闸门：
+Agent 执行 `fango-cut` 时不会盲目直接出片，而是按 [`skills/fango-cut/SKILL.md`](../skills/fango-cut/SKILL.md) 走三道闸门：
 
 1. **Gate 1（转写与分镜）**：先拿原声转写和术语纠偏表，再排分镜节奏。口播保持 75% 以上时间留给真人出镜，只在真正切换观点时切卡片或图解。
 2. **Gate 2（代码质检与人工目检）**：先跑 `--check` 检查 DOM 对比度、文字溢出、安全区和音频版权，核对原片美颜档位和个人形象配置，再输出带真实人像与字幕的联系表 `sheet.jpg` 做目检。
@@ -194,4 +194,4 @@ npm --prefix skills/fango-cut test
 
 ## 许可证
 
-代码与文档采用 MIT 协议。默认示例 IP 形象与对比素材版权归 0xFANGO 所有，可通过配置替换或关闭，详见 [`../../LICENSE`](../../LICENSE)。
+代码与文档采用 MIT 协议。默认示例 IP 形象与对比素材版权归 0xFANGO 所有，可通过配置替换或关闭，详见 [`LICENSE`](../LICENSE)。

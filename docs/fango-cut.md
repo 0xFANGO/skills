@@ -2,7 +2,7 @@
 
 > Hand raw talking-head footage or 16:9 screencasts to your AI agent and render publish-ready `.mp4` + `.srt` files via declarative JSON, HyperFrames, Whisper, and FFmpeg.
 
-English · [简体中文](README.zh-CN.md) · [← 0xFANGO/skills](../../README.md)
+English · [简体中文](fango-cut.zh-CN.md) · [← 0xFANGO/skills](../README.md)
 
 `fango-cut` is an end-to-end agent video editing skill covering **9:16 portrait talking-head videos**, **16:9 landscape software screencasts**, and **21 deterministic HTML/Canvas motion themes**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and broadcast-standard loudness—no manual timeline dragging required.
 
@@ -15,7 +15,7 @@ English · [简体中文](README.zh-CN.md) · [← 0xFANGO/skills](../../README.
 Feed `fango-cut` raw phone/camera talking-head footage (left) and render a finished, publish-ready cut with `.srt` subtitles (right):
 
 <p align="center">
-  <img src="../../assets/fango-cut-before-after.gif" alt="Portrait 9:16 before and after: raw talking-head footage vs fango-cut output" width="600" />
+  <img src="../assets/fango-cut/before-after-portrait.gif" alt="Portrait 9:16 before and after: raw talking-head footage vs fango-cut output" width="600" />
 </p>
 
 From a `2:43` unedited recording to a `2:24` finished episode in one declarative pass:
@@ -30,7 +30,7 @@ From a `2:43` unedited recording to a `2:24` finished episode in one declarative
 Feed `fango-cut` an uncropped 16:9 desktop screen recording (left) and render a crisp 1920×1080 tutorial video with UI spotlighting, locked webcam PiP, and chapter pills (right):
 
 <p align="center">
-  <img src="../../assets/fango-cut-landscape-before-after.gif" alt="Landscape 16:9 before and after: raw desktop screencast vs fango-cut spotlight output" width="840" />
+  <img src="../assets/fango-cut/before-after-landscape.gif" alt="Landscape 16:9 before and after: raw desktop screencast vs fango-cut spotlight output" width="840" />
 </p>
 
 Built specifically to fix unreadable text, cluttered menus, and jarring zoom fatigue in software walkthroughs:
@@ -46,9 +46,9 @@ When a talking-head video or walkthrough needs an animated diagram, comparison c
 
 | Living Screencast | Swiss Motion | Paper Popup |
 |---|---|---|
-| <img src="docs/previews/living-screencast.gif" alt="living-screencast preview" width="260" /> | <img src="docs/previews/swiss-motion.gif" alt="swiss-motion preview" width="260" /> | <img src="docs/previews/paper-popup.gif" alt="paper-popup preview" width="260" /> |
+| <img src="../assets/fango-cut/previews/living-screencast.gif" alt="living-screencast preview" width="260" /> | <img src="../assets/fango-cut/previews/swiss-motion.gif" alt="swiss-motion preview" width="260" /> | <img src="../assets/fango-cut/previews/paper-popup.gif" alt="paper-popup preview" width="260" /> |
 
-Browse all 21 themes, selection guidelines, and live GIF previews in [`THEMES.md`](THEMES.md).
+Browse all 21 themes, selection guidelines, and live GIF previews in [`docs/fango-cut-themes.md`](fango-cut-themes.md).
 
 ---
 
@@ -58,16 +58,16 @@ Browse all 21 themes, selection guidelines, and live GIF previews in [`THEMES.md
 
 | Stage | What it solves | Scripts & capabilities |
 |---|---|---|
-| **1. Speech transcription & term fixes** | Word-level timing and domain terminology accuracy | [`scripts/transcribe.mjs`](scripts/transcribe.mjs) (`whisper.cpp` / ElevenLabs) + `fixes.json` dictionary |
-| **2. Vocal cleanup & breath cutting** | Strips lip-smacks/swallows and tightens dead pauses | [`scripts/clean-mouth-noise.py`](scripts/clean-mouth-noise.py) (sampled room-tone + 30ms cosine crossfades; `audio-clean` & `breath-cut`) |
-| **3. Portrait talking-head direction** | Face reframing, bokeh cutout, platform safe zones, beat layouts | [`scripts/init-talking-head.mjs`](scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](scripts/compose.mjs) + [`scripts/cutout.swift`](scripts/cutout.swift) |
-| **4. 16:9 screencast semantic focus** | Chrome cropping, UI spotlights, locked webcam PiP, chapter pills | [`scripts/screencast-focus.py`](scripts/screencast-focus.py) (deterministic OpenCV + Pillow compositor) |
-| **5. Custom-font smart subtitles** | Semantic line alignment, PiP/card avoidance, light/dark switching | [`scripts/subtitles.mjs`](scripts/subtitles.mjs) (3 presets; MP4 burn-in, ProRes 4444 alpha MOV, SRT) |
-| **6. Automated QA, audio mix & render** | DOM contrast/overlap checks, license QA, EBU R128 loudness | [`scripts/compose.mjs`](scripts/compose.mjs) (Playwright QA + contact sheets) + [`scripts/audio-mix.mjs`](scripts/audio-mix.mjs) |
+| **1. Speech transcription & term fixes** | Word-level timing and domain terminology accuracy | [`scripts/transcribe.mjs`](../skills/fango-cut/scripts/transcribe.mjs) (`whisper.cpp` / ElevenLabs) + `fixes.json` dictionary |
+| **2. Vocal cleanup & breath cutting** | Strips lip-smacks/swallows and tightens dead pauses | [`scripts/clean-mouth-noise.py`](../skills/fango-cut/scripts/clean-mouth-noise.py) (sampled room-tone + 30ms cosine crossfades; `audio-clean` & `breath-cut`) |
+| **3. Portrait talking-head direction** | Face reframing, bokeh cutout, platform safe zones, beat layouts | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
+| **4. 16:9 screencast semantic focus** | Chrome cropping, UI spotlights, locked webcam PiP, chapter pills | [`scripts/screencast-focus.py`](../skills/fango-cut/scripts/screencast-focus.py) (deterministic OpenCV + Pillow compositor) |
+| **5. Custom-font smart subtitles** | Semantic line alignment, PiP/card avoidance, light/dark switching | [`scripts/subtitles.mjs`](../skills/fango-cut/scripts/subtitles.mjs) (3 presets; MP4 burn-in, ProRes 4444 alpha MOV, SRT) |
+| **6. Automated QA, audio mix & render** | DOM contrast/overlap checks, license QA, EBU R128 loudness | [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) (Playwright QA + contact sheets) + [`scripts/audio-mix.mjs`](../skills/fango-cut/scripts/audio-mix.mjs) |
 
 ### Three-Gate Quality Workflow
 
-Instead of blindly rendering from a prompt, agents following [`SKILL.md`](SKILL.md) pass three explicit gates:
+Instead of blindly rendering from a prompt, agents following [`skills/fango-cut/SKILL.md`](../skills/fango-cut/SKILL.md) pass three explicit gates:
 
 1. **Gate 1 (Transcribe & Storyboard)**: transcribe actual spoken audio and apply terminology fixes first; keep 75%+ of talking-head runtime on the speaker and insert overlays only on real topic shifts.
 2. **Gate 2 (Automated QA & Visual Contact Sheet)**: run `--check` (DOM contrast, text overflow, safe-area bounds, audio license validation), confirm raw-footage beauty and brand mascot settings, and inspect a real-footage `sheet.jpg` contact sheet before committing to a full render.
@@ -194,4 +194,4 @@ npm --prefix skills/fango-cut test
 
 ## License
 
-Code and documentation are MIT; default demo mascot and showcase media are © 0xFANGO and replaceable via config. See [`../../LICENSE`](../../LICENSE).
+Code and documentation are MIT; default demo mascot and showcase media are © 0xFANGO and replaceable via config. See [`LICENSE`](../LICENSE).

@@ -5,7 +5,7 @@
 <h1 align="center">0xFANGO/skills</h1>
 
 <p align="center">
-  面向 Claude Code、Codex 及 Agent Skills 客户端的视频剪辑与开源项目打磨技能库。
+  Fango 的技能库
 </p>
 
 <p align="center">
@@ -55,87 +55,10 @@ npx skills update
 
 | 你想做什么 | Skill | 安装命令 | 文档 |
 |---|---|---|---|
-| 口播与录屏视频全流程剪辑（Whisper 转写、去口腔杂音、21 套主题动效、定制字体避让字幕、混音响度归一、导出 MP4/SRT） | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [说明](skills/fango-cut/README.md) · [21 套主题](skills/fango-cut/THEMES.md) |
-| 以首次访客视角检查并打磨开源仓库（README、API、CI、发版、社区文件与质量自检） | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [说明](skills/open-source-polish/README.md) · [检查清单](skills/open-source-polish/references/checklist.md) |
+| 口播与录屏视频全流程剪辑（Whisper 转写、去口腔杂音、21 套主题动效、定制字体避让字幕、混音响度归一、导出 MP4/SRT） | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [中文说明](skills/fango-cut/README.zh-CN.md) · [English](skills/fango-cut/README.md) · [21 套主题](skills/fango-cut/THEMES.md) |
+| 以首次访客视角检查并打磨开源仓库（README、API、CI、发版、社区文件与质量自检） | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [README](skills/open-source-polish/README.md) · [检查清单](skills/open-source-polish/references/checklist.md) |
 
----
-
-## 效果预览：`fango-cut`
-
-把一段手机直出的口播原片（左）交给 `fango-cut`，一条命令跑完自动剪成可直接发布的成片与 `.srt` 字幕（右）：
-
-<p align="center">
-  <img src="assets/fango-cut-before-after.gif" alt="口播原片与 fango-cut 一键成片效果对比" width="600" />
-</p>
-
-整条视频从 `2:43` 原始口播直出到 `2:24` 成片，自动完成了这几件事：
-
-- **构图与画面包装**：人脸自动黄金构图，人像抠图换成暖调虚化背景，再叠上杂志边框和带 IP 形象的底部进度条。
-- **节奏剪辑与版式切换**：自动收紧气口和停顿（`2:43 -> 2:24`），按语句节奏切出 `tiltAside`、`cornerNote`、`splitStage` 等版式，不用手动拉时间轴。
-- **定制字体字幕**：本机 `whisper.cpp` 做词级时间对齐并按语义断句，自动避让画面里的要点卡和主视觉。
-- **人声清理与混音**：DSP 清理口水声和吞咽杂音，配乐自动闪避人声，最后做两遍扫描 EBU R128 响度归一（竖屏 `-14 LUFS` / 横屏 `-16 LUFS`）。
-
-如果视频中间需要插入数据图解、流程动效或录屏特写，`fango-cut` 还内置了 21 套基于 [HyperFrames](https://github.com/heygen-com/hyperframes) 的 HTML/Canvas 主题，全部预览见 [`skills/fango-cut/THEMES.md`](skills/fango-cut/THEMES.md)。
-
-### 最小运行示例
-
-安装 `fango-cut` 后，在 skill 目录装一次 Node 运行依赖（`hyperframes`、`gsap`、`playwright-chromium`）：
-
-```sh
-npm --prefix .agents/skills/fango-cut install
-npx --prefix .agents/skills/fango-cut playwright-chromium install chromium
-```
-
-在你的内容仓库里一键建工程、质检、出联系表并渲染成片：
-
-```sh
-SKILL=.agents/skills/fango-cut
-
-node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "把一件事跑通"
-node "$SKILL/scripts/compose.mjs" "output/把一件事跑通/_work/episode.json" --check
-node "$SKILL/scripts/compose.mjs" "output/把一件事跑通/_work/episode.json" --sheet "output/把一件事跑通/_work/sheet.jpg"
-node "$SKILL/scripts/compose.mjs" "output/把一件事跑通/_work/episode.json" --render
-```
-
-### 统一产出目录配置
-
-单集视频的所有文件收拢在一个目录里：成片 `.mp4` 和字幕 `.srt` 落在目录顶层，工程中间文件放在同目录下的 `_work/`。在内容仓库根目录放一份 `.fango-cut.json`，剪辑完成后成片就会直接落到你的待发布目录，同时可替换成你自己的账号名和形象图：
-
-```json
-{
-  "outputDir": "~/Movies/待发布",
-  "handle": "@你的账号",
-  "cta": "下期见",
-  "sticker": "./brand/mascot.png",
-  "avatar": "./brand/avatar.jpg"
-}
-```
-
-把 `"sticker"` 和 `"avatar"` 设为 `false` 即可关闭内置示例形象。配置优先级：命令行参数 > `FANGO_CUT_*` 环境变量 > `.fango-cut.json` > 默认值（`./output`）。
-
----
-
-## 边界说明
-
-- `fango-cut` 依赖本机 FFmpeg 与 Node.js 22+。Apple Vision 人脸黄金构图与人像抠图仅在 macOS 上生效。其他系统可正常使用全部 HTML/Canvas 主题、字幕、混音与渲染流程。
-- 仓库不附带商业版权字体、配乐与音效素材，配乐库通过 `FANGO_CUT_AUDIO_LIBRARY` 指向你自己的合规目录（仅允许 `CC0-1.0`、`Apache-2.0`、`MIT` 或已验证商用素材，自动拦截 `CC-BY-NC`）。
-- `open-source-polish` 为纯文档与工作流规范，未经确认不执行公开推送或仓库设置变更。
-
----
-
-## 致谢（站在巨人的肩膀上）
-
-本仓库的能力离不开以下开源项目与生态工具：
-
-- **[HyperFrames](https://github.com/heygen-com/hyperframes)**（Apache-2.0）：`fango-cut` 的 HTML 转视频确定性渲染引擎与 Studio 时间线预览底座。
-- **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)**（MIT）：本机高速词级语音转写。
-- **[FFmpeg](https://ffmpeg.org/)**：音视频编解码、滤镜处理与 EBU R128 响度归一。
-- **[Playwright](https://playwright.dev/)**（Apache-2.0）与 **[GSAP](https://gsap.com/)**：自动化 DOM 排版/对比度质检与动效基础。
-- **[OpenCV](https://opencv.org/)**、**[SciPy](https://scipy.org/)**、**[NumPy](https://numpy.org/)** 与 **[Pillow](https://python-pillow.org/)**：16:9 录屏语义聚焦与口腔杂音 DSP 清理。
-- **Apple Vision 与 CoreImage**：macOS 人脸构图与人像分割能力。
-- **SIL OFL 1.1 开源字体**：[Noto CJK](https://github.com/notofonts/noto-cjk)、[资源圆体（Resource Han Rounded）](https://github.com/CyanoHao/Resource-Han-Rounded)、[霞鹜漫黑（LXGW Marker Gothic）](https://github.com/lxgw/LxgwMarkerGothic)、[Maple Mono](https://github.com/subframe7536/maple-font)。
-- **[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar)**：分层导演节奏与物理媒材风格的参考灵感来源（本仓库规则与代码均为独立编写）。
-- **`open-source-polish` 资料出处**：按主题逐项列在 [`skills/open-source-polish/references/sources.md`](skills/open-source-polish/references/sources.md)。
+每个 skill 的详细用法、效果预览、依赖说明与致谢都在各自目录下独立维护。
 
 ---
 

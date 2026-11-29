@@ -85,3 +85,14 @@ test('resolveEpisodeDirs and defaultRenderOutputPath unify work and deliverable 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('loadProjectConfig accepts optional beauty override in .fango-cut.json', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-cut-beauty-cfg-'));
+  try {
+    writeFileSync(join(dir, '.fango-cut.json'), JSON.stringify({ beauty: 'off' }));
+    const cfg = loadProjectConfig({ cwd: dir, env: {} });
+    assert.equal(cfg.beauty, 'off');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

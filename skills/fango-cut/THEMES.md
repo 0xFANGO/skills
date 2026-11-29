@@ -196,6 +196,6 @@ node .agents/skills/fango-cut/scripts/render-anim.mjs \
 
 ## 五、基础三底盘说明（`framed-ip`、`editorial-zine` 与 `warm-grid`）
 
-- **`framed-ip`（手札体彩框 · 9:16 竖屏默认）**：圆角口播内窗（`996×1596`）+ 8 套年轻低饱和色板（`Y1` 芥末奶黄至 `Y8` 水洗丹宁）+ 底部双层蜡笔进度条与缩小版站姿插兜小角色 / IP + 底部单行视频封面标题，联动 `Hannotate SC` 手札体粗体、Apple Vision 黄金人脸重构图、FFmpeg 轻美颜与 8 招镜头调度（`circleAvatar`、`cornerChars`、`framePullback`、`tiltAside`、`frostedBeat`、`splitStage`、`splitWipe`、`irisSignoff`）。
+- **`framed-ip`（手札体彩框 · 9:16 竖屏默认）**：圆角口播内窗（`912×1188`，适配全面屏左右 `84px`、顶 `136px` 与底 `392px` 平台安全区）+ 8 套年轻低饱和色板（`Y1` 芥末奶黄至 `Y8` 水洗丹宁）+ 底部双层蜡笔进度条与缩小版站姿插兜小角色 / IP + 底部单行视频封面标题，联动 `Hannotate SC` 手札体粗体、Apple Vision 黄金人脸重构图、FFmpeg 轻美颜（默认 `natural`，原片自带美颜足够时设为 `beauty: "off"`）与 8 招镜头调度（`circleAvatar`、`cornerChars`、`framePullback`、`tiltAside`、`frostedBeat`、`splitStage`、`splitWipe`、`irisSignoff`）。
 - **`editorial-zine`（纸质杂志 · 16:9 横屏默认）**：暖米纸底 + 朱红强调色，去掉假胶带与倾斜印章装饰，支持竖屏人像抠图画中画（`broll-pip`）与横屏 16:9 录屏聚焦脱敏（`screen-focus`、`cameraPip`、`redactions`、`spotlight`）。
 - **`warm-grid`（暖调方格）**：暖燕麦方格纸 + 干净白卡，去掉左侧色条与正负交替错位卡片，其余 18 套主题的声明式卡片均复用该底盘并自动兼容 16:9 横屏与 9:16 竖屏。

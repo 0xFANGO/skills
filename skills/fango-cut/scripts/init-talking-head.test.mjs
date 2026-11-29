@@ -107,3 +107,12 @@ test('scaffoldTalkingHeadEpisode creates valid framed-ip episode passing checkEp
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('buildTalkingHeadSkeleton keeps framed-ip beauty default natural and supports disabling beauty when raw footage is already smoothed', () => {
+  const defEp = buildTalkingHeadSkeleton({ title: 'Default Beauty', duration: 10 });
+  assert.equal(defEp.beauty, 'natural');
+  const offEp = buildTalkingHeadSkeleton({ title: 'Skip Beauty', duration: 10, beauty: 'off' });
+  assert.equal(offEp.beauty, 'off');
+  const falseEp = buildTalkingHeadSkeleton({ title: 'Skip Beauty Bool', duration: 10, beauty: false });
+  assert.equal(falseEp.beauty, 'off');
+});

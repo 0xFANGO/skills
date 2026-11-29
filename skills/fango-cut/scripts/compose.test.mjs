@@ -1028,7 +1028,7 @@ test('framed-ip upgrades background bokeh lighting, studio glow PNG, and ceiling
   assert.match(buildPortraitBgGradeFilter('studio-warm', 996, 'heavy'), /gblur=sigma=22.*colorbalance=/);
 
   const faceBox = { x: 0.28969, y: 0.29917, w: 0.43631, h: 0.24543 };
-  const framed = computePortraitReframe({ srcW: 1080, srcH: 1920, targetW: 996, targetH: 1596, faceBox, mode: 'framed' });
+  const framed = computePortraitReframe({ srcW: 1080, srcH: 1920, targetW: 912, targetH: 1188, faceBox, mode: 'framed' });
   const circle = computePortraitReframe({ srcW: 1080, srcH: 1920, targetW: 600, targetH: 600, faceBox, mode: 'circleAvatar' });
   assert.ok(framed.y >= 340, `framed crop y (${framed.y}) must crop above-head ceiling fixtures`);
   assert.ok(circle.y >= 370, `circleAvatar crop y (${circle.y}) must crop above-head ceiling fixtures`);
@@ -1075,4 +1075,81 @@ test('framed-ip cornerNote renders clean corner pill without leaving real-room w
   assert.match(html, /fip-corner-note/);
   assert.match(html, /原则 1/);
   assert.match(html, /放台电脑/);
+});
+
+test('framed-ip portrait layout preserves full-screen phone safe margins and keeps footer above platform overlays', () => {
+  const pack = loadTheme('framed-ip');
+  const { layout } = resolveThemeLayout(pack.theme, 'portrait');
+  const win = layout.framedWindow;
+  assert.ok(win.x >= 84 && (1080 - (win.x + win.w)) >= 84, `outer horizontal frame margins must be >= 84px: ${JSON.stringify(win)}`);
+  assert.ok(win.y >= 120, `top margin must clear phone status bar: y=${win.y}`);
+  assert.ok(win.y + win.h <= 1360, `window bottom (${win.y + win.h}) must leave room for footer above platform bottom bar`);
+
+  const splitLower = layout.splitStage.lower;
+  assert.equal(splitLower.x, win.x);
+  assert.equal(splitLower.w, win.w);
+  assert.equal(splitLower.y + splitLower.h, win.y + win.h);
+
+  const subTopPx = Math.round(1920 * layout.subtitleBox[1]);
+  const subBottomPx = Math.round(1920 * layout.subtitleBox[3]);
+  assert.ok(subTopPx >= win.y && subBottomPx <= win.y + win.h + 24, `subtitleBox (${subTopPx}-${subBottomPx}) must sit inside framedWindow`);
+
+  const css = pack.themeCss;
+  const footerBlock = css.match(/\.fip-footer\s*\{[^}]+\}/)?.[0] || '';
+  const footerTop = Number(footerBlock.match(/top:\s*(\d+)px/)?.[1]);
+  const footerHeight = Number(footerBlock.match(/height:\s*(\d+)px/)?.[1]);
+  assert.ok(footerTop >= win.y + win.h, `footer top (${footerTop}) must sit below window bottom (${win.y + win.h})`);
+  assert.ok(footerTop + footerHeight <= 1540, `footer bottom (${footerTop + footerHeight}) must stay above bottom 380px platform caption zone`);
+
+  const cornerBlock = css.match(/\.fip-corner-note\s*\{[^}]+\}/)?.[0] || '';
+  const cornerLeft = Number(cornerBlock.match(/left:\s*(\d+)px/)?.[1]);
+  const cornerTop = Number(cornerBlock.match(/top:\s*(\d+)px/)?.[1]);
+  assert.ok(cornerLeft >= 136 && cornerTop >= 156 && cornerTop <= 184, `cornerNote (${cornerLeft},${cornerTop}) must clear status bar and back button while staying above eye line`);
+
+  const footerPadX = Number(footerBlock.match(/padding:\s*\d+px\s+(\d+)px/)?.[1] || 0);
+  const titleBlock = css.match(/\.fip-cover-title\s*\{[^}]+\}/)?.[0] || '';
+  const titlePadX = Number(titleBlock.match(/padding:\s*0\s+(\d+)px/)?.[1] || 0);
+  const trackInset = win.x + footerPadX;
+  const titleInset = trackInset + titlePadX;
+  assert.ok(trackInset >= 97, `progress track horizontal inset (${trackInset}px) must clear 19.5:9 cover crop (97px)`);
+  assert.ok(titleInset >= 108, `cover title horizontal inset (${titleInset}px) must clear 20:9 cover crop (108px)`);
+});
+
+test('framed-ip live splitWipe honors beauty: off without injecting bilateral smoothing', () => {
+  const pack = loadTheme('framed-ip');
+  const { layout } = resolveThemeLayout(pack.theme, 'portrait');
+  const { baseParts } = buildPortraitFilterParts({
+    episode: { title: 'No Beauty Wipe', beauty: 'off', scenes: [{ id: 'W1', from: 0, to: 3, mode: 'speaker', template: 'splitWipe', title: '对比' }] },
+    themePack: pack,
+    dur: 3, fps: 30, srcW: 1080, srcH: 1920, outW: 1080, outH: 1920, layout,
+  });
+  const joined = baseParts.join(';');
+  assert.doesNotMatch(joined, /bilateral=/, 'liveWipe must not apply bilateral beauty filter when beauty is off');
+  assert.match(joined, /blend=all_expr=/);
+});
+
+test('framed-ip splitStage keeps full face inside lower window and landscape mode suppresses portrait frame chrome', async () => {
+  const pack = loadTheme('framed-ip');
+  const { layout } = resolveThemeLayout(pack.theme, 'portrait');
+  const lower = layout.splitStage.lower;
+  const bigFace = { x: 0.3, y: 0.3, w: 0.4, h: 0.3 };
+  const crop = computePortraitReframe({
+    srcW: 1080, srcH: 1920, targetW: lower.w, targetH: lower.h,
+    faceBox: bigFace, mode: 'splitStage',
+  });
+  const faceBottomPx = (bigFace.y + bigFace.h) * 1920;
+  assert.ok(crop.y + crop.h >= faceBottomPx, `splitStage crop bottom (${crop.y + crop.h}) must not clip face bottom (${faceBottomPx})`);
+  assert.ok(crop.y <= bigFace.y * 1920, `splitStage crop top (${crop.y}) must keep face top (${bigFace.y * 1920}) visible`);
+
+  const oversizedFace = { x: 0.3, y: 0.3, w: 0.4, h: 0.4 };
+  const overCrop = computePortraitReframe({
+    srcW: 1080, srcH: 1920, targetW: lower.w, targetH: lower.h,
+    faceBox: oversizedFace, mode: 'splitStage',
+  });
+  const faceMidY = (oversizedFace.y + oversizedFace.h / 2) * 1920;
+  const cropMidY = overCrop.y + overCrop.h / 2;
+  assert.ok(Math.abs(cropMidY - faceMidY) <= 2, `oversized face crop center (${cropMidY}) should align with face center (${faceMidY})`);
+
+  const { renderFrameChromeHtml } = await import('../themes/framed-ip/scenes.js');
+  assert.equal(renderFrameChromeHtml({ id: 'S1', from: 0, to: 3, mode: 'speaker' }, 1, { orientation: 'landscape', theme: pack.theme }), '');
 });

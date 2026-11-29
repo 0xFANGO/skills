@@ -365,8 +365,8 @@ export function subtitleYRatioForCue(scenes, cue, baseYRatio = 0.722, { isLandsc
   const sc = dominantSceneForCue(scenes, cue);
   if (!sc) return baseYRatio;
   if (typeof sc.subtitleYRatio === 'number') return sc.subtitleYRatio;
-  if (sc.template === 'splitStage') return Math.max(baseYRatio, 0.755);
-  if (sc.template === 'framePullback' || sc.template === 'cornerChars') return 0.745;
+  if (sc.template === 'splitStage') return Math.max(baseYRatio, baseYRatio < 0.65 ? 0.588 : 0.755);
+  if (sc.template === 'framePullback' || sc.template === 'cornerChars') return baseYRatio < 0.65 ? 0.588 : 0.745;
   return baseYRatio;
 }
 

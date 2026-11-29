@@ -130,67 +130,73 @@
     "provenance": "Built-in demo mascot; override with episode.sticker / episode.avatar or .fango-cut.json, or set to false to hide"
   },
   "layout": {
+    "safeArea": {
+      "top": 136,
+      "bottom": 392,
+      "left": 84,
+      "right": 84
+    },
     "framedWindow": {
-      "x": 42,
-      "y": 42,
-      "w": 996,
-      "h": 1596,
+      "x": 84,
+      "y": 136,
+      "w": 912,
+      "h": 1188,
       "radius": 36
     },
     "splitStage": {
       "upper": {
-        "x": 42,
-        "y": 42,
-        "w": 996,
-        "h": 700,
+        "x": 84,
+        "y": 136,
+        "w": 912,
+        "h": 550,
         "radius": 34
       },
       "lower": {
-        "x": 42,
-        "y": 766,
-        "w": 996,
-        "h": 872,
+        "x": 84,
+        "y": 710,
+        "w": 912,
+        "h": 614,
         "radius": 34
       }
     },
     "circleAvatar": {
       "cx": 540,
-      "cy": 830,
-      "r": 296
+      "cy": 760,
+      "r": 280
     },
     "cornerCharsWindow": {
       "x": 186,
-      "y": 390,
+      "y": 340,
       "w": 708,
-      "h": 1140,
+      "h": 980,
       "radius": 32
     },
     "framePullbackWindow": {
       "x": 144,
-      "y": 380,
+      "y": 336,
       "w": 792,
-      "h": 1240,
+      "h": 1004,
       "radius": 32
     },
     "tiltAsideWindow": {
       "x": 170,
-      "y": 320,
+      "y": 300,
       "w": 740,
-      "h": 1180,
+      "h": 1020,
       "radius": 32,
       "angleDeg": -3.2
     },
     "stageBox": [
-      0.065,
-      0.14,
-      0.935,
-      0.69
+      0.088,
+      0.1,
+      0.912,
+      0.575
     ],
     "subtitleBox": [
-      0.075,
-      0.71,
-      0.925,
-      0.815
+      0.1,
+      0.58,
+      0.9,
+      0.675
     ],
     "railBox": [
       0.855,
@@ -224,61 +230,67 @@
         "fps": 30
       },
       "layout": {
+        "safeArea": {
+          "top": 136,
+          "bottom": 392,
+          "left": 84,
+          "right": 84
+        },
         "framedWindow": {
-          "x": 42,
-          "y": 42,
-          "w": 996,
-          "h": 1596,
+          "x": 84,
+          "y": 136,
+          "w": 912,
+          "h": 1188,
           "radius": 36
         },
         "splitStage": {
           "upper": {
-            "x": 42,
-            "y": 42,
-            "w": 996,
-            "h": 700,
+            "x": 84,
+            "y": 136,
+            "w": 912,
+            "h": 550,
             "radius": 34
           },
           "lower": {
-            "x": 42,
-            "y": 766,
-            "w": 996,
-            "h": 872,
+            "x": 84,
+            "y": 710,
+            "w": 912,
+            "h": 614,
             "radius": 34
           }
         },
         "circleAvatar": {
           "cx": 540,
-          "cy": 830,
-          "r": 296
+          "cy": 760,
+          "r": 280
         },
         "cornerCharsWindow": {
           "x": 186,
-          "y": 390,
+          "y": 340,
           "w": 708,
-          "h": 1140,
+          "h": 980,
           "radius": 32
         },
         "framePullbackWindow": {
           "x": 144,
-          "y": 380,
+          "y": 336,
           "w": 792,
-          "h": 1240,
+          "h": 1004,
           "radius": 32
         },
         "tiltAsideWindow": {
           "x": 170,
-          "y": 320,
+          "y": 300,
           "w": 740,
-          "h": 1180,
+          "h": 1020,
           "radius": 32,
           "angleDeg": -3.2
         },
         "subtitleBox": [
-          0.075,
-          0.71,
-          0.925,
-          0.815
+          0.1,
+          0.58,
+          0.9,
+          0.675
         ],
         "pip": {
           "left": {

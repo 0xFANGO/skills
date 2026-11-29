@@ -920,23 +920,33 @@ export function computePortraitReframe({
   const isWide = framing === 'wide' || framing === 'desk';
   const isTight = framing === 'tight';
   const targetFaceRatio = isTight
-    ? (mode === 'splitStage' ? 0.285 : 0.315)
+    ? (mode === 'splitStage' ? 0.285 : 0.305)
     : isWide
-      ? (mode === 'splitStage' ? 0.225 : 0.235)
-      : (mode === 'splitStage' ? 0.260 : 0.275);
+      ? (mode === 'splitStage' ? 0.220 : 0.230)
+      : (mode === 'splitStage' ? 0.245 : 0.255);
   const maxZoom = isTight
-    ? (mode === 'splitStage' ? 1.24 : 1.34)
+    ? (mode === 'splitStage' ? 1.22 : 1.30)
     : isWide
-      ? 1.08
-      : (mode === 'splitStage' ? 1.15 : 1.18);
+      ? 1.06
+      : (mode === 'splitStage' ? 1.10 : 1.12);
   const zoom = Math.max(1.0, Math.min(maxZoom, targetFaceRatio / Math.max(0.08, faceBox.h)));
   const cw = clampEven(baseW / zoom, 2, srcW);
   const ch = clampEven(baseH / zoom, 2, srcH);
   const crownY = Math.max(0, (faceBox.y - faceBox.h * 0.30) * srcH);
-  const headroomRatio = isWide ? 0.085 : isTight ? 0.055 : 0.058;
+  const headroomRatio = isWide ? 0.088 : isTight ? 0.058 : 0.068;
+  const faceTopPx = faceBox.y * srcH;
+  const faceBottomPx = (faceBox.y + faceBox.h) * srcH;
+  const faceHeightPx = faceBottomPx - faceTopPx;
+  const chinMargin = faceHeightPx * 0.08;
+  let cropY = crownY - headroomRatio * ch;
+  if (faceHeightPx >= ch) {
+    cropY = (faceTopPx + faceBottomPx) / 2 - ch / 2;
+  } else if (cropY + ch < faceBottomPx + chinMargin) {
+    cropY = Math.min(faceTopPx, Math.max(cropY, faceBottomPx + chinMargin - ch));
+  }
   return {
     x: clampInt(faceCenterX - cw / 2, 0, srcW - cw),
-    y: clampInt(crownY - headroomRatio * ch, 0, srcH - ch),
+    y: clampInt(cropY, 0, srcH - ch),
     w: cw,
     h: ch,
   };
@@ -1090,24 +1100,24 @@ export function resolvePortraitScenePlacement(scene, {
   const framing = scene?.framing || episode?.framing || 'medium';
 
   if (tpl === 'circleAvatar') {
-    const spec = layout?.circleAvatar || { cx: 540, cy: 830, r: 296 };
+    const spec = layout?.circleAvatar || { cx: 540, cy: 760, r: 280 };
     const diam = spec.r * 2 + 8;
     const dest = scaleLayoutRect({ x: spec.cx - diam / 2, y: spec.cy - diam / 2, w: diam, h: diam }, outW, outH);
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'circleAvatar' });
     return { kind: 'window', crop, dest, bgHex: '#050505', allowBokeh: true };
   }
   if (tpl === 'cornerChars') {
-    const dest = scaleLayoutRect(layout?.cornerCharsWindow || { x: 186, y: 390, w: 708, h: 1140 }, outW, outH);
+    const dest = scaleLayoutRect(layout?.cornerCharsWindow || { x: 186, y: 340, w: 708, h: 980 }, outW, outH);
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
     return { kind: 'window', crop, dest, bgHex: '#080808', allowBokeh: true };
   }
   if (tpl === 'framePullback') {
-    const dest = scaleLayoutRect(layout?.framePullbackWindow || { x: 144, y: 380, w: 792, h: 1240 }, outW, outH);
+    const dest = scaleLayoutRect(layout?.framePullbackWindow || { x: 144, y: 336, w: 792, h: 1004 }, outW, outH);
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
     return { kind: 'window', crop, dest, bgHex: '#0B0B0A', allowBokeh: true };
   }
   if (tpl === 'tiltAside') {
-    const raw = layout?.tiltAsideWindow || { x: 170, y: 320, w: 740, h: 1180, angleDeg: -3.2 };
+    const raw = layout?.tiltAsideWindow || { x: 170, y: 300, w: 740, h: 1020, angleDeg: -3.2 };
     const dest = scaleLayoutRect(raw, outW, outH);
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
     return { kind: 'tilted', crop, dest, bgHex: '#0B0B0A', angleDeg: raw.angleDeg ?? -3.2, allowBokeh: true };
@@ -1123,19 +1133,19 @@ export function resolvePortraitScenePlacement(scene, {
     return { kind: 'full', crop, dest, bgHex: '#060606', allowBokeh: false };
   }
   if (tpl === 'splitStage') {
-    const dest = scaleLayoutRect(layout?.splitStage?.lower || { x: 42, y: 766, w: 996, h: 872 }, outW, outH);
+    const dest = scaleLayoutRect(layout?.splitStage?.lower || { x: 84, y: 710, w: 912, h: 614 }, outW, outH);
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'splitStage', framing });
     return { kind: 'window', crop, dest, bgHex: frameBgHex, allowBokeh: true };
   }
   if (tpl === 'splitWipe' && !(scene?.beforeImage || scene?.afterImage || scene?.beforeText || scene?.afterText)) {
     const dest = isFramedIp
-      ? scaleLayoutRect(layout?.framedWindow || { x: 42, y: 42, w: 996, h: 1596 }, outW, outH)
+      ? scaleLayoutRect(layout?.framedWindow || { x: 84, y: 136, w: 912, h: 1188 }, outW, outH)
       : { x: 0, y: 0, w: outW, h: outH };
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
     return { kind: 'liveWipe', crop, dest, bgHex: frameBgHex, allowBokeh: false };
   }
   if (isFramedIp) {
-    const dest = scaleLayoutRect(layout?.framedWindow || { x: 42, y: 42, w: 996, h: 1596 }, outW, outH);
+    const dest = scaleLayoutRect(layout?.framedWindow || { x: 84, y: 136, w: 912, h: 1188 }, outW, outH);
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'framed', framing });
     return { kind: 'window', crop, dest, bgHex: frameBgHex, allowBokeh: true };
   }
@@ -1322,14 +1332,14 @@ export function buildPortraitFilterParts({
     const trimScale = `[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps},crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1`;
 
     if (place.kind === 'liveWipe') {
-      const wipeBeauty = buildPortraitBeautyFilter(beautyMode === 'off' ? 'natural' : beautyMode, `pw${i}`, dest.w);
+      const wipeBeauty = beautyMode === 'off' ? null : buildPortraitBeautyFilter(beautyMode, `pw${i}`, dest.w);
       const wDur = Math.max(0.4, (sc?.to ?? seg.to) - (sc?.from ?? seg.from)).toFixed(4);
       const relExpr = `(T/${wDur})`;
       const ratioExpr = `if(lt(${relExpr},0.35),0.22+0.56*(0.5-0.5*cos(PI*${relExpr}/0.35)),if(lt(${relExpr},0.65),0.78-0.28*(0.5-0.5*cos(PI*(${relExpr}-0.35)/0.30)),0.50))`;
       parts.push(
         `${trimScale},split[pw_raw0_${i}][pw_clean0_${i}]`,
         `[pw_raw0_${i}]eq=saturation=0.84:brightness=-0.03,format=rgb24[pw_left_${i}]`,
-        `[pw_clean0_${i}]${wipeBeauty},format=rgb24[pw_right_full_${i}]`,
+        `[pw_clean0_${i}]${wipeBeauty ? `${wipeBeauty},` : ''}format=rgb24[pw_right_full_${i}]`,
         `[pw_left_${i}][pw_right_full_${i}]blend=all_expr='if(lt(X,W*(${ratioExpr})),A,B)',pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},format=rgba[${lbl}]`
       );
       segLabels.push(`[${lbl}]`);
@@ -1440,11 +1450,12 @@ function extractPortraitFrameJpg(videoPath, sec, outJpg, {
 
   let graph;
   if (place.kind === 'liveWipe') {
-    const wipeBeauty = buildPortraitBeautyFilter(beautyMode === 'off' ? 'natural' : beautyMode, 'shw', dest.w);
+    const wipeBeauty = beautyMode === 'off' ? null : buildPortraitBeautyFilter(beautyMode, 'shw', dest.w);
     const scDur = Math.max(0.4, (scene?.to ?? 1) - (scene?.from ?? 0));
     const wipeRatio = computeSplitWipeRatio((sec - (scene?.from ?? 0)) / scDur);
     const leftW = clampEven(dest.w * wipeRatio, 2, dest.w - 2);
-    graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1,split[r0][c0];[r0]eq=saturation=0.84:brightness=-0.03,crop=${leftW}:${dest.h}:0:0[lft];[c0]${wipeBeauty}[rgt];[rgt][lft]overlay=0:0,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg}[fout]`;
+    const rightStage = wipeBeauty ? `[c0]${wipeBeauty}[rgt];[rgt]` : '[c0]';
+    graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1,split[r0][c0];[r0]eq=saturation=0.84:brightness=-0.03,crop=${leftW}:${dest.h}:0:0[lft];${rightStage}[lft]overlay=0:0,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg}[fout]`;
   } else if (place.kind === 'frosted') {
     const blurSigma = Math.max(5, Math.round(outW * 0.024));
     graph = `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${beautyChain ? ',' + beautyChain : ''},gblur=sigma=${blurSigma},eq=brightness=-0.08:saturation=0.92[fout]`;

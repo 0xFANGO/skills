@@ -11,7 +11,7 @@
   "strokeWidthRatio": 0.0102,
   "shadow": "0 4px 14px rgba(18, 14, 10, 0.52)",
   "letterSpacing": "0.025em",
-  "yRatio": 0.722,
+  "yRatio": 0.585,
   "maxCharsPerLine": 12,
   "onLight": {
     "color": "#231F1B",
@@ -29,8 +29,8 @@
       "right": 0.37
     },
     "none": {
-      "left": 0.075,
-      "right": 0.075
+      "left": 0.1,
+      "right": 0.1
     }
   },
   "licenses": [

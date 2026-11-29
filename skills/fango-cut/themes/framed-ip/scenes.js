@@ -213,20 +213,20 @@ export function renderFrameChromeHtml(scene, t, ctx = {}) {
   const pal = resolvePalette(scene?.palette || ctx.episode?.palette, ctx.theme);
   const isSplitStage = scene?.template === 'splitStage';
   const win = isSplitStage
-    ? (ctx.layout?.splitStage?.lower || { x: 42, y: 766, w: 996, h: 872, radius: 34 })
-    : (ctx.layout?.framedWindow || { x: 42, y: 42, w: 996, h: 1596, radius: 36 });
+    ? (ctx.layout?.splitStage?.lower || { x: 84, y: 710, w: 912, h: 614, radius: 34 })
+    : (ctx.layout?.framedWindow || { x: 84, y: 136, w: 912, h: 1188, radius: 36 });
 
   const holePath = roundedRectSubpath(win.x, win.y, win.w, win.h, win.radius || 36);
   const dur = Math.max(0.2, Number(ctx.duration || 1));
   const progress = clamp(t / dur, 0.025, 1.0);
-  const trackW = W - 42 * 2 - 16;
+  const trackW = Math.max(240, Math.round(win.w - 32));
   const { restUrl, fillUrl } = getCrayonStripUrls(pal, trackW, 54);
-  const ipLeftPx = Math.round(20 + progress * (trackW - 40));
+  const ipLeftPx = Math.round(28 + progress * (trackW - 56));
   const gentleBob = (Math.sin(t * Math.PI * 1.35) * 1.4).toFixed(2);
 
   const rawCoverTitle = String(ctx.episode?.coverTitle || ctx.episode?.title || '').trim();
   const charCount = Array.from(rawCoverTitle).length;
-  const titleFontPx = charCount > 17 ? 38 : charCount > 13 ? 44 : 50;
+  const titleFontPx = charCount > 17 ? 36 : charCount > 13 ? 42 : 46;
   const stickerUrl = ctx.episode?.themeAssets?.stickerUrl || '';
 
   const grainUrl = getPaperGrainUrl();
@@ -286,10 +286,12 @@ function buildArcCharsHtml(text, { radiusPx = 388, strokeColor = '#4580E6', font
 function renderCircleAvatar(scene, t, ctx = {}) {
   const W = ctx.canvas?.width || 1080;
   const H = ctx.canvas?.height || 1920;
-  const cx = 540;
-  const cy = 830;
+  const spec = ctx.layout?.circleAvatar || { cx: 540, cy: 760, r: 280 };
+  const cx = spec.cx ?? 540;
+  const cy = spec.cy ?? 760;
+  const baseR = spec.r ?? 280;
   const pIn = easeOutBack(prog(t, scene.from, 0.24));
-  const r = 296 * clamp(pIn, 0.05, 1.04);
+  const r = baseR * clamp(pIn, 0.05, 1.04);
   const arcText = scene.arcText || scene.topText || scene.title || '';
   const bottomText = scene.bottomText || scene.pill || scene.subnote || '';
   const pillP = easeOutCubic(prog(t, scene.from + 0.10, 0.22));
@@ -302,7 +304,7 @@ function renderCircleAvatar(scene, t, ctx = {}) {
         <path fill="url(#fipGradCircle)" fill-rule="evenodd" d="M 0 0 H ${W} V ${H} H 0 Z ${circleSubpath(cx, cy, r)}" />
         <circle cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" fill="none" stroke="rgba(255,246,226,0.22)" stroke-width="3.5" />
       </svg>
-      ${arcText ? `<div class="fip-arc-origin" style="opacity:${clamp(pIn)}">${buildArcCharsHtml(arcText, { radiusPx: 392, strokeColor })}</div>` : ''}
+      ${arcText ? `<div class="fip-arc-origin" style="opacity:${clamp(pIn)}">${buildArcCharsHtml(arcText, { radiusPx: Math.round(baseR + 92), strokeColor })}</div>` : ''}
       ${bottomText ? `
         <div class="fip-circle-pill-wrap" style="opacity:${pillP};transform:translateY(${(1 - pillP) * 18}px)">
           <div class="fip-dark-gold-pill" data-qa-bg="#1A1812" style="font-size:96px">${rich(bottomText)}</div>
@@ -340,7 +342,7 @@ function renderCornerNote(scene, t, ctx = {}) {
 function renderCornerChars(scene, t, ctx = {}) {
   const W = ctx.canvas?.width || 1080;
   const H = ctx.canvas?.height || 1920;
-  const win = ctx.layout?.cornerCharsWindow || { x: 186, y: 390, w: 708, h: 1140, radius: 32 };
+  const win = ctx.layout?.cornerCharsWindow || { x: 186, y: 340, w: 708, h: 980, radius: 32 };
   const rawChars = Array.isArray(scene.chars)
     ? scene.chars
     : (String(scene.chars || scene.title || '必须收藏').match(/[A-Za-z0-9]+|[^\s]/g) || []).slice(0, 4);
@@ -367,8 +369,8 @@ function renderCornerChars(scene, t, ctx = {}) {
 function renderFramePullback(scene, t, ctx = {}) {
   const W = ctx.canvas?.width || 1080;
   const H = ctx.canvas?.height || 1920;
-  const target = ctx.layout?.framePullbackWindow || { x: 144, y: 380, w: 792, h: 1240, radius: 32 };
-  const start = ctx.layout?.framedWindow || { x: 42, y: 42, w: 996, h: 1596, radius: 36 };
+  const target = ctx.layout?.framePullbackWindow || { x: 144, y: 336, w: 792, h: 1004, radius: 32 };
+  const start = ctx.layout?.framedWindow || { x: 84, y: 136, w: 912, h: 1188, radius: 36 };
   const p = easeOutCubic(prog(t, scene.from, 0.22));
   const wx = start.x + (target.x - start.x) * p;
   const wy = start.y + (target.y - start.y) * p;
@@ -390,7 +392,7 @@ function renderFramePullback(scene, t, ctx = {}) {
       </svg>
       ${headText ? `<div class="fip-top-headline fip-blue-stroke" style="opacity:${headP};transform:translateY(${(1 - headP) * 16}px)">${rich(headText)}</div>` : ''}
       ${bottomText ? `
-        <div class="fip-bottom-pill-wrap" style="top:1645px;opacity:${headP}">
+        <div class="fip-bottom-pill-wrap" style="opacity:${headP}">
           <div class="fip-dark-gold-pill" data-qa-bg="#1A1812" style="font-size:68px;padding:16px 46px">${rich(bottomText)}</div>
         </div>
       ` : ''}
@@ -401,7 +403,7 @@ function renderFramePullback(scene, t, ctx = {}) {
 function renderTiltAside(scene, t, ctx = {}) {
   const W = ctx.canvas?.width || 1080;
   const H = ctx.canvas?.height || 1920;
-  const spec = ctx.layout?.tiltAsideWindow || { x: 170, y: 320, w: 740, h: 1180, radius: 32, angleDeg: -3.2 };
+  const spec = ctx.layout?.tiltAsideWindow || { x: 170, y: 300, w: 740, h: 1020, radius: 32, angleDeg: -3.2 };
   const p = easeOutBack(prog(t, scene.from, 0.24));
   const deg = (spec.angleDeg ?? -3.2) * clamp(p, 0, 1.08);
   const hole = rotatedRoundedRectSubpath(spec.x, spec.y, spec.w, spec.h, spec.radius, deg);
@@ -481,11 +483,12 @@ export function computeSplitWipeRatio(rel) {
   return 0.50;
 }
 
-function renderSplitWipe(scene, t) {
+function renderSplitWipe(scene, t, ctx = {}) {
   const dur = Math.max(0.4, scene.to - scene.from);
   const rel = clamp((t - scene.from) / dur, 0, 1);
   const wipeRatio = computeSplitWipeRatio(rel);
-  const splitX = Math.round(996 * wipeRatio);
+  const winW = ctx.layout?.framedWindow?.w || 912;
+  const splitX = Math.round(winW * wipeRatio);
   const hasCards = Boolean(scene.beforeImage || scene.afterImage || scene.beforeText || scene.afterText);
 
   const beforeInner = scene.beforeImage
@@ -499,7 +502,7 @@ function renderSplitWipe(scene, t) {
     <div class="fip-wipe-window">
       ${hasCards ? `
         <div class="fip-wipe-pane after" data-qa-bg="#FFFDF9">${afterInner}</div>
-        <div class="fip-wipe-pane before" data-qa-bg="#EDEAE2" style="clip-path:inset(0 ${996 - splitX}px 0 0)">${beforeInner}</div>
+        <div class="fip-wipe-pane before" data-qa-bg="#EDEAE2" style="clip-path:inset(0 ${winW - splitX}px 0 0)">${beforeInner}</div>
       ` : ''}
       <div class="fip-wipe-line" style="left:${splitX}px"></div>
       <div class="fip-wipe-badge left" data-qa-bg="#1E1C19">${esc(scene.leftBadge || '前')}</div>

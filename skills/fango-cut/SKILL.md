@@ -71,7 +71,7 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
   --mood workflow
 ```
 
-Add `--clean-noise` to strip lip-smacks and swallows first, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
+Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
 
 ### Gate 1: Transcribe & Plan Storyboard
 
@@ -101,7 +101,8 @@ Add `--clean-noise` to strip lip-smacks and swallows first, `--transcript transc
    node "$SKILL/scripts/compose.mjs" _work/episode.json --project _work/hyperframes
    npx --prefix "$SKILL" hyperframes preview _work/hyperframes
    ```
-4. Render a contact sheet with real footage, subtitles, and PiP cutout for visual inspection:
+4. Check raw footage finishing before rendering: `framed-ip` defaults to `"beauty": "natural"` for unretouched camera footage. When the source video already has enough in-camera or app beauty smoothing, set `"beauty": "off"` directly in `episode.json` before rendering (or pass `--no-beauty` / set `"beauty": "off"` in `.fango-cut.json` when scaffolding new episodes with `init-talking-head.mjs`) to avoid double-smoothing facial detail.
+5. Render a contact sheet with real footage, subtitles, and PiP cutout for visual inspection:
    ```bash
    node "$SKILL/scripts/compose.mjs" _work/episode.json --sheet _work/sheet.jpg
    ```

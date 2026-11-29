@@ -186,6 +186,16 @@ test('loadPreset loads h1-hannotate-soft and scene-aware subtitle helpers suppre
   assert.equal(subtitleHiddenForCue(scenes, { start: 5.2, end: 7.5 }), true);
   assert.equal(subtitleHiddenForCue(scenes, { start: 12.2, end: 14.5 }), true);
   assert.ok(subtitleYRatioForCue(scenes, { start: 8.5, end: 11.0 }, 0.722) >= 0.755);
+  assert.ok(h1.yRatio >= 0.55 && h1.yRatio <= 0.65, `h1-hannotate-soft yRatio (${h1.yRatio}) must sit in 55%-65% safe band`);
+  assert.equal(subtitleYRatioForCue(scenes, { start: 8.5, end: 11.0 }, h1.yRatio), 0.588);
+  assert.equal(subtitleYRatioForCue([{ from: 0, to: 4, template: 'framePullback' }], { start: 1, end: 2 }, h1.yRatio), 0.588);
+  assert.equal(subtitleYRatioForCue([{ from: 0, to: 4, template: 'cornerChars' }], { start: 1, end: 2 }, h1.yRatio), 0.588);
+  const twoLineH = Math.ceil(Math.round(1080 * h1.fontSizeRatio) * 1.32 * 2);
+  for (const tpl of [undefined, 'splitStage', 'framePullback', 'cornerChars']) {
+    const r = subtitleYRatioForCue(tpl ? [{ from: 0, to: 4, template: tpl }] : [], { start: 1, end: 2 }, h1.yRatio);
+    const bottomPx = Math.round(1920 * r) + twoLineH;
+    assert.ok(bottomPx <= 1320, `${tpl || 'default'} two-line subtitle bottom (${bottomPx}px) must stay within window bottom (1320px)`);
+  }
 });
 
 test('sliceCuesByScenes splits cross-scene cues at cut boundaries so hidden templates never swallow or leak subtitles', () => {

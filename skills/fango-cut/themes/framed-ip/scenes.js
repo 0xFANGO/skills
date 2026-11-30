@@ -1211,17 +1211,25 @@ function renderScreenFocus(scene, t, ctx = {}) {
     `;
   }
 
-  // 2. Optional privacy redaction pills (paired with FFmpeg gblur)
+  // 2. Optional privacy redaction overlays (default 'soft-blur' uses pure feathered FFmpeg blur with no visual box)
   const redacts = Array.isArray(geo.redactions) ? geo.redactions : (Array.isArray(scene.redactions) ? scene.redactions : []);
   const redactHtml = redacts
-    .filter(r => r && typeof r.x === 'number' && typeof r.w === 'number')
-    .map(r => `
-      <div class="fip-ls-redact" data-qa-bg="${cardBg}" style="
+    .filter(r => {
+      if (!r || typeof r.x !== 'number' || typeof r.w !== 'number') return false;
+      const st = r.style || (r.label ? 'pill' : 'soft-blur');
+      return st !== 'soft-blur';
+    })
+    .map(r => {
+      const st = r.style || (r.label ? 'pill' : 'soft-blur');
+      const cls = st === 'frost' ? 'fip-ls-redact is-frost' : 'fip-ls-redact';
+      return `
+      <div class="${cls}" data-qa-bg="${cardBg}" style="
         left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;
         width:${Math.round(r.w)}px;height:${Math.round(r.h)}px;
         opacity:${baseAlpha.toFixed(3)};
       ">${r.label ? `<span class="fip-ls-redact-label">${esc(r.label)}</span>` : ''}</div>
-    `)
+    `;
+    })
     .join('');
 
   // 3. Optional top-left compact chapter card

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openingReview, requireOpeningApproval } from './opening-qa.mjs';
 
-import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout } from './compose.mjs';
+import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts } from './compose.mjs';
 
 const opening = {
   titlePlate: { episode: 'EP05', title: '怎样退回改动前的版本？' },
@@ -1007,7 +1007,8 @@ test('depth cutout alignment, rounded mask reachability, cache key, redactions, 
     quantizeSegmentFrames,
     buildHorizontalDepthCacheKey,
     buildHorizontalFocusFilterParts,
-    buildDepthRedactionFilterParts,
+    buildRedactionFilterParts,
+  buildDepthRedactionFilterParts,
     scenePeakTime,
     checkEpisode,
   } = await import('./compose.mjs');
@@ -1220,4 +1221,103 @@ test('framed-ip supports warm-butter (F4) palette and visualFlow pure-visual B-r
   assert.match(html, /Current state/);
   assert.match(html, /Acceptance check/);
   assert.match(html, /fip-vf-conn/);
+});
+
+test('redactions default to seamless feathered soft-blur (no HTML box) and work on uncropped screen-focus', async () => {
+  const geo = resolveFocusGeometry({
+    id: 'R1',
+    mode: 'screen-focus',
+    focus: { crop: [510, 1200, 1815, 750], bg: '#F5EFE0' },
+    redactions: [
+      { x: 1550, y: 1205, w: 775, h: 135 },
+      { x: 595, y: 1235, w: 845, h: 115, style: 'frost' },
+      { x: 600, y: 1240, w: 300, h: 60, label: 'Hidden' },
+    ],
+  }, { srcW: 3024, srcH: 1964, outW: 1920, outH: 1080, hasCameraPip: true });
+
+  assert.equal(geo.redactions.length, 3);
+  assert.equal(geo.redactions[0].style, 'soft-blur');
+  assert.equal(geo.redactions[0].blur, 18);
+  assert.equal(geo.redactions[0].feather, 10);
+  assert.equal(geo.redactions[1].style, 'frost');
+  assert.equal(geo.redactions[2].style, 'pill');
+
+  // Feathered filtergraph uses gblur + boxblur alpha mask + alphamerge
+  const res = buildRedactionFilterParts('sfoc0', [geo.redactions[0]], 'sr0', { frameW: 1920, frameH: 1080 });
+  assert.equal(res.parts.length, 1);
+  assert.match(res.parts[0], /gblur=sigma=18/);
+  assert.match(res.parts[0], /boxblur=\d+:2/);
+  assert.match(res.parts[0], /alphamerge/);
+  assert.equal(res.outLabel, 'sr0_r0');
+
+  // Uncropped screen-focus scene still runs redactions in buildLandscapeFilterParts
+  const uncroppedGeo = resolveFocusGeometry({
+    id: 'R_FULL',
+    mode: 'screen-focus',
+    redactions: [{ x: 100, y: 100, w: 400, h: 120 }],
+  }, { srcW: 1920, srcH: 1080, outW: 1920, outH: 1080, hasCameraPip: false });
+  assert.equal(uncroppedGeo.hasCrop, false);
+  const { baseParts } = buildLandscapeFilterParts({
+    episode: { scenes: [{ id: 'R_FULL', from: 0, to: 5, mode: 'screen-focus', redactions: [{ x: 100, y: 100, w: 400, h: 120 }] }] },
+    dur: 5,
+    fps: 30,
+    srcW: 1920,
+    srcH: 1080,
+    outW: 1920,
+    outH: 1080,
+    layout: {},
+    palette: {},
+    focusGeometries: { R_FULL: uncroppedGeo },
+    camPip: null,
+  });
+  assert.ok(baseParts.some(p => p.includes('alphamerge')), 'uncropped scene should apply feathered redaction');
+
+  // screenFocus HTML omits .fip-ls-redact for default soft-blur, renders .is-frost and labeled pill
+  const pack = loadTheme('framed-ip');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+  const htmlSoftOnly = renderSceneHtml({
+    id: 'R1',
+    from: 0,
+    to: 5,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+  }, 2, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'F4' },
+    focusGeometry: { ...geo, redactions: [geo.redactions[0]] },
+  });
+  assert.doesNotMatch(htmlSoftOnly, /fip-ls-redact/);
+
+  const htmlMixed = renderSceneHtml({
+    id: 'R1',
+    from: 0,
+    to: 5,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+  }, 2, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'F4' },
+    focusGeometry: geo,
+  });
+  assert.match(htmlMixed, /fip-ls-redact is-frost/);
+  assert.match(htmlMixed, /fip-ls-redact-label">Hidden</);
+});
+
+test('validateEpisode warns when zoomed focus.crop overlaps cameraPip.source', () => {
+  const val = validateEpisode({
+    orientation: 'landscape',
+    video: 'demo.mp4',
+    sticker: false,
+    avatar: false,
+    cameraPip: { source: [2388, 1625, 561, 311] },
+    scenes: [
+      { id: 'S1', from: 0, to: 10, mode: 'screen-focus', focus: { crop: [510, 1200, 1900, 750] } },
+    ],
+  }, { width: 3024, height: 1964, duration: 10 });
+  assert.equal(val.errors.length, 0);
+  assert.ok(val.warnings.some(w => w.includes('overlaps cameraPip.source')), 'expected cameraPip overlap warning');
 });

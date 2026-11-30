@@ -240,10 +240,14 @@ export function resolveFocusGeometry(scene, { srcW, srcH, outW, outH, layout, ha
     for (const r of scene.redactions) {
       const rr = mapBox(r);
       if (rr) {
+        const label = r.label || '';
+        const style = r.style || (label ? 'pill' : 'soft-blur');
         redactions.push({
           ...rr,
-          label: r.label || '',
-          blur: r.blur ?? 14,
+          label,
+          style,
+          blur: r.blur ?? 18,
+          feather: r.feather === undefined ? 10 : r.feather,
         });
       }
     }
@@ -370,6 +374,15 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
       const c = sc.focus.crop;
       if (!Array.isArray(c) || c.length < 4 || !c.slice(0, 4).every(v => typeof v === 'number' && Number.isFinite(v)) || c[2] <= 0 || c[3] <= 0) {
         errors.push(`${tag}: focus.crop must be [x, y, w, h] with positive w and h`);
+      } else if (episode.cameraPip?.source && Array.isArray(episode.cameraPip.source) && episode.cameraPip.source.length >= 4) {
+        const [px, py, pw, ph] = episode.cameraPip.source;
+        const fullW = videoInfo?.width || 0;
+        const isZoomed = fullW > 0 ? c[2] < fullW * 0.92 : true;
+        const overlapX = Math.min(c[0] + c[2], px + pw) - Math.max(c[0], px);
+        const overlapY = Math.min(c[1] + c[3], py + ph) - Math.max(c[1], py);
+        if (isZoomed && overlapX > 4 && overlapY > 4) {
+          warnings.push(`${tag}: zoomed focus.crop [${c.slice(0, 4).join(',')}] overlaps cameraPip.source [${px},${py},${pw},${ph}] by ${Math.round(overlapX)}x${Math.round(overlapY)}px (may leak raw camera corner).`);
+        }
       }
     }
 
@@ -532,6 +545,9 @@ export function resolveSceneAssets(episode, epDir, projectDir) {
       if (typeof pCopy.afterImage === 'string') pCopy.afterImage = resolveImg(pCopy.afterImage, tag);
       copy.preview = pCopy;
     }
+    if (copy.slip && typeof copy.slip === 'object' && typeof copy.slip.sticker === 'string') {
+      copy.slip = { ...copy.slip, sticker: resolveImg(copy.slip.sticker, tag) };
+    }
     return copy;
   });
   return { episode: { ...episode, scenes }, missing };
@@ -691,16 +707,9 @@ function extractLandscapeFrameJpg(videoPath, sec, outJpg, { outW, outH, geo }) {
   const parts = [
     `[0:v]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1[f0]`,
   ];
-  let cur = 'f0';
-  for (let i = 0; i < redactions.length; i++) {
-    const r = redactions[i];
-    const blur = Math.max(4, Math.min(24, Number(r.blur || 14)));
-    const next = `fr${i + 1}`;
-    parts.push(
-      `[${cur}]split[fb${i}][fc${i}];[fc${i}]crop=${r.w}:${r.h}:${r.x}:${r.y},gblur=sigma=${blur}[fbl${i}];[fb${i}][fbl${i}]overlay=${r.x}:${r.y}[${next}]`
-    );
-    cur = next;
-  }
+  const redRes = buildRedactionFilterParts('f0', redactions, 'f', { frameW: outW, frameH: outH });
+  parts.push(...redRes.parts);
+  const cur = redRes.outLabel;
   execFileSync('ffmpeg', [
     '-y', '-loglevel', 'error',
     '-ss', String(Math.max(0, sec)),
@@ -759,7 +768,7 @@ async function ensureCameraPipAssets(workDir, dest, palette = {}) {
     width: backW, height: backH,
     html: html('transparent', `position:absolute;left:${pad-border}px;top:${pad-border}px;
       width:${dest.w+2*border}px;height:${dest.h+2*border}px;border-radius:${radius+border}px;
-      background:${palette.paperCard || '#FBF9F4'};box-shadow:0 14px 34px rgba(27,26,24,0.22),0 0 0 1px ${palette.border || '#CBBFA9'}`),
+      background:${palette.ink || '#18202C'};box-shadow:0 12px 28px rgba(19,41,73,0.26),0 0 0 1px rgba(24,32,44,0.20)`),
   }, backPng);
   return { maskPng, backPng, pad };
 }
@@ -887,6 +896,67 @@ export function buildHorizontalDepthCacheKey({ videoSig, startFrame, endFrame, o
   return `hdepth_${videoSig}_${startFrame}_${endFrame}_${outW}x${outH}_${geoSig}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
 }
 
+export function buildRedactionFilterParts(inLabel, redactions, idPrefix, { frameW = 1920, frameH = 1080 } = {}) {
+  if (!Array.isArray(redactions) || !redactions.length) {
+    return { parts: [], outLabel: inLabel };
+  }
+  const parts = [];
+  let cur = inLabel;
+  for (let i = 0; i < redactions.length; i++) {
+    const r = redactions[i];
+    const rx = Math.max(0, Math.min(frameW - 2, Math.round(r.x)));
+    const ry = Math.max(0, Math.min(frameH - 2, Math.round(r.y)));
+    const rw = Math.max(2, Math.min(frameW - rx, Math.round(r.w)));
+    const rh = Math.max(2, Math.min(frameH - ry, Math.round(r.h)));
+    const blur = Math.max(4, Math.min(32, Number(r.blur ?? 18)));
+    const rawFeather = r.feather === undefined ? 10 : Number(r.feather);
+    const maxFeather = Math.max(0, Math.floor(Math.min(rw, rh) / 2));
+    const feather = Math.max(0, Math.min(28, maxFeather, Math.round(Number.isFinite(rawFeather) ? rawFeather : 10)));
+    const next = `${idPrefix}_r${i}`;
+
+    if (feather >= 2) {
+      // Expand patch by 2*feather so 2-pass boxblur(radius=floor(feather/2)) keeps the entire
+      // requested [rx,ry,rw,rh] core at 100% opaque blur (zero sharp bleed) while fading to 0 outside.
+      const margin = feather * 2;
+      const px = Math.max(0, rx - margin);
+      const py = Math.max(0, ry - margin);
+      const pw = Math.min(frameW - px, rw + (rx - px) + margin);
+      const ph = Math.min(frameH - py, rh + (ry - py) + margin);
+      const padLeft = rx - px;
+      const padTop = ry - py;
+      const padRight = (px + pw) - (rx + rw);
+      const padBottom = (py + ph) - (ry + rh);
+      // Expand white core by feather on each side where patch extends beyond frame, or all the way to frame edge if clipped
+      const ix = padLeft >= margin ? padLeft - feather : 0;
+      const iy = padTop >= margin ? padTop - feather : 0;
+      const rightX = padRight >= margin ? (rx + rw - px) + feather : pw;
+      const bottomY = padBottom >= margin ? (ry + rh - py) + feather : ph;
+      const iw = Math.max(2, rightX - ix);
+      const ih = Math.max(2, bottomY - iy);
+      const maskBlur = Math.max(1, Math.min(Math.floor(feather / 2), Math.floor(Math.min(pw, ph) / 4)));
+      parts.push(
+        `[${cur}]split=3[${idPrefix}_rb${i}][${idPrefix}_rc${i}][${idPrefix}_rm${i}];` +
+        `[${idPrefix}_rc${i}]crop=${pw}:${ph}:${px}:${py},gblur=sigma=${blur}:steps=2,format=rgba[${idPrefix}_rbl${i}];` +
+        `[${idPrefix}_rm${i}]crop=${pw}:${ph}:${px}:${py},format=gray,` +
+        `drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill,` +
+        `drawbox=x=${ix}:y=${iy}:w=${iw}:h=${ih}:color=white@1:t=fill,` +
+        `lut=y='clip((val-16)*255/219\,0\,255)',` +
+        `boxblur=${maskBlur}:2[${idPrefix}_rmk${i}];` +
+        `[${idPrefix}_rbl${i}][${idPrefix}_rmk${i}]alphamerge[${idPrefix}_rp${i}];` +
+        `[${idPrefix}_rb${i}][${idPrefix}_rp${i}]overlay=${px}:${py}:format=auto[${next}]`
+      );
+    } else {
+      parts.push(
+        `[${cur}]split[${idPrefix}_rb${i}][${idPrefix}_rc${i}];` +
+        `[${idPrefix}_rc${i}]crop=${rw}:${rh}:${rx}:${ry},gblur=sigma=${blur}[${idPrefix}_rbl${i}];` +
+        `[${idPrefix}_rb${i}][${idPrefix}_rbl${i}]overlay=${rx}:${ry}:format=auto[${next}]`
+      );
+    }
+    cur = next;
+  }
+  return { parts, outLabel: cur };
+}
+
 export function buildDepthRedactionFilterParts(inLabel, redactions, idPrefix) {
   if (!Array.isArray(redactions) || !redactions.length) {
     return { parts: [], outLabel: inLabel };
@@ -962,15 +1032,9 @@ export function buildLandscapeFilterParts({
         idPrefix: `sz${i}_`,
       }));
 
-      for (let rIdx = 0; rIdx < redactions.length; rIdx++) {
-        const r = redactions[rIdx];
-        const blur = Math.max(4, Math.min(24, Number(r.blur || 14)));
-        const next = `sred${i}_${rIdx}`;
-        parts.push(
-          `[${cur}]split[srb${i}_${rIdx}][src${i}_${rIdx}];[src${i}_${rIdx}]crop=${r.w}:${r.h}:${r.x}:${r.y},gblur=sigma=${blur}[srbl${i}_${rIdx}];[srb${i}_${rIdx}][srbl${i}_${rIdx}]overlay=${r.x}:${r.y}:format=auto[${next}]`
-        );
-        cur = next;
-      }
+      const redRes = buildRedactionFilterParts(cur, redactions, `sr${i}`, { frameW: outW, frameH: outH });
+      parts.push(...redRes.parts);
+      cur = redRes.outLabel;
 
       if (cur !== lbl) {
         parts.push(`[${cur}]copy[${lbl}]`);
@@ -980,11 +1044,18 @@ export function buildLandscapeFilterParts({
     }
 
     // Standard full-screen aspect-preserving fit (never crops 16:10 / 3024x1964 edges)
+    const fullRedactions = geo?.redactions || [];
+    const baseFullLbl = fullRedactions.length ? `sfull${i}` : lbl;
     parts.push(
       `[0:v]fps=${fps},trim=start=${seg.qFromStr}:end=${seg.qToStr},setpts=PTS-STARTPTS,` +
       `scale=${outW}:${outH}:force_original_aspect_ratio=decrease:flags=lanczos,` +
-      `pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1,format=rgba[${lbl}]`
+      `pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1,format=rgba[${baseFullLbl}]`
     );
+    if (fullRedactions.length) {
+      const redRes = buildRedactionFilterParts(baseFullLbl, fullRedactions, `sfr${i}`, { frameW: outW, frameH: outH });
+      parts.push(...redRes.parts);
+      parts.push(`[${redRes.outLabel}]copy[${lbl}]`);
+    }
     segLabels.push(`[${lbl}]`);
   }
 

@@ -130,6 +130,28 @@
       "gridLine": "rgba(247, 234, 208, 0.16)",
       "gridMajor": "rgba(247, 234, 208, 0.34)",
       "seed": 51
+    },
+    "warm-butter": {
+      "code": "F4",
+      "name": "Warm Butter Grid",
+      "bg": "#F3DFAC",
+      "bgDeep": "#EED69C",
+      "border": "#1A2433",
+      "titleColor": "#1A2433",
+      "fillHex": "#2B5EA8",
+      "restHex": "#FFFDF8",
+      "cardBg": "#FFFDF8",
+      "ink": "#1A2433",
+      "inkMuted": "#4B5668",
+      "accent": "#E45222",
+      "accentDark": "#B6370D",
+      "highlight": "#F4B22E",
+      "paperWarm": "#FFFDF8",
+      "shadow": "#1A2433",
+      "gridLine": "rgba(42, 60, 92, 0.11)",
+      "gridMajor": "rgba(42, 60, 92, 0.20)",
+      "arrowColor": "#2B5EA8",
+      "seed": 54
     }
   },
   "fonts": {

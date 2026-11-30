@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openingReview, requireOpeningApproval } from './opening-qa.mjs';
 
-import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout } from './compose.mjs';
+import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts } from './compose.mjs';
 
 const opening = {
   titlePlate: { episode: 'EP05', title: '怎样退回改动前的版本？' },
@@ -385,7 +385,7 @@ import {
 import { ensureHannotateFonts, isValidStandaloneSfnt, computeSfntChecksum } from './fonts.mjs';
 import { readFileSync } from 'node:fs';
 
-test('framed-ip is the new default portrait theme with Hannotate preset, 9 palettes (Y1-Y8 + B1), and cold-open flow', () => {
+test('framed-ip is the new default portrait theme with Hannotate preset, 10 palettes (Y1-Y8 + B1 + F4), and cold-open flow', () => {
   assert.equal(resolveDefaultThemeId({}, 'portrait'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({}, 'landscape'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({}, 'standard'), 'framed-ip');
@@ -396,7 +396,8 @@ test('framed-ip is the new default portrait theme with Hannotate preset, 9 palet
   assert.equal(pack.theme.id, 'framed-ip');
   assert.equal(pack.theme.subtitlePreset, 'h1-hannotate-soft');
   const paletteKeys = Object.keys(pack.theme.palettes);
-  assert.equal(paletteKeys.length, 9);
+  assert.equal(paletteKeys.length, 10);
+  assert.ok(paletteKeys.includes('warm-butter'));
   assert.ok(paletteKeys.includes('mustard-cobalt'));
   assert.ok(paletteKeys.includes('ice-blue'));
   assert.ok(paletteKeys.includes('washed-denim'));
@@ -841,7 +842,7 @@ test('4:3 standard orientation resolves 1440x1080 canvas, horizontal layout, and
 
 test('risograph-cobalt (B1 / scheme-b) palette resolves unified print tokens', async () => {
   const pack = loadTheme('framed-ip');
-  const { resolvePalette } = await import('../themes/framed-ip/scenes.js');
+  const { resolvePalette, renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
   for (const key of ['risograph-cobalt', 'B1', 'b1', 'scheme-b']) {
     const pal = resolvePalette(key, pack.theme);
     assert.equal(pal.code, 'B1');
@@ -1006,7 +1007,8 @@ test('depth cutout alignment, rounded mask reachability, cache key, redactions, 
     quantizeSegmentFrames,
     buildHorizontalDepthCacheKey,
     buildHorizontalFocusFilterParts,
-    buildDepthRedactionFilterParts,
+    buildRedactionFilterParts,
+  buildDepthRedactionFilterParts,
     scenePeakTime,
     checkEpisode,
   } = await import('./compose.mjs');
@@ -1116,4 +1118,206 @@ test('depth cutout alignment, rounded mask reachability, cache key, redactions, 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('framed-ip screenFocus renders chapter bar, spotlight, slip with sticker, and clean highlight text', async () => {
+  const pack = loadTheme('framed-ip');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+  assert.ok(typeof renderSceneHtml === 'function');
+  const focusScene = {
+    id: 'SF1',
+    from: 10,
+    to: 25,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+    tag: '#01 FOCUS',
+    tagTone: 'accent',
+    title: 'Zoom into *real input* with `GitHub Issue`',
+    slip: {
+      kicker: 'PROMPT',
+      kickerTone: 'accent',
+      title: 'Speak plainly to AI',
+      desc: 'No manual web forms needed.',
+      stamp: 'ZERO FORM',
+      sticker: 'assets/demo-sticker.png',
+    },
+  };
+  const html = renderSceneHtml(focusScene, 14, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'B1' },
+    layout: { cameraPip: { x: 1552, y: 22, w: 336, h: 186 } },
+    focusGeometry: {
+      spotlight: { x: 200, y: 500, w: 900, h: 220, radius: 12, dimOpacity: 0.12 },
+    },
+  });
+  assert.match(html, /fip-ls-chap/);
+  assert.match(html, /fip-ls-spot/);
+  assert.match(html, /fip-ls-slip/);
+  assert.match(html, /fip-ls-slip-sticker/);
+  assert.match(html, /ZERO FORM/);
+
+  // Verify *accent* overlapping with highlights never leaks literal asterisks
+  const wbHtml = renderSceneHtml({
+    id: 'WB1',
+    from: 0,
+    to: 10,
+    mode: 'broll-full',
+    template: 'chatMockup',
+    variant: 'workbench',
+    backdrop: 'blueprint',
+    messages: [{
+      role: 'user',
+      text: 'Use *GitHub Issue* as an external memory.',
+      at: 0.2,
+      highlights: [{ text: 'GitHub Issue', at: 0.5 }],
+    }],
+    preview: { blocks: [{ title: 'Note', body: 'Clean text' }] },
+  }, 3, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'B1' },
+  });
+  assert.doesNotMatch(wbHtml, /\*GitHub Issue\*/);
+  assert.doesNotMatch(wbHtml, /\*<span/);
+  assert.match(wbHtml, /GitHub Issue/);
+});
+
+test('framed-ip supports warm-butter (F4) palette and visualFlow pure-visual B-roll template', async () => {
+  const pack = loadTheme('framed-ip');
+  const { resolvePalette, renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+  for (const key of ['warm-butter', 'F4', 'f4', 'butter-grid']) {
+    const pal = resolvePalette(key, pack.theme);
+    assert.equal(pal.code, 'F4');
+    assert.equal(pal.bg, '#F3DFAC');
+    assert.equal(pal.fillHex, '#2B5EA8');
+  }
+
+  const html = renderSceneHtml({
+    id: 'VF1',
+    from: 10,
+    to: 20,
+    mode: 'broll-full',
+    template: 'visualFlow',
+    tag: '04 / HABIT',
+    title: 'Three essentials',
+    connectors: ['→', '→'],
+    items: [
+      { image: 'assets/a.png', num: '01', label: 'Current state', at: 10.5 },
+      { image: 'assets/b.png', num: '02', label: 'Expected outcome', at: 11.5 },
+      { image: 'assets/c.png', num: '03', label: 'Acceptance check', tone: 'accent', at: 12.5 },
+    ],
+  }, 15, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'F4' },
+  });
+  assert.match(html, /fip-vf-stage/);
+  assert.match(html, /#F3DFAC/);
+  assert.match(html, /fip-vf-stk/);
+  assert.match(html, /Current state/);
+  assert.match(html, /Acceptance check/);
+  assert.match(html, /fip-vf-conn/);
+});
+
+test('redactions default to seamless feathered soft-blur (no HTML box) and work on uncropped screen-focus', async () => {
+  const geo = resolveFocusGeometry({
+    id: 'R1',
+    mode: 'screen-focus',
+    focus: { crop: [510, 1200, 1815, 750], bg: '#F5EFE0' },
+    redactions: [
+      { x: 1550, y: 1205, w: 775, h: 135 },
+      { x: 595, y: 1235, w: 845, h: 115, style: 'frost' },
+      { x: 600, y: 1240, w: 300, h: 60, label: 'Hidden' },
+    ],
+  }, { srcW: 3024, srcH: 1964, outW: 1920, outH: 1080, hasCameraPip: true });
+
+  assert.equal(geo.redactions.length, 3);
+  assert.equal(geo.redactions[0].style, 'soft-blur');
+  assert.equal(geo.redactions[0].blur, 18);
+  assert.equal(geo.redactions[0].feather, 10);
+  assert.equal(geo.redactions[1].style, 'frost');
+  assert.equal(geo.redactions[2].style, 'pill');
+
+  // Feathered filtergraph uses gblur + boxblur alpha mask + alphamerge
+  const res = buildRedactionFilterParts('sfoc0', [geo.redactions[0]], 'sr0', { frameW: 1920, frameH: 1080 });
+  assert.equal(res.parts.length, 1);
+  assert.match(res.parts[0], /gblur=sigma=18/);
+  assert.match(res.parts[0], /boxblur=\d+:2/);
+  assert.match(res.parts[0], /alphamerge/);
+  assert.equal(res.outLabel, 'sr0_r0');
+
+  // Uncropped screen-focus scene still runs redactions in buildLandscapeFilterParts
+  const uncroppedGeo = resolveFocusGeometry({
+    id: 'R_FULL',
+    mode: 'screen-focus',
+    redactions: [{ x: 100, y: 100, w: 400, h: 120 }],
+  }, { srcW: 1920, srcH: 1080, outW: 1920, outH: 1080, hasCameraPip: false });
+  assert.equal(uncroppedGeo.hasCrop, false);
+  const { baseParts } = buildLandscapeFilterParts({
+    episode: { scenes: [{ id: 'R_FULL', from: 0, to: 5, mode: 'screen-focus', redactions: [{ x: 100, y: 100, w: 400, h: 120 }] }] },
+    dur: 5,
+    fps: 30,
+    srcW: 1920,
+    srcH: 1080,
+    outW: 1920,
+    outH: 1080,
+    layout: {},
+    palette: {},
+    focusGeometries: { R_FULL: uncroppedGeo },
+    camPip: null,
+  });
+  assert.ok(baseParts.some(p => p.includes('alphamerge')), 'uncropped scene should apply feathered redaction');
+
+  // screenFocus HTML omits .fip-ls-redact for default soft-blur, renders .is-frost and labeled pill
+  const pack = loadTheme('framed-ip');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+  const htmlSoftOnly = renderSceneHtml({
+    id: 'R1',
+    from: 0,
+    to: 5,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+  }, 2, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'F4' },
+    focusGeometry: { ...geo, redactions: [geo.redactions[0]] },
+  });
+  assert.doesNotMatch(htmlSoftOnly, /fip-ls-redact/);
+
+  const htmlMixed = renderSceneHtml({
+    id: 'R1',
+    from: 0,
+    to: 5,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+  }, 2, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'F4' },
+    focusGeometry: geo,
+  });
+  assert.match(htmlMixed, /fip-ls-redact is-frost/);
+  assert.match(htmlMixed, /fip-ls-redact-label">Hidden</);
+});
+
+test('validateEpisode warns when zoomed focus.crop overlaps cameraPip.source', () => {
+  const val = validateEpisode({
+    orientation: 'landscape',
+    video: 'demo.mp4',
+    sticker: false,
+    avatar: false,
+    cameraPip: { source: [2388, 1625, 561, 311] },
+    scenes: [
+      { id: 'S1', from: 0, to: 10, mode: 'screen-focus', focus: { crop: [510, 1200, 1900, 750] } },
+    ],
+  }, { width: 3024, height: 1964, duration: 10 });
+  assert.equal(val.errors.length, 0);
+  assert.ok(val.warnings.some(w => w.includes('overlaps cameraPip.source')), 'expected cameraPip overlap warning');
 });

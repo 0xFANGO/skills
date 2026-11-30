@@ -168,13 +168,14 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     ? (isAbsolute(merged.libraryDir) ? merged.libraryDir : resolve(epDir, merged.libraryDir))
     : DEFAULT_AUDIO_LIBRARY_DIR;
 
-  const sfxDensity = merged.sfxDensity ?? (themeJson?.id === 'warm-grid' ? 'minimal' : 'normal');
+  const sfxDisabled = merged.sfx === false;
+  const sfxDensity = sfxDisabled ? 'off' : (merged.sfxDensity ?? (themeJson?.id === 'warm-grid' ? 'minimal' : 'normal'));
   if (!VALID_SFX_DENSITIES.has(sfxDensity)) {
     errors.push(`audio.sfxDensity "${sfxDensity}" invalid (expected normal|minimal|off)`);
   }
 
   const defaultPack = defaultPackForTheme(themeJson, orientation);
-  const sfxPack = merged.sfxPack === false ? 'off' : (merged.sfxPack ?? defaultPack);
+  const sfxPack = (sfxDisabled || merged.sfxPack === false) ? 'off' : (merged.sfxPack ?? defaultPack);
   if (!VALID_SFX_PACKS.has(sfxPack)) {
     errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|landscape-screencast|off)`);
   }

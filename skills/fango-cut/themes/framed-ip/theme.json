@@ -2,7 +2,7 @@
   "id": "framed-ip",
   "name": "手札体画框口播 (Framed IP)",
   "version": "1.0.0",
-  "license": "MIT",
+  "license": "CC-BY-NC-4.0",
   "description": "圆角松弛画框 + 手绘蜡笔总进度条 + 插兜原版 Fango 小人 + 手札体粗体封面标题，内置 8 套年轻日杂色板与 8 种实拍镜头调度，零开场卡片与零章节横条。",
   "canvas": {
     "width": 1080,

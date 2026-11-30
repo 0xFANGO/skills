@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/0xFANGO/skills",
   "owner": "0xFANGO",
-  "license": "MIT",
+  "license": "CC-BY-NC-4.0",
   "installAll": "npx skills add 0xFANGO/skills",
   "skills": [
     {

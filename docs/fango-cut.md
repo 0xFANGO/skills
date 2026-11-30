@@ -156,7 +156,7 @@ Drop a `.fango-cut.json` file in your project root to route renders straight int
 
 Set `"sticker": false` and `"avatar": false` (or pass `--no-mascot`) to hide the built-in demo mascot, or `"beauty": "off"` when your camera/app already applies beauty smoothing. Configuration precedence: CLI flags > `FANGO_CUT_*` environment variables > `.fango-cut.json` > defaults.
 
-> **Demo mascot & derivative use**: All scripts, frame layouts, templates, and progress-bar code are MIT-licensed and free to fork, remix, or use commercially. The bundled `framed-ip` mascot and avatar (`themes/framed-ip/assets/`) are 0xFANGO's personal IP artwork included only so first-run demos work out of the box—before publishing or remixing, swap in your own mascot/logo via `.fango-cut.json` or disable them with `--no-mascot` (`"sticker": false`, `"avatar": false`) for a clean text-only progress bar.
+> **Demo mascot & usage terms**: All scripts, frame layouts, templates, and progress-bar code in `fango-cut` are licensed under [CC BY-NC 4.0](../LICENSE) for non-commercial use. Personal study, research, and other non-commercial uses are permitted directly. Any commercial use (including selling, use within paid products or services, client deliverables, or internal for-profit company use) requires prior written confirmation from 0xFANGO. The bundled `framed-ip` mascot and avatar (`themes/framed-ip/assets/`) are 0xFANGO's personal IP artwork included only so first-run demos work out of the box. Before publishing or adapting, swap in your own mascot/logo via `.fango-cut.json` or disable them with `--no-mascot` (`"sticker": false`, `"avatar": false`) for a clean text-only progress bar.
 
 ---
 
@@ -188,4 +188,4 @@ npm --prefix skills/fango-cut test
 
 ## License
 
-Code and documentation are MIT; default demo mascot and showcase media are © 0xFANGO and replaceable via config. See [`LICENSE`](../LICENSE).
+Code and documentation are licensed under [CC BY-NC 4.0](../LICENSE) for non-commercial use (commercial use requires prior written confirmation from 0xFANGO). The mascot IP artwork is © 0xFANGO and replaceable via config. See [`LICENSE`](../LICENSE).

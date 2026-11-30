@@ -56,4 +56,4 @@ Practices drawn from specific people and projects are credited in [`references/s
 
 ## License
 
-MIT — see [`../../LICENSE`](../../LICENSE).
+Licensed under [CC BY-NC 4.0](../../LICENSE) for non-commercial use (commercial use requires prior written confirmation from 0xFANGO). See [`../../LICENSE`](../../LICENSE).

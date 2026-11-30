@@ -70,7 +70,7 @@ npx skills update
 
 ## 商业合作与定制
 
-本仓库代码与文档按 MIT 协议开源。如果你有品牌定制视频主题包、团队级 Agent Skill 工作流落地、自动化内容生产管线定制或方格 IP 形象商业授权需求，欢迎直接联系沟通：
+本仓库代码与文档采用 [CC BY-NC 4.0](LICENSE) 非商业许可，个人学习、研究和其他非商业用途可直接使用。商业使用（含售卖、付费产品或服务内使用，以及客户交付和公司内部营利用途）或商业授权须事先取得 0xFANGO 书面确认。如果你有商业授权、品牌定制视频主题包，或者团队级 Agent Skill 工作流落地与自动化内容生产管线定制需求，欢迎直接联系沟通：
 
 - 邮箱：[silencerichard@163.com](mailto:silencerichard@163.com)
 - GitHub：[@0xFANGO](https://github.com/0xFANGO)
@@ -79,7 +79,7 @@ npx skills update
 
 ## 许可证
 
-代码与文档采用 [MIT 许可证](LICENSE)。创作者 IP 形象与对比演示素材（`assets/fango-mascot.png`、`assets/fango-cut/before-after-portrait.gif`、`assets/fango-cut/before-after-landscape.gif` 及 `skills/fango-cut/themes/framed-ip/assets/` 中的默认示例素材）版权归 0xFANGO 所有，仅用于仓库展示与默认示例渲染，详见 [LICENSE](LICENSE) 中的 Artwork Notice。
+代码与文档采用 [CC BY-NC 4.0](LICENSE) 非商业许可。IP 形象版权归 0xFANGO 所有，详见 [LICENSE](LICENSE)。
 
 ---
 

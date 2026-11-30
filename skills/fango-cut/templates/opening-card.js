@@ -1,4 +1,4 @@
-// Warm Grid Theme #2 — Clean talking-head-first declarative scene renderer (0% PiP, MIT-ready)
+// Warm Grid Theme #2: Clean talking-head-first declarative scene renderer (0% PiP)
 
 function clamp(v, lo = 0, hi = 1) {
   return Math.max(lo, Math.min(hi, v));

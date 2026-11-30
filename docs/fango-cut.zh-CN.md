@@ -156,7 +156,7 @@ output/把一件事跑通/
 
 把 `"sticker"` 和 `"avatar"` 设为 `false`（或传 `--no-mascot`）即可关闭内置示例形象。如果原片在相机或拍摄 App 里已经有足够美颜，可设为 `"beauty": "off"`（或在单集 `episode.json` 中关闭）避免重复磨皮。配置优先级：命令行参数 > `FANGO_CUT_*` 环境变量 > `.fango-cut.json` > 默认值（`./output`）。
 
-> **内置示例形象与二创说明**：`fango-cut` 的全部脚本、画框布局和进度条动效均按 MIT 协议开源，可自由二创和商用。`framed-ip` 附带的方格贴纸与头像（`themes/framed-ip/assets/`）属于作者 0xFANGO 的个人 IP，仅用于首次跑通演示。正式出片或二次创作时，请在 `.fango-cut.json` 里换成你自己的形象/Logo，或直接传 `--no-mascot`（将 `"sticker"` 与 `"avatar"` 设为 `false`）关闭，保留纯文字进度条。
+> **内置示例形象与使用说明**：`fango-cut` 的全部脚本、画框布局和进度条动效采用 [CC BY-NC 4.0](../LICENSE) 非商业许可，个人学习、研究和其他非商业用途可直接使用。商业使用（含售卖、付费产品或服务内使用，以及客户交付和公司内部营利用途）须事先取得 0xFANGO 书面确认。`framed-ip` 附带的方格贴纸与头像（`themes/framed-ip/assets/`）属于作者 0xFANGO 的个人 IP，仅用于首次跑通演示。正式出片或二次创作时，请在 `.fango-cut.json` 里换成你自己的形象/Logo，或直接传 `--no-mascot`（将 `"sticker"` 与 `"avatar"` 设为 `false`）关闭，保留纯文字进度条。
 
 ---
 
@@ -188,4 +188,4 @@ npm --prefix skills/fango-cut test
 
 ## 许可证
 
-代码与文档按 MIT 协议开源，内置示例 IP 形象与对比演示素材归 0xFANGO 所有并支持通过配置替换或关闭。详见 [`LICENSE`](../LICENSE)。
+代码与文档采用 [CC BY-NC 4.0](../LICENSE) 非商业许可（商业使用须事先取得 0xFANGO 书面确认）。IP 形象版权归 0xFANGO 所有，支持通过配置替换或关闭。详见 [`LICENSE`](../LICENSE)。

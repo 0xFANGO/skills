@@ -70,7 +70,7 @@ npx skills update
 
 ## Commercial Collaboration
 
-All code and skill documentation in this repository are open-source under MIT. For commercial collaboration—including custom brand video themes, team agent skill workflows, tailored content production pipelines, or commercial licensing of the Fango mascot artwork—reach out directly:
+Code and skill documentation in this repository are licensed for non-commercial use under [CC BY-NC 4.0](LICENSE). Personal study, research, and other non-commercial uses are permitted directly. Any commercial use (including selling, use within paid products or services, client deliverables, or internal for-profit company use) or commercial licensing requires prior written confirmation from 0xFANGO. For commercial licensing, custom brand video themes, team agent skill workflows, or tailored content production pipelines, reach out directly:
 
 - Email: [silencerichard@163.com](mailto:silencerichard@163.com)
 - GitHub: [@0xFANGO](https://github.com/0xFANGO)
@@ -79,7 +79,7 @@ All code and skill documentation in this repository are open-source under MIT. F
 
 ## License
 
-Code and documentation are licensed under the [MIT License](LICENSE). The creator mascot artwork and showcase media (`assets/fango-mascot.png`, `assets/fango-cut/before-after-portrait.gif`, `assets/fango-cut/before-after-landscape.gif`, and default demo assets in `skills/fango-cut/themes/framed-ip/assets/`) are © 0xFANGO for repository showcase and demo use; see the Artwork Notice in [LICENSE](LICENSE).
+Code and documentation are licensed under [CC BY-NC 4.0](LICENSE) for non-commercial use. The mascot IP artwork is © 0xFANGO. See [LICENSE](LICENSE).
 
 ---
 

@@ -56,9 +56,9 @@ Example `.fango-cut.json` (place in a content repo to render directly into your 
 }
 ```
 
-### Built-in Demo Mascot & Derivative Use
+### Built-in Demo Mascot & Usage Terms
 
-- **Code & themes (MIT)**: all scripts, themes, frame geometry, progress bar, and motion templates in `fango-cut` are MIT-licensed and free to fork, remix, or use commercially.
+- **Code & themes (CC BY-NC 4.0)**: all scripts, themes, frame geometry, progress bar, and motion templates in `fango-cut` are licensed under CC BY-NC 4.0 for non-commercial use. Personal study, research, and other non-commercial uses are permitted directly; commercial use (including selling, use within paid products or services, client deliverables, or internal for-profit company use) requires prior written confirmation from 0xFANGO (see repository `LICENSE`).
 - **Bundled mascot artwork (0xFANGO IP)**: the default `framed-ip` mascot (`themes/framed-ip/assets/fango-sticker.png`) and avatar (`themes/framed-ip/assets/fango-avatar.jpg`) belong to the author (0xFANGO) and are bundled solely so first-time test renders work out of the box.
 - **Agent rule before publishable renders**: when using `framed-ip`, check whether `.fango-cut.json` or `episode.json` explicitly configures `sticker` and `avatar`. If either is unset, ask the user before rendering a publishable cut whether they want to:
   1. Plug in their own IP mascot, logo, or avatar via `.fango-cut.json` (`sticker` / `avatar`) or CLI (`--sticker` / `--avatar`);

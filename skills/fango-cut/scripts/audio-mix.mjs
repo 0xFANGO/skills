@@ -10,9 +10,10 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadProjectConfig } from './config.mjs';
 
 function resolveDefaultAudioLibraryDir() {
@@ -1362,5 +1363,384 @@ export function renderEpisodeAudioMix({
   } catch (err) {
     rmSync(mixDir, { recursive: true, force: true });
     throw err;
+  }
+}
+
+export const SCREENCAST_INTERACTION_SFX = {
+  pop:     { id: 'ui-tech/ui-pop-warm',         gainOffsetDb: -1.5 },
+  click:   { id: 'ui-tech/mouse-click-clean',   gainOffsetDb: -1.0 },
+  drop:    { id: 'emphasis/crisp-snap',         gainOffsetDb: -2.0 },
+  type:    { id: 'ui-tech/key-typing-burst-1s', gainOffsetDb: -3.5 },
+  key:     { id: 'ui-tech/key-mech-soft',       gainOffsetDb: -2.0 },
+  return:  { id: 'ui-tech/typewriter-return',   gainOffsetDb: -3.0 },
+  zoom:    { id: 'ui-tech/loupe-zoom',          gainOffsetDb: -2.5 },
+  glide:   { id: 'paper-desk/paper-slide-in',   gainOffsetDb: -2.5 },
+  switch:  { id: 'transition/air-swish-velvet', gainOffsetDb: -2.5 },
+  shutter: { id: 'ui-tech/shutter-leaf-soft',   gainOffsetDb: -2.0 },
+  reveal:  { id: 'emphasis/chime-reveal-warm',  gainOffsetDb: -1.5 },
+  thump:   { id: 'emphasis/warm-thump-soft',    gainOffsetDb: -2.5 },
+  tick:    { id: 'emphasis/woodblock-tick',     gainOffsetDb: -2.0 },
+};
+
+function resolveInteractionSpec(spec, ctxLabel, errors) {
+  if (!spec || typeof spec !== 'object') {
+    errors.push(`${ctxLabel} must be an object`);
+    return null;
+  }
+  const preset = typeof spec.type === 'string'
+    ? SCREENCAST_INTERACTION_SFX[spec.type.trim().toLowerCase()]
+    : null;
+  if (typeof spec.type === 'string' && !preset && typeof spec.id !== 'string') {
+    const allowed = Object.keys(SCREENCAST_INTERACTION_SFX).join('|');
+    errors.push(`${ctxLabel}.type "${spec.type}" is unknown (expected ${allowed}, or provide explicit catalog id)`);
+    return null;
+  }
+  const id = typeof spec.id === 'string' && spec.id.trim() ? spec.id.trim() : preset?.id;
+  if (!id) {
+    errors.push(`${ctxLabel} requires either a valid "type" or catalog "id"`);
+    return null;
+  }
+  const gainOffsetDb = typeof spec.gainOffsetDb === 'number' && Number.isFinite(spec.gainOffsetDb)
+    ? spec.gainOffsetDb
+    : (preset?.gainOffsetDb ?? 0);
+  return {
+    id,
+    gainOffsetDb,
+    reason: typeof spec.reason === 'string' && spec.reason.trim()
+      ? spec.reason.trim()
+      : (typeof spec.type === 'string' ? `interaction:${spec.type}` : 'custom'),
+  };
+}
+
+export function planScreencastSfxEvents(shotsCfg, { duration = null } = {}) {
+  const errors = [];
+  const rawAudio = shotsCfg?.audio;
+  if (rawAudio === false || rawAudio === 'off' || rawAudio?.enabled === false) {
+    return { events: [], errors };
+  }
+  const audioObj = rawAudio && typeof rawAudio === 'object' ? rawAudio : {};
+  const sfxOff = audioObj.sfxDensity === 'off' || audioObj.sfxPack === false || audioObj.sfxPack === 'off';
+  if (sfxOff) {
+    return { events: [], errors };
+  }
+
+  const shots = Array.isArray(shotsCfg?.shots) ? shotsCfg.shots : [];
+  const chapters = Array.isArray(shotsCfg?.chapters) ? shotsCfg.chapters : [];
+  const interactions = Array.isArray(shotsCfg?.interactions) ? shotsCfg.interactions : [];
+  const { ranges: muteRanges } = normalizeMuteRanges(audioObj.muteRanges);
+  const autoSfx = audioObj.autoSfx !== false;
+  const maxT = duration ?? Math.max(0, ...shots.map(s => Number(s?.to || 0)));
+
+  const rawEvents = [];
+  const pushEv = (id, at, { sceneId = null, reason = id, priority = 3, gainOffsetDb = 0, explicit = false } = {}) => {
+    if (typeof at !== 'number' || !Number.isFinite(at)) return;
+    if (at < 0 || (maxT > 0 && at > maxT - 0.04)) return;
+    rawEvents.push({
+      id,
+      at: Number(at.toFixed(3)),
+      sceneId,
+      reason,
+      priority,
+      gainOffsetDb,
+      explicit,
+    });
+  };
+
+  // 1. Explicit top-level desktop UI interactions
+  for (let i = 0; i < interactions.length; i++) {
+    const item = interactions[i];
+    const at = Number(item?.at);
+    if (!Number.isFinite(at) || at < 0) {
+      errors.push(`interactions[${i}].at must be a non-negative number`);
+      continue;
+    }
+    const spec = resolveInteractionSpec(item, `interactions[${i}]`, errors);
+    if (!spec) continue;
+    pushEv(spec.id, at, {
+      reason: spec.reason,
+      priority: 10,
+      gainOffsetDb: spec.gainOffsetDb,
+      explicit: true,
+    });
+  }
+
+  // 2. Per-shot explicit SFX & auto spotlight/glide SFX
+  for (let i = 0; i < shots.length; i++) {
+    const sh = shots[i];
+    if (!sh || typeof sh !== 'object') continue;
+    const sid = sh.id || `shot_${i}`;
+    if (sh.sfx === false) continue;
+
+    const customRaw = Array.isArray(sh.sfx) ? sh.sfx : (sh.sfx && typeof sh.sfx === 'object' ? [sh.sfx] : null);
+    if (customRaw) {
+      for (let j = 0; j < customRaw.length; j++) {
+        const cev = customRaw[j];
+        const at = cev?.at !== undefined ? Number(cev.at) : Number(sh.from);
+        if (!Number.isFinite(at) || at < 0) {
+          errors.push(`shots[${i}].sfx[${j}].at must be a non-negative number`);
+          continue;
+        }
+        const spec = resolveInteractionSpec(cev, `shots[${i}].sfx[${j}]`, errors);
+        if (!spec) continue;
+        pushEv(spec.id, at, {
+          sceneId: sid,
+          reason: spec.reason,
+          priority: 10,
+          gainOffsetDb: spec.gainOffsetDb,
+          explicit: true,
+        });
+      }
+      if (sh.sfxReplace === true) continue;
+    }
+
+    if (autoSfx && sh.spotlight) {
+      const preset = sh.glide ? SCREENCAST_INTERACTION_SFX.glide : SCREENCAST_INTERACTION_SFX.zoom;
+      pushEv(preset.id, Number(sh.from), {
+        sceneId: sid,
+        reason: sh.glide ? 'auto:spotlight-glide' : 'auto:spotlight-zoom',
+        priority: 3,
+        gainOffsetDb: preset.gainOffsetDb,
+      });
+    }
+  }
+
+  // 3. Auto chapter pill ticks
+  if (autoSfx) {
+    for (let i = 0; i < chapters.length; i++) {
+      const ch = chapters[i];
+      if (!ch || typeof ch !== 'object' || ch.sfx === false) continue;
+      const preset = SCREENCAST_INTERACTION_SFX.tick;
+      pushEv(preset.id, Number(ch.from), {
+        sceneId: `chapter_${ch.num || i + 1}`,
+        reason: 'auto:chapter-pill',
+        priority: 4,
+        gainOffsetDb: preset.gainOffsetDb,
+      });
+    }
+  }
+
+  // Filter non-explicit auto cues inside strict interior of muteRanges
+  const muteFiltered = rawEvents.filter(ev => {
+    if (ev.explicit) return true;
+    return !muteRanges.some(mr => ev.at > mr.from + 0.05 && ev.at < mr.to - 0.05);
+  });
+
+  // Sort and de-cluster: explicit interactions win over nearby auto cues
+  muteFiltered.sort((a, b) => a.at - b.at || b.priority - a.priority);
+  const deduped = [];
+  for (const ev of muteFiltered) {
+    const prev = deduped.at(-1);
+    if (prev) {
+      const gap = Math.abs(ev.at - prev.at);
+      const bothExplicit = ev.explicit && prev.explicit;
+      const minGap = bothExplicit ? 0.18 : (ev.explicit || prev.explicit ? 0.35 : 0.45);
+      if (gap < minGap) {
+        if (ev.priority > prev.priority) {
+          deduped[deduped.length - 1] = ev;
+        }
+        continue;
+      }
+    }
+    deduped.push(ev);
+  }
+
+  return { events: deduped, errors };
+}
+
+export function buildScreencastEpisode(shotsCfg, { duration = null } = {}) {
+  const { events, errors } = planScreencastSfxEvents(shotsCfg, { duration });
+  const rawAudio = shotsCfg?.audio;
+  let audio;
+  if (rawAudio === false || rawAudio === 'off' || rawAudio?.enabled === false) {
+    audio = false;
+  } else {
+    const base = rawAudio && typeof rawAudio === 'object' ? { ...rawAudio } : {};
+    if (base.bgm === undefined && base.mood === undefined) {
+      base.mood = 'workflow';
+    }
+    if (base.sfxPack === undefined) base.sfxPack = 'landscape-screencast';
+    if (base.targetLufs === undefined) base.targetLufs = -16;
+    if (base.truePeakDb === undefined) base.truePeakDb = -1.2;
+    audio = base;
+  }
+
+  const maxT = duration ?? Math.max(0.1, ...(Array.isArray(shotsCfg?.shots) ? shotsCfg.shots.map(s => Number(s?.to || 0)) : [0]));
+  const episode = {
+    audio,
+    scenes: [
+      {
+        id: 'screencast_master',
+        from: 0,
+        to: maxT,
+        mode: 'screen-focus',
+        sfx: events.map(ev => ({
+          id: ev.id,
+          at: ev.at,
+          reason: ev.reason,
+          gainOffsetDb: ev.gainOffsetDb,
+        })),
+        sfxReplace: true,
+      },
+    ],
+  };
+
+  return { episode, errors };
+}
+
+function probeVideoMedia(videoPath) {
+  const raw = execFileSync('ffprobe', [
+    '-v', 'error',
+    '-show_entries', 'format=duration:stream=codec_type',
+    '-of', 'json',
+    videoPath,
+  ], { encoding: 'utf8' });
+  const data = JSON.parse(raw);
+  const duration = Number(data?.format?.duration || 0);
+  const hasAudio = (data?.streams || []).some(s => s.codec_type === 'audio');
+  return { duration, hasAudio };
+}
+
+function runScreencastCli(argv) {
+  const pos = [];
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--check') {
+      opts.check = true;
+    } else if (a.startsWith('--') && i + 1 < argv.length) {
+      opts[a.slice(2)] = argv[++i];
+    } else {
+      pos.push(a);
+    }
+  }
+  const configArg = pos[0] || opts.config;
+  if (!configArg) {
+    console.error('Usage: audio-mix.mjs screencast <shots.json> [--video <in.mp4>] [--out <out.mp4>] [--audio-preview <out.mp3>] [--report <plan.json>] [--check]');
+    process.exit(2);
+  }
+  const cfgPath = resolve(configArg);
+  const epDir = dirname(cfgPath);
+  const shotsCfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+  const videoArg = opts.video || shotsCfg.video;
+  const videoPath = videoArg ? (isAbsolute(videoArg) ? videoArg : resolve(epDir, videoArg)) : null;
+
+  let duration = null;
+  let hasSourceAudio = false;
+  if (videoPath && existsSync(videoPath)) {
+    const probed = probeVideoMedia(videoPath);
+    duration = probed.duration > 0 ? probed.duration : null;
+    hasSourceAudio = probed.hasAudio;
+  }
+
+  const { episode, errors: planErrors } = buildScreencastEpisode(shotsCfg, { duration });
+  const check = validateEpisodeAudio(episode, {
+    orientation: 'landscape',
+    epDir,
+    duration,
+  });
+  const allErrors = [...planErrors, ...check.errors];
+  if (allErrors.length) {
+    console.error('Screencast audio validation failed:');
+    for (const e of allErrors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+  for (const w of check.warnings) {
+    console.warn(`[audio-mix] warning: ${w}`);
+  }
+
+  if (opts.check) {
+    console.log(JSON.stringify({
+      enabled: check.plan.enabled,
+      bgmId: check.plan.bgmId || null,
+      sfxCount: check.plan.events?.length || 0,
+      muteRanges: check.plan.muteRanges || [],
+      targetLufs: check.plan.targetLufs,
+      warnings: check.warnings,
+    }, null, 2));
+    return;
+  }
+
+  if (!check.plan.enabled) {
+    console.log('[audio-mix] Audio mixing disabled by config; skipping.');
+    return;
+  }
+  if (!videoPath || !existsSync(videoPath)) {
+    console.error(`Input video not found: ${videoPath || '(unset)'}`);
+    process.exit(1);
+  }
+  if (!duration || duration <= 0) {
+    console.error(`Unable to determine duration for video: ${videoPath}`);
+    process.exit(1);
+  }
+
+  const outMp4 = opts.out ? resolve(opts.out) : null;
+  const previewMp3 = opts['audio-preview'] ? resolve(opts['audio-preview']) : null;
+  const reportPath = opts.report ? resolve(opts.report) : null;
+  const workDir = outMp4 ? dirname(outMp4) : (previewMp3 ? dirname(previewMp3) : epDir);
+
+  const res = renderEpisodeAudioMix({
+    episode,
+    videoPath,
+    hasSourceAudio,
+    duration,
+    orientation: 'landscape',
+    epDir,
+    workDir,
+  });
+
+  try {
+    if (previewMp3) {
+      mkdirSync(dirname(previewMp3), { recursive: true });
+      execFileSync('ffmpeg', [
+        '-y', '-loglevel', 'warning',
+        '-i', res.masterWav,
+        '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '48000',
+        previewMp3,
+      ]);
+      console.log(`[audio-mix] Saved audio preview -> ${previewMp3} (${res.stats.integratedLufs} LUFS)`);
+    }
+
+    if (outMp4) {
+      mkdirSync(dirname(outMp4), { recursive: true });
+      const sameTarget = resolve(outMp4) === resolve(videoPath);
+      const muxTarget = sameTarget ? join(res.mixDir, 'muxed_out.mp4') : outMp4;
+      execFileSync('ffmpeg', [
+        '-y', '-loglevel', 'warning',
+        '-i', videoPath,
+        '-i', res.masterWav,
+        '-map', '0:v:0', '-map', '1:a:0',
+        '-c:v', 'copy',
+        '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+        '-movflags', '+faststart',
+        muxTarget,
+      ]);
+      if (sameTarget) {
+        copyFileSync(muxTarget, outMp4);
+      }
+      console.log(`[audio-mix] Mixed ${res.plan.bgmId || 'no-bgm'} + ${res.plan.events.length} SFX (${res.stats.integratedLufs} LUFS, ${res.stats.truePeakDb} dBTP) -> ${outMp4}`);
+    }
+
+    if (reportPath) {
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, JSON.stringify({
+        bgmId: res.plan.bgmId,
+        bgmPath: res.plan.bgmPath,
+        muteRanges: res.plan.muteRanges,
+        events: res.plan.events,
+        stats: res.stats,
+      }, null, 2), 'utf8');
+    }
+  } finally {
+    if (res?.mixDir) rmSync(res.mixDir, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [sub, ...rest] = process.argv.slice(2);
+  if (sub === 'screencast') {
+    runScreencastCli(rest);
+  } else {
+    console.error('Usage: audio-mix.mjs screencast <shots.json> [--video <in.mp4>] [--out <out.mp4>] [--audio-preview <out.mp3>] [--report <plan.json>] [--check]');
+    process.exit(sub === '--help' || sub === '-h' ? 0 : 2);
   }
 }

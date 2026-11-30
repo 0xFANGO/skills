@@ -1550,3 +1550,309 @@ html, body {
 .fip-dk-stage.is-horiz .fip-dk-sub {
   font-size: 24px;
 }
+
+/* === Landscape Screencast Focus (screenFocus) === */
+.fip-ls-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.fip-ls-chap {
+  position: absolute;
+  top: 22px;
+  left: 42px;
+  z-index: 26;
+  background: var(--ls-card, #FCF8EE);
+  border: 2px solid var(--ls-ink, #18202C);
+  border-radius: 10px;
+  padding: 10px 20px 11px 14px;
+  box-shadow: 0 8px 22px rgba(19, 41, 73, 0.12), 4px 4px 0 rgba(19, 41, 73, 0.14);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1440px;
+}
+
+.fip-ls-chap-tag {
+  background: var(--ls-cobalt, #254C82);
+  color: #FBF5E8;
+  font-family: var(--fip-font-mono), var(--fip-font-ui), sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 11px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fip-ls-chap-tag.accent {
+  background: var(--ls-accent-ink, #B6370D);
+  color: #FBF5E8;
+}
+
+.fip-ls-chap-tag.ink {
+  background: var(--ls-ink, #18202C);
+  color: #FBF5E8;
+}
+
+.fip-ls-chap-title {
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ls-ink, #18202C);
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+
+.fip-ls-chap-title .fip-accent {
+  color: var(--ls-accent-ink, #B6370D);
+}
+
+.fip-ls-chap-title .fip-code {
+  font-family: var(--fip-font-mono), monospace;
+  font-size: 0.9em;
+  color: var(--ls-cobalt, #254C82);
+  background: rgba(37, 76, 130, 0.10);
+  padding: 1px 7px;
+  border-radius: 5px;
+}
+
+.fip-ls-slip {
+  position: absolute;
+  top: 236px;
+  right: 32px;
+  width: 336px;
+  box-sizing: border-box;
+  background: var(--ls-card, #FCF8EE);
+  border: 2px solid var(--ls-ink, #18202C);
+  border-radius: 12px;
+  padding: 18px 20px 22px;
+  box-shadow: 0 12px 28px rgba(19, 41, 73, 0.14), 5px 5px 0 rgba(19, 41, 73, 0.16);
+  z-index: 28;
+}
+
+.fip-ls-slip-kicker {
+  display: inline-block;
+  background: rgba(37, 76, 130, 0.11);
+  color: var(--ls-cobalt, #254C82);
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 5px;
+  margin-bottom: 10px;
+}
+
+.fip-ls-slip-kicker.accent {
+  background: rgba(182, 55, 13, 0.11);
+  color: var(--ls-accent-ink, #B6370D);
+}
+
+.fip-ls-slip-kicker.ok {
+  background: rgba(36, 107, 72, 0.12);
+  color: #246B48;
+}
+
+.fip-ls-slip-title {
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ls-ink, #18202C);
+  line-height: 1.32;
+  margin-bottom: 8px;
+}
+
+.fip-ls-slip-title .fip-accent {
+  color: var(--ls-accent-ink, #B6370D);
+}
+
+.fip-ls-slip-desc {
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 16.5px;
+  color: #465062;
+  line-height: 1.58;
+}
+
+.fip-ls-slip-desc .fip-code {
+  font-family: var(--fip-font-mono), monospace;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ls-cobalt, #254C82);
+  background: rgba(37, 76, 130, 0.10);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.fip-ls-slip-sticker-wrap {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fip-ls-slip-sticker {
+  height: 108px;
+  width: auto;
+  max-width: 160px;
+  object-fit: contain;
+  display: block;
+}
+
+.fip-ls-stamp {
+  position: absolute;
+  right: 16px;
+  bottom: -14px;
+  background: var(--ls-card, #FCF8EE);
+  border: 2px solid var(--ls-accent-ink, #B6370D);
+  color: var(--ls-accent-ink, #B6370D);
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 5px;
+  box-shadow: 0 3px 10px rgba(234, 84, 30, 0.16);
+  white-space: nowrap;
+}
+
+.fip-ls-stamp.ok {
+  border-color: #246B48;
+  color: #246B48;
+  box-shadow: 0 3px 10px rgba(36, 107, 72, 0.16);
+}
+
+.fip-ls-spot {
+  position: absolute;
+  border-radius: 10px;
+  border: 3px solid var(--ls-accent, #EA541E);
+  z-index: 12;
+  pointer-events: none;
+}
+
+.fip-ls-redact {
+  position: absolute;
+  background: rgba(251, 245, 232, 0.80);
+  border-radius: 6px;
+  border: 1.5px dashed rgba(24, 32, 44, 0.35);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px;
+}
+
+.fip-ls-redact-label {
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #465062;
+  white-space: nowrap;
+}
+
+.fip-ls-slip.is-compact {
+  padding: 16px 18px 18px;
+  text-align: center;
+}
+
+.fip-ls-slip.is-compact .fip-ls-slip-title {
+  margin-top: 10px;
+  margin-bottom: 0;
+  font-size: 22px;
+}
+
+.fip-ls-slip-sticker-wrap.is-centered {
+  margin-top: 2px;
+  justify-content: center;
+}
+
+.fip-ls-slip-sticker.is-featured {
+  height: 128px;
+  max-width: 210px;
+}
+
+/* === Visual-First B-Roll (visualFlow) === */
+.fip-vf-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fip-vf-chap {
+  top: 28px;
+  left: 42px;
+}
+
+.fip-vf-flow {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 96px 72px 150px;
+}
+
+.fip-vf-stage.is-portrait .fip-vf-flow {
+  flex-direction: column;
+  gap: 28px;
+  padding: 180px 56px 260px;
+}
+
+.fip-vf-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  transform-origin: center center;
+}
+
+.fip-vf-stk {
+  width: auto;
+  max-width: 440px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 14px 22px rgba(26, 36, 51, 0.16));
+}
+
+.fip-vf-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 24px;
+  border-radius: 14px;
+  border: 3px solid #1A2433;
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 5px 5px 0 rgba(26, 36, 51, 0.18);
+}
+
+.fip-vf-num {
+  font-family: var(--fip-font-mono), monospace;
+  font-size: 20px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 7px;
+  margin-left: -6px;
+}
+
+.fip-vf-conn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 62px;
+  flex-shrink: 0;
+}
+
+.fip-vf-plus {
+  font-family: var(--fip-font-mono), var(--fip-font-ui), sans-serif;
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1;
+}

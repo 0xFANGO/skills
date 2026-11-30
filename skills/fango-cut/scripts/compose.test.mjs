@@ -385,7 +385,7 @@ import {
 import { ensureHannotateFonts, isValidStandaloneSfnt, computeSfntChecksum } from './fonts.mjs';
 import { readFileSync } from 'node:fs';
 
-test('framed-ip is the new default portrait theme with Hannotate preset, 9 palettes (Y1-Y8 + B1), and cold-open flow', () => {
+test('framed-ip is the new default portrait theme with Hannotate preset, 10 palettes (Y1-Y8 + B1 + F4), and cold-open flow', () => {
   assert.equal(resolveDefaultThemeId({}, 'portrait'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({}, 'landscape'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({}, 'standard'), 'framed-ip');
@@ -396,7 +396,8 @@ test('framed-ip is the new default portrait theme with Hannotate preset, 9 palet
   assert.equal(pack.theme.id, 'framed-ip');
   assert.equal(pack.theme.subtitlePreset, 'h1-hannotate-soft');
   const paletteKeys = Object.keys(pack.theme.palettes);
-  assert.equal(paletteKeys.length, 9);
+  assert.equal(paletteKeys.length, 10);
+  assert.ok(paletteKeys.includes('warm-butter'));
   assert.ok(paletteKeys.includes('mustard-cobalt'));
   assert.ok(paletteKeys.includes('ice-blue'));
   assert.ok(paletteKeys.includes('washed-denim'));
@@ -841,7 +842,7 @@ test('4:3 standard orientation resolves 1440x1080 canvas, horizontal layout, and
 
 test('risograph-cobalt (B1 / scheme-b) palette resolves unified print tokens', async () => {
   const pack = loadTheme('framed-ip');
-  const { resolvePalette } = await import('../themes/framed-ip/scenes.js');
+  const { resolvePalette, renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
   for (const key of ['risograph-cobalt', 'B1', 'b1', 'scheme-b']) {
     const pal = resolvePalette(key, pack.theme);
     assert.equal(pal.code, 'B1');
@@ -1116,4 +1117,107 @@ test('depth cutout alignment, rounded mask reachability, cache key, redactions, 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('framed-ip screenFocus renders chapter bar, spotlight, slip with sticker, and clean highlight text', async () => {
+  const pack = loadTheme('framed-ip');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+  assert.ok(typeof renderSceneHtml === 'function');
+  const focusScene = {
+    id: 'SF1',
+    from: 10,
+    to: 25,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+    tag: '#01 FOCUS',
+    tagTone: 'accent',
+    title: 'Zoom into *real input* with `GitHub Issue`',
+    slip: {
+      kicker: 'PROMPT',
+      kickerTone: 'accent',
+      title: 'Speak plainly to AI',
+      desc: 'No manual web forms needed.',
+      stamp: 'ZERO FORM',
+      sticker: 'assets/demo-sticker.png',
+    },
+  };
+  const html = renderSceneHtml(focusScene, 14, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'B1' },
+    layout: { cameraPip: { x: 1552, y: 22, w: 336, h: 186 } },
+    focusGeometry: {
+      spotlight: { x: 200, y: 500, w: 900, h: 220, radius: 12, dimOpacity: 0.12 },
+    },
+  });
+  assert.match(html, /fip-ls-chap/);
+  assert.match(html, /fip-ls-spot/);
+  assert.match(html, /fip-ls-slip/);
+  assert.match(html, /fip-ls-slip-sticker/);
+  assert.match(html, /ZERO FORM/);
+
+  // Verify *accent* overlapping with highlights never leaks literal asterisks
+  const wbHtml = renderSceneHtml({
+    id: 'WB1',
+    from: 0,
+    to: 10,
+    mode: 'broll-full',
+    template: 'chatMockup',
+    variant: 'workbench',
+    backdrop: 'blueprint',
+    messages: [{
+      role: 'user',
+      text: 'Use *GitHub Issue* as an external memory.',
+      at: 0.2,
+      highlights: [{ text: 'GitHub Issue', at: 0.5 }],
+    }],
+    preview: { blocks: [{ title: 'Note', body: 'Clean text' }] },
+  }, 3, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'B1' },
+  });
+  assert.doesNotMatch(wbHtml, /\*GitHub Issue\*/);
+  assert.doesNotMatch(wbHtml, /\*<span/);
+  assert.match(wbHtml, /GitHub Issue/);
+});
+
+test('framed-ip supports warm-butter (F4) palette and visualFlow pure-visual B-roll template', async () => {
+  const pack = loadTheme('framed-ip');
+  const { resolvePalette, renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+  for (const key of ['warm-butter', 'F4', 'f4', 'butter-grid']) {
+    const pal = resolvePalette(key, pack.theme);
+    assert.equal(pal.code, 'F4');
+    assert.equal(pal.bg, '#F3DFAC');
+    assert.equal(pal.fillHex, '#2B5EA8');
+  }
+
+  const html = renderSceneHtml({
+    id: 'VF1',
+    from: 10,
+    to: 20,
+    mode: 'broll-full',
+    template: 'visualFlow',
+    tag: '04 / HABIT',
+    title: 'Three essentials',
+    connectors: ['→', '→'],
+    items: [
+      { image: 'assets/a.png', num: '01', label: 'Current state', at: 10.5 },
+      { image: 'assets/b.png', num: '02', label: 'Expected outcome', at: 11.5 },
+      { image: 'assets/c.png', num: '03', label: 'Acceptance check', tone: 'accent', at: 12.5 },
+    ],
+  }, 15, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'F4' },
+  });
+  assert.match(html, /fip-vf-stage/);
+  assert.match(html, /#F3DFAC/);
+  assert.match(html, /fip-vf-stk/);
+  assert.match(html, /Current state/);
+  assert.match(html, /Acceptance check/);
+  assert.match(html, /fip-vf-conn/);
 });

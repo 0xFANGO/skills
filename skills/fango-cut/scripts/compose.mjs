@@ -532,6 +532,9 @@ export function resolveSceneAssets(episode, epDir, projectDir) {
       if (typeof pCopy.afterImage === 'string') pCopy.afterImage = resolveImg(pCopy.afterImage, tag);
       copy.preview = pCopy;
     }
+    if (copy.slip && typeof copy.slip === 'object' && typeof copy.slip.sticker === 'string') {
+      copy.slip = { ...copy.slip, sticker: resolveImg(copy.slip.sticker, tag) };
+    }
     return copy;
   });
   return { episode: { ...episode, scenes }, missing };
@@ -759,7 +762,7 @@ async function ensureCameraPipAssets(workDir, dest, palette = {}) {
     width: backW, height: backH,
     html: html('transparent', `position:absolute;left:${pad-border}px;top:${pad-border}px;
       width:${dest.w+2*border}px;height:${dest.h+2*border}px;border-radius:${radius+border}px;
-      background:${palette.paperCard || '#FBF9F4'};box-shadow:0 14px 34px rgba(27,26,24,0.22),0 0 0 1px ${palette.border || '#CBBFA9'}`),
+      background:${palette.ink || '#18202C'};box-shadow:0 12px 28px rgba(19,41,73,0.26),0 0 0 1px rgba(24,32,44,0.20)`),
   }, backPng);
   return { maskPng, backPng, pad };
 }

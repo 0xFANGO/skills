@@ -654,3 +654,27 @@ test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and fra
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('audio.sfx=false cleanly disables all SFX while preserving quiet BGM bed on landscape screencasts', () => {
+  const fip = loadTheme('framed-ip').theme;
+  const ep = {
+    theme: 'framed-ip',
+    audio: {
+      enabled: true,
+      bgm: 'focus-tech/clean-acoustic-shaker-92bpm',
+      bgmUnderVoiceDb: -26,
+      sfx: false,
+    },
+    scenes: [
+      { id: 'S01', from: 0, to: 10, mode: 'broll-full', template: 'chatMockup' },
+      { id: 'S02', from: 10, to: 30, mode: 'screen-focus', template: 'screenFocus', focus: { crop: [0, 0, 1200, 800] } },
+    ],
+  };
+  const { config, errors } = resolveAudioConfig(ep, fip, 'landscape');
+  assert.deepEqual(errors, []);
+  assert.equal(config.sfxDensity, 'off');
+  assert.equal(config.sfxPack, 'off');
+  assert.equal(config.bgmUnderVoiceDb, -26);
+  const plan = planSceneSfxEvents(ep, config, { duration: 30 });
+  assert.equal(plan.events.length, 0);
+});

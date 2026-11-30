@@ -87,10 +87,11 @@ Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `-
    node "$SKILL/scripts/transcribe.mjs" talk.mp4 _work/transcript.json --language zh
    ```
 2. Record term corrections in `_work/fixes.json`.
-3. Pick a canvas orientation (`9:16` `portrait` 1080x1920, `16:9` `landscape` 1920x1080, or `4:3` `standard` 1440x1080) and a `framed-ip` palette (`Y1`–`Y8` plus `B1` `risograph-cobalt`: risograph cobalt `#254C82` + cream paper `#FBF5E8` + marigold `#F4B333` + persimmon `#EA541E`), then plan beat templates before rendering:
+3. Pick a canvas orientation (`9:16` `portrait` 1080x1920, `16:9` `landscape` 1920x1080, or `4:3` `standard` 1440x1080) and a `framed-ip` palette (`Y1`–`Y8`, `B1` `risograph-cobalt`, or `F4` `warm-butter`: bright warm-butter graph paper `#F3DFAC` + cobalt `#2B5EA8` + persimmon `#E45222`), then plan beat templates before rendering:
    - **Speaker & depth beats**: `depthKeywords` (oversized keywords placed behind the speaker with automatic macOS Apple Vision foreground person occlusion and verbal highlight timing), `cornerNote` (corner callout pill), `cornerChars` (4-corner kinetic label), `tiltAside` (tilted talking-head aside), `splitStage` (upper card/screenshot + lower speaker), `splitWipe` (before/after live wipe), `frostedBeat` (frosted chapter emphasis), `circleAvatar` (circular portrait + kinetic copy), `framePullback` (pulled-back viewport), `irisSignoff` (closing iris sign-off).
-   - **AI demos & clean diagrams**: `chatMockup` (`prompt` with timed phrase underlines, `artifact` with animated PRD/spec focus, and `workbench` split chat + live preview responsive across `16:9`, `4:3`, and `9:16`), `gridFlow`, `gridStack`, `gridNote`, `gridQuote`, `gridConcept`, `floatVisual`.
-   - Keep 75%+ of a talking-head video on the speaker; insert overlays or full-screen diagrams only on genuine topic shifts.
+   - **AI demos & clean diagrams**: `visualFlow` (visual-first sticker/icon progression with 2–4 word pill labels, timed arrows/plus connectors, zero prose walls, and optional live webcam PiP), `chatMockup` (`prompt` with timed phrase underlines, `artifact` with animated PRD/spec focus, and `workbench` split chat + live preview responsive across `16:9`, `4:3`, and `9:16`), `gridFlow`, `gridStack`, `gridNote`, `gridQuote`, `gridConcept`, `floatVisual`.
+   - **Landscape screencast focus**: `screenFocus` (pairs with `mode: "screen-focus"` to keep 80–85% of a landscape screencast on the real screen with crop zoom, spotlight ring, compact chapter pill, privacy redactions, and right-column contextual `slip` card below the webcam PiP, reserving `broll-full` for 15–20% high-impact beats).
+   - Keep 75%+ of a talking-head video on the speaker (80–85%+ real screen for landscape screencasts); insert full-screen diagrams only on genuine topic shifts.
    - Preserve the speaker's opening words and order.
 
 ### Gate 2: Declarative `episode.json`, QA & Contact Sheet
@@ -130,6 +131,7 @@ node "$SKILL/scripts/compose.mjs" _work/episode.json --render
 
 Useful render flags:
 - `--dry-audio`: voice-only clean master (skip BGM/SFX, useful when finishing music in an NLE)
+- Clean screencast mix: set `"sfx": false` with `"bgmUnderVoiceDb": -26` in `episode.json` `audio` to keep normalized voice and a quiet BGM bed with zero transition SFX
 - `--remux-video`: lossless video copy for instant audio remix iterations
 - `--alpha broll.mov`: also emit a transparent ProRes 4444 B-roll overlay
 

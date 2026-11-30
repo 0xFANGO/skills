@@ -41,12 +41,35 @@ const PALETTES = {
     gridMajor: 'rgba(247, 234, 208, 0.34)',
     seed: 51,
   },
+  'warm-butter': {
+    code: 'F4',
+    bg: '#F3DFAC',
+    bgDeep: '#EED69C',
+    border: '#1A2433',
+    titleColor: '#1A2433',
+    fillHex: '#2B5EA8',
+    restHex: '#FFFDF8',
+    cardBg: '#FFFDF8',
+    ink: '#1A2433',
+    inkMuted: '#4B5668',
+    accent: '#E45222',
+    accentDark: '#B6370D',
+    highlight: '#F4B22E',
+    paperWarm: '#FFFDF8',
+    shadow: '#1A2433',
+    gridLine: 'rgba(42, 60, 92, 0.11)',
+    gridMajor: 'rgba(42, 60, 92, 0.20)',
+    arrowColor: '#2B5EA8',
+    seed: 54,
+  },
 };
 
 const PALETTE_ALIASES = {
   'scheme-b': 'risograph-cobalt',
   'cobalt-riso': 'risograph-cobalt',
   'riso-cobalt': 'risograph-cobalt',
+  'butter-grid': 'warm-butter',
+  'warm-apricot': 'warm-butter',
 };
 
 const CODE_TO_KEY = {
@@ -739,8 +762,16 @@ function renderFloatVisual(scene, t) {
 // --- P0 Director Components: chatMockup & depthKeywords ---
 
 function renderHighlightedText(text, highlights, t, baseFrom, defaultColor = '#EA541E') {
-  const raw = String(text || '');
-  if (!Array.isArray(highlights) || !highlights.length) return rich(raw);
+  const src = String(text || '');
+  if (!Array.isArray(highlights) || !highlights.length) return rich(src);
+  // Strip *accent* markers around phrases that will already be highlighted so no orphan '*' leaks
+  let raw = src;
+  for (const item of highlights) {
+    const needle = String((typeof item === 'string' ? item : item?.text) || '');
+    if (needle) {
+      raw = raw.split(`*${needle}*`).join(needle);
+    }
+  }
 
   const ranges = [];
   highlights.forEach((item, idx) => {
@@ -1129,6 +1160,228 @@ function renderDepthKeywords(scene, t, ctx = {}) {
   `;
 }
 
+
+// --- Landscape Screencast Focus: chapter bar + spotlight + redactions + right-column side slip ---
+
+function renderScreenFocus(scene, t, ctx = {}) {
+  const showFrom = scene.showFrom ?? scene.from;
+  const showTo = scene.showTo ?? scene.to;
+  if (t < showFrom || t > showTo) return '';
+
+  const geo = ctx?.focusGeometry || {};
+  const pal = resolvePalette(scene.palette || ctx.episode?.palette, ctx.theme);
+  const ink = pal?.ink || '#18202C';
+  const accent = pal?.accent || '#EA541E';
+  const accentInk = '#B6370D';
+  const cobalt = pal?.code === 'B1' ? (pal?.bg || '#254C82') : (pal?.fillHex || '#2E62CE');
+  const cardBg = pal?.paperWarm || pal?.cardBg || '#FCF8EE';
+  const shadowCol = pal?.shadow || '#132949';
+  const highlight = pal?.highlight || '#F4B333';
+
+  const aIn = showFrom === 0 ? 1 : easeOutCubic(prog(t, showFrom, 0.16));
+  const aOut = clamp((showTo - t) / 0.16, 0, 1);
+  const baseAlpha = Math.min(aIn, aOut);
+
+  const cssVars = [
+    `--ls-ink:${ink}`,
+    `--ls-accent:${accent}`,
+    `--ls-accent-ink:${accentInk}`,
+    `--ls-cobalt:${cobalt}`,
+    `--ls-card:${cardBg}`,
+    `--ls-shadow:${shadowCol}`,
+    `--ls-highlight:${highlight}`,
+  ].join(';');
+
+  // 1. Optional spotlight border + soft surrounding dim veil
+  let spotHtml = '';
+  const spot = geo.spotlight || scene.spotlight;
+  if (spot && typeof spot.x === 'number' && typeof spot.w === 'number') {
+    const spotAt = scene.cues?.spotlightAt ?? showFrom;
+    const sp = easeOutCubic(prog(t, spotAt, 0.24));
+    const dimOp = Number((spot.dimOpacity ?? 0.12) * sp * aOut).toFixed(3);
+    const radius = spot.radius ?? 10;
+    spotHtml = `
+      <div class="fip-ls-spot" style="
+        left:${Math.round(spot.x)}px;top:${Math.round(spot.y)}px;
+        width:${Math.round(spot.w)}px;height:${Math.round(spot.h)}px;
+        border-radius:${radius}px;
+        opacity:${(sp * aOut).toFixed(3)};
+        box-shadow:0 0 0 2400px rgba(19,41,73,${dimOp}), 0 0 0 2px rgba(251,245,232,0.75);
+      "></div>
+    `;
+  }
+
+  // 2. Optional privacy redaction pills (paired with FFmpeg gblur)
+  const redacts = Array.isArray(geo.redactions) ? geo.redactions : (Array.isArray(scene.redactions) ? scene.redactions : []);
+  const redactHtml = redacts
+    .filter(r => r && typeof r.x === 'number' && typeof r.w === 'number')
+    .map(r => `
+      <div class="fip-ls-redact" data-qa-bg="${cardBg}" style="
+        left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;
+        width:${Math.round(r.w)}px;height:${Math.round(r.h)}px;
+        opacity:${baseAlpha.toFixed(3)};
+      ">${r.label ? `<span class="fip-ls-redact-label">${esc(r.label)}</span>` : ''}</div>
+    `)
+    .join('');
+
+  // 3. Optional top-left compact chapter card
+  let chapHtml = '';
+  if (scene.tag || scene.title) {
+    const tagBg = scene.tagTone === 'accent' ? accentInk : (scene.tagTone === 'ink' ? ink : cobalt);
+    const tag = scene.tag
+      ? `<span class="fip-ls-chap-tag ${esc(scene.tagTone || '')}" data-qa-bg="${tagBg}">${esc(scene.tag)}</span>`
+      : '';
+    const title = scene.title
+      ? `<span class="fip-ls-chap-title">${rich(scene.title)}</span>`
+      : '';
+    chapHtml = `
+      <div class="fip-ls-chap" data-qa="card" data-qa-bg="${cardBg}" style="opacity:${baseAlpha.toFixed(3)};transform:translateY(${((1 - aIn) * -10).toFixed(1)}px)">
+        ${tag}${title}
+      </div>
+    `;
+  }
+
+  // 4. Optional right-column contextual side slip below cameraPip
+  let slipHtml = '';
+  if (scene.slip && typeof scene.slip === 'object') {
+    const sl = scene.slip;
+    const slipAt = scene.cues?.slipAt ?? (showFrom + 0.08);
+    const sp = easeOutCubic(prog(t, slipAt, 0.24));
+    const slipAlpha = Math.min(sp, aOut);
+    const stampP = easeOutBack(prog(t, slipAt + 0.18, 0.28));
+    const topPx = ctx?.layout?.cameraPip
+      ? Math.round(ctx.layout.cameraPip.y + ctx.layout.cameraPip.h + 22)
+      : 236;
+    const rightPx = ctx?.layout?.cameraPip && ctx?.canvas?.width
+      ? Math.round(ctx.canvas.width - (ctx.layout.cameraPip.x + ctx.layout.cameraPip.w))
+      : 32;
+    const widthPx = ctx?.layout?.cameraPip?.w || 336;
+    const isCompactIcon = Boolean(sl.sticker && !sl.desc);
+    const stickerHtml = sl.sticker
+      ? `<div class="fip-ls-slip-sticker-wrap${isCompactIcon ? ' is-centered' : ''}"><img class="fip-ls-slip-sticker${isCompactIcon ? ' is-featured' : ''}" src="${esc(sl.sticker)}" alt="" /></div>`
+      : '';
+    slipHtml = `
+      <div class="fip-ls-slip${isCompactIcon ? ' is-compact' : ''}" data-qa="card" data-qa-bg="${cardBg}" style="
+        top:${topPx}px;right:${rightPx}px;width:${widthPx}px;
+        opacity:${slipAlpha.toFixed(3)};
+        transform:translateY(${((1 - sp) * 14).toFixed(1)}px);
+      ">
+        ${sl.kicker ? `<div class="fip-ls-slip-kicker ${esc(sl.kickerTone || '')}">${esc(sl.kicker)}</div>` : ''}
+        ${isCompactIcon ? stickerHtml : ''}
+        ${sl.title ? `<div class="fip-ls-slip-title">${rich(sl.title)}</div>` : ''}
+        ${sl.desc ? `<div class="fip-ls-slip-desc">${rich(sl.desc)}</div>` : ''}
+        ${isCompactIcon ? '' : stickerHtml}
+        ${sl.stamp ? `<div class="fip-ls-stamp ${esc(sl.stampTone || '')}" data-qa-bg="${cardBg}" data-qa-overhang="true" style="opacity:${clamp(stampP).toFixed(3)};transform:rotate(-2deg) scale(${(0.75 + 0.25 * stampP).toFixed(3)})">${esc(sl.stamp)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  return `<div class="fip-ls-layer" style="${cssVars}">${spotHtml}${redactHtml}${chapHtml}${slipHtml}</div>`;
+}
+
+
+// --- Visual-First B-Roll (visualFlow): large stickers/icons + 2-4 word pill labels, zero paragraphs ---
+
+function renderVisualFlow(scene, t, ctx = {}) {
+  const showFrom = scene.showFrom ?? scene.from;
+  const showTo = scene.showTo ?? scene.to;
+  if (t < showFrom || t > showTo) return '';
+
+  const pal = resolvePalette(scene.palette || ctx.episode?.palette, ctx.theme);
+  const bg = scene.bg || pal?.bg || '#F3DFAC';
+  const bgDeep = scene.bgDeep || pal?.bgDeep || bg;
+  const gridLine = scene.gridLine || pal?.gridLine || 'rgba(42, 60, 92, 0.11)';
+  const ink = pal?.ink || '#1A2433';
+  const cobalt = pal?.code === 'B1' ? (pal?.bg || '#254C82') : (pal?.fillHex || '#2B5EA8');
+  const accent = pal?.accent || '#E45222';
+  const accentInk = pal?.accentDark || '#B6370D';
+  const gold = pal?.highlight || '#F4B22E';
+  const cardBg = pal?.paperWarm || pal?.cardBg || '#FFFDF8';
+  const arrowColor = scene.arrowColor || pal?.arrowColor || (pal?.code === 'B1' ? '#FFFDF8' : cobalt);
+
+  const aIn = showFrom === 0 ? 1 : easeOutCubic(prog(t, showFrom, 0.18));
+  const aOut = clamp((showTo - t) / 0.18, 0, 1);
+  const stageAlpha = Math.min(aIn, aOut);
+
+  const items = Array.isArray(scene.items) ? scene.items : [];
+  const connectors = Array.isArray(scene.connectors) ? scene.connectors : null;
+  const defaultConn = scene.connector === undefined ? 'arrow' : scene.connector;
+
+  const isHoriz = ctx?.orientation !== 'portrait';
+  const count = items.length || 1;
+  const baseHeight = scene.stickerHeight || (isHoriz ? (count <= 2 ? 360 : (count === 3 ? 310 : 250)) : 240);
+
+  let chapHtml = '';
+  if (scene.tag || scene.title) {
+    const tagBg = scene.tagTone === 'accent' ? accentInk : (scene.tagTone === 'ink' ? ink : cobalt);
+    chapHtml = `
+      <div class="fip-ls-chap fip-vf-chap" data-qa="card" data-qa-bg="${cardBg}" style="opacity:${stageAlpha.toFixed(3)}">
+        ${scene.tag ? `<span class="fip-ls-chap-tag" data-qa-bg="${tagBg}" style="background:${tagBg}">${esc(scene.tag)}</span>` : ''}
+        ${scene.title ? `<span class="fip-ls-chap-title" style="color:${ink}">${rich(scene.title)}</span>` : ''}
+      </div>
+    `;
+  }
+
+  const arrowSvg = (color) => `
+    <svg width="86" height="40" viewBox="0 0 86 40" fill="none">
+      <path d="M6 20 H70" stroke="${esc(color)}" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M58 8 L74 20 L58 32" stroke="${esc(color)}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
+  const nodesHtml = items.map((it, idx) => {
+    const itemAt = it.at ?? (showFrom + 0.12 + idx * 0.22);
+    const p = easeOutBack(prog(t, itemAt, 0.32));
+    const op = clamp(prog(t, itemAt, 0.18)) * aOut;
+    const scVal = 0.74 + 0.26 * p;
+    const rot = Number(it.rotate || 0);
+    const hPx = Math.round(baseHeight * (Number(it.scale || 1)));
+    const isAccentPill = it.tone === 'accent';
+    const pillBg = isAccentPill ? accentInk : cardBg;
+    const pillColor = isAccentPill ? '#FFFDF8' : ink;
+    const numBg = it.numTone === 'accent' ? accentInk : (it.numTone === 'cobalt' ? cobalt : gold);
+    const numColor = (it.numTone === 'accent' || it.numTone === 'cobalt') ? '#FFFDF8' : ink;
+
+    const lblHtml = it.label
+      ? `<div class="fip-vf-lbl" data-qa="card" data-qa-bg="${pillBg}" style="background:${pillBg};color:${pillColor};border-color:${ink}">
+           ${it.num ? `<span class="fip-vf-num" data-qa-bg="${numBg}" style="background:${numBg};color:${numColor}">${esc(it.num)}</span>` : ''}
+           <span>${esc(it.label)}</span>
+         </div>`
+      : '';
+
+    const node = `
+      <div class="fip-vf-node" style="opacity:${op.toFixed(3)};transform:scale(${scVal.toFixed(3)}) rotate(${rot}deg)">
+        ${it.image ? `<img class="fip-vf-stk" src="${esc(it.image)}" alt="" style="height:${hPx}px" />` : ''}
+        ${lblHtml}
+      </div>
+    `;
+
+    let connHtml = '';
+    if (idx > 0) {
+      const connType = connectors ? (connectors[idx - 1] ?? defaultConn) : defaultConn;
+      const cOp = clamp(prog(t, itemAt - 0.06, 0.22)) * aOut;
+      if (connType === 'arrow' || connType === '→') {
+        connHtml = `<div class="fip-vf-conn" style="opacity:${cOp.toFixed(3)}">${arrowSvg(arrowColor)}</div>`;
+      } else if (connType === 'plus' || connType === '+') {
+        connHtml = `<div class="fip-vf-conn fip-vf-plus" style="opacity:${cOp.toFixed(3)};color:${arrowColor}">+</div>`;
+      }
+    }
+    return connHtml + node;
+  }).join('');
+
+  return `
+    <div class="fip-vf-stage${isHoriz ? ' is-horiz' : ' is-portrait'}" style="
+      opacity:${stageAlpha.toFixed(3)};
+      background:
+        repeating-linear-gradient(0deg, ${gridLine} 0 1.5px, transparent 1.5px 48px),
+        repeating-linear-gradient(90deg, ${gridLine} 0 1.5px, transparent 1.5px 48px),
+        linear-gradient(155deg, ${bg} 0%, ${bgDeep} 100%);
+    ">
+      ${chapHtml}
+      <div class="fip-vf-flow">${nodesHtml}</div>
+    </div>
+  `;
+}
+
 const REGISTRY = {
   circleAvatar: renderCircleAvatar,
   cornerChars: renderCornerChars,
@@ -1148,6 +1401,8 @@ const REGISTRY = {
   conceptFloat: renderSplitStage,
   chatMockup: renderChatMockup,
   depthKeywords: renderDepthKeywords,
+  screenFocus: renderScreenFocus,
+  visualFlow: renderVisualFlow,
 };
 
 export function listTemplates() {

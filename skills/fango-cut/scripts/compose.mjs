@@ -53,9 +53,27 @@ const DEFAULT_LANDSCAPE_LAYOUT = {
   minFontSize: 14,
 };
 
+const DEFAULT_STANDARD_CANVAS = { width: 1440, height: 1080, fps: 30 };
+const DEFAULT_STANDARD_LAYOUT = {
+  safeStageBox: [0.028, 0.098, 0.775, 0.895],
+  fullStageBox: [0.028, 0.098, 0.972, 0.895],
+  subtitleBox: [0.06, 0.90, 0.94, 0.985],
+  cameraPip: { x: 1126, y: 28, w: 286, h: 162, radius: 12, border: 3 },
+  minFontSize: 16,
+};
+
 function resolveRel(baseDir, p) {
   if (!p) return null;
   return isAbsolute(p) ? p : resolve(baseDir, p);
+}
+
+export function isHorizontalOrientation(orientation) {
+  return orientation === 'landscape' || orientation === 'standard';
+}
+
+export function needsDepthCutout(scene) {
+  if (!scene || scene.depthCutout === false || scene.mode === 'broll-full') return false;
+  return scene.template === 'depthKeywords' || scene.depthLayer === 'behind-speaker';
 }
 
 export function resolveOrientation(episode) {
@@ -64,11 +82,14 @@ export function resolveOrientation(episode) {
   const norm = String(raw).trim().toLowerCase();
   if (norm === 'portrait' || norm === '9:16' || norm === 'vertical') return 'portrait';
   if (norm === 'landscape' || norm === '16:9' || norm === 'horizontal') return 'landscape';
+  if (norm === 'standard' || norm === '4:3' || norm === '4x3' || norm === 'academy') return 'standard';
   return null;
 }
 
 export function resolveThemeLayout(theme, orientation = 'portrait') {
-  const orient = orientation === 'landscape' ? 'landscape' : 'portrait';
+  const orient = orientation === 'landscape'
+    ? 'landscape'
+    : (orientation === 'standard' ? 'standard' : 'portrait');
   const spec = theme?.orientations?.[orient];
   if (orient === 'landscape') {
     const canvas = { ...DEFAULT_LANDSCAPE_CANVAS, ...(spec?.canvas || {}) };
@@ -76,6 +97,15 @@ export function resolveThemeLayout(theme, orientation = 'portrait') {
       ...DEFAULT_LANDSCAPE_LAYOUT,
       ...(spec?.layout || {}),
       cameraPip: { ...DEFAULT_LANDSCAPE_LAYOUT.cameraPip, ...(spec?.layout?.cameraPip || {}) },
+    };
+    return { orientation: orient, canvas, layout };
+  }
+  if (orient === 'standard') {
+    const canvas = { ...DEFAULT_STANDARD_CANVAS, ...(spec?.canvas || {}) };
+    const layout = {
+      ...DEFAULT_STANDARD_LAYOUT,
+      ...(spec?.layout || {}),
+      cameraPip: { ...DEFAULT_STANDARD_LAYOUT.cameraPip, ...(spec?.layout?.cameraPip || {}) },
     };
     return { orientation: orient, canvas, layout };
   }
@@ -288,7 +318,7 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
 
   const orientation = resolveOrientation(episode);
   if (!orientation) {
-    errors.push(`invalid orientation "${episode.orientation ?? episode.aspect}" (expected portrait|landscape|9:16|16:9)`);
+    errors.push(`invalid orientation "${episode.orientation ?? episode.aspect}" (expected portrait|landscape|standard|9:16|16:9|4:3)`);
   }
 
   if (episode.cameraPip) {
@@ -412,9 +442,28 @@ export function scenePeakTime(scene) {
   const cueTimes = Object.values(scene.cues || {})
     .flatMap(v => (Array.isArray(v) ? v : [v]))
     .filter(v => typeof v === 'number');
+  if (Array.isArray(scene.keywords)) {
+    for (const kw of scene.keywords) {
+      if (kw && typeof kw.litAt === 'number') cueTimes.push(kw.litAt);
+      else if (kw && typeof kw.at === 'number') cueTimes.push(kw.at);
+    }
+  }
+  if (Array.isArray(scene.highlights)) {
+    for (const hl of scene.highlights) {
+      if (hl && typeof hl.at === 'number') cueTimes.push(hl.at);
+    }
+  }
+  if (Array.isArray(scene.artifact?.sections)) {
+    for (const sec of scene.artifact.sections) {
+      if (sec && typeof sec.focusAt === 'number') cueTimes.push(sec.focusAt);
+    }
+  }
+  if (typeof scene.preview?.switchAt === 'number') cueTimes.push(scene.preview.switchAt);
+  if (typeof scene.replyAt === 'number') cueTimes.push(scene.replyAt);
   if (cueTimes.length) {
     const latest = Math.max(...cueTimes);
-    return Number(Math.min(scene.to - 0.5, Math.max(scene.from + 0.6, latest + 0.9)).toFixed(2));
+    const pad = scene.template === 'depthKeywords' ? 0.35 : 0.7;
+    return Number(Math.min(scene.to - 0.35, Math.max(scene.from + 0.4, latest + pad)).toFixed(2));
   }
   return Number((scene.from + (scene.to - scene.from) * 0.68).toFixed(2));
 }
@@ -467,6 +516,12 @@ export function resolveSceneAssets(episode, epDir, projectDir) {
       copy.items = copy.items.map(it => (it && typeof it === 'object' && typeof it.image === 'string')
         ? { ...it, image: resolveImg(it.image, tag) }
         : it);
+    }
+    if (copy.preview && typeof copy.preview === 'object') {
+      const pCopy = { ...copy.preview };
+      if (typeof pCopy.image === 'string') pCopy.image = resolveImg(pCopy.image, tag);
+      if (typeof pCopy.afterImage === 'string') pCopy.afterImage = resolveImg(pCopy.afterImage, tag);
+      copy.preview = pCopy;
     }
     return copy;
   });
@@ -585,11 +640,12 @@ function loadOrBuildSubtitles(episode, epDir, { orientation = 'portrait', subtit
         ? JSON.parse(readFileSync(resolveRel(epDir, episode.fixes), 'utf8'))
         : [];
       const words = normalizeWords(tr.words, fixes);
-      const effPreset = resolveSubtitlePreset(
-        subtitlePreset,
-        orientation === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }
-      );
-      const defaultChars = effPreset?.maxCharsPerLine || (orientation === 'landscape' ? 22 : 12);
+      const horiz = isHorizontalOrientation(orientation);
+      const refCanvas = orientation === 'standard'
+        ? { width: 1440, height: 1080 }
+        : (orientation === 'landscape' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+      const effPreset = resolveSubtitlePreset(subtitlePreset, refCanvas);
+      const defaultChars = effPreset?.maxCharsPerLine || (orientation === 'standard' ? 18 : (horiz ? 22 : 12));
       return segmentWords(words, { maxChars: episode.subtitleMaxChars || defaultChars });
     }
   }
@@ -1275,6 +1331,61 @@ export function ensureBgAtmospherePng(cacheDir, w, h, style = 'studio-warm') {
   return outPng;
 }
 
+function ensureRoundedMaskPng(cacheDir, w, h, radius, bottomClearPx = 0) {
+  const r = Math.max(0, Math.min(Math.round(radius || 0), Math.floor(Math.min(w, h) / 2)));
+  const bc = Math.max(0, Math.min(Math.round(bottomClearPx || 0), Math.floor(h / 4)));
+  const outPath = join(cacheDir, `rmask_${w}x${h}_r${r}_b${bc}.png`);
+  if (existsSync(outPath)) return outPath;
+  mkdirSync(cacheDir, { recursive: true });
+  const raw = Buffer.alloc((1 + w) * h);
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * (1 + w);
+    raw[rowOff] = 0;
+    if (bc > 0 && y >= h - bc) {
+      raw.fill(0, rowOff + 1, rowOff + 1 + w);
+      continue;
+    }
+    const dyTop = r > 0 && y < r ? (r - y - 0.5) : 0;
+    const dyBot = r > 0 && y >= h - r ? (y - (h - r) + 0.5) : 0;
+    const dy = dyTop || dyBot;
+    if (dy === 0) {
+      raw.fill(255, rowOff + 1, rowOff + 1 + w);
+      continue;
+    }
+    for (let x = 0; x < w; x++) {
+      const dxLeft = x < r ? (r - x - 0.5) : 0;
+      const dxRight = x >= w - r ? (x - (w - r) + 0.5) : 0;
+      const dx = dxLeft || dxRight;
+      if (dx === 0) {
+        raw[rowOff + 1 + x] = 255;
+      } else {
+        const dist = Math.hypot(dx, dy);
+        const alpha = Math.max(0, Math.min(1, r - dist + 0.5));
+        raw[rowOff + 1 + x] = Math.round(alpha * 255);
+      }
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // 8-bit
+  ihdr[9] = 0; // grayscale
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const png = Buffer.concat([
+    sig,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw, { level: 6 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+  const tmpPath = `${outPath}.${process.pid}.tmp`;
+  writeFileSync(tmpPath, png);
+  renameSync(tmpPath, outPath);
+  return outPath;
+}
+
 export function buildPortraitFilterParts({
   episode,
   themePack,
@@ -1552,12 +1663,13 @@ async function buildPreview(episodePath, outPath) {
   const { projectDir, episode: ep, vid, canvas, layout, orientation, subtitlePreset, focusGeometries, themePack } = project;
   const { width: W, height: H } = canvas;
   const effSubBase = resolveSubtitlePreset(subtitlePreset, { width: W, height: H });
+  const isHoriz = isHorizontalOrientation(orientation);
   const cues = sliceCuesByScenes(
     loadOrBuildSubtitles(ep, epDir, { orientation, subtitlePreset }),
     ep.scenes,
-    { baseYRatio: effSubBase?.yRatio || 0.722, isLandscape: orientation === 'landscape' },
+    { baseYRatio: effSubBase?.yRatio || 0.722, isLandscape: isHoriz },
   );
-  const camPip = orientation === 'landscape'
+  const camPip = isHoriz
     ? resolveCameraPip(ep, { srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout })
     : null;
   const wantFaceProbe = orientation === 'portrait' && shouldProbePortraitFace(ep, themePack);
@@ -1579,10 +1691,12 @@ async function buildPreview(episodePath, outPath) {
     const rawJpg = join(cacheDir, `raw_${String(i + 1).padStart(2, '0')}.jpg`);
 
     let bgUrl = null;
+    let fgCutoutUrl = null;
+    let fgCutoutRect = null;
     let pipUrl = null;
     let cameraPipUrl = null;
 
-    if (orientation === 'landscape') {
+    if (isHoriz) {
       if (sc.mode !== 'broll-full') {
         const geo = focusGeometries[scId] || resolveFocusGeometry(sc, {
           srcW: vid.w,
@@ -1594,6 +1708,12 @@ async function buildPreview(episodePath, outPath) {
         });
         extractLandscapeFrameJpg(videoPath, t, rawJpg, { outW: W, outH: H, geo });
         bgUrl = copyAsset(projectDir, rawJpg);
+        if (needsDepthCutout(sc) && process.platform === 'darwin') {
+          const fgPng = join(cacheDir, `depthfg_${String(i + 1).padStart(2, '0')}.png`);
+          cutoutFrame(rawJpg, fgPng, { quality: 'accurate', width: W, height: H });
+          fgCutoutUrl = copyAsset(projectDir, fgPng);
+          fgCutoutRect = { x: 0, y: 0, w: W, h: H, radius: 0 };
+        }
       }
       if (camPip && sc.keepPip !== false) {
         const camJpg = join(cacheDir, `campip_${String(i + 1).padStart(2, '0')}.jpg`);
@@ -1605,6 +1725,24 @@ async function buildPreview(episodePath, outPath) {
         episode: ep, scene: sc, themePack, vid, outW: W, outH: H, layout, faceBox, cacheDir, sampleIdx: i + 1,
       });
       bgUrl = copyAsset(projectDir, rawJpg);
+      if (needsDepthCutout(sc) && process.platform === 'darwin') {
+        const place = resolvePortraitScenePlacement(sc, {
+          episode: ep, themePack, srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout, faceBox,
+        });
+        const { crop, dest } = place;
+        const beautyMode = resolveBeautyMode(ep, themePack);
+        const bChain = buildPortraitBeautyFilter(beautyMode, `dfgp${i}`, dest.w);
+        const fgSrcJpg = join(cacheDir, `depthfg_src_${String(i + 1).padStart(2, '0')}.jpg`);
+        const vf = `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${bChain ? ',' + bChain : ''}`;
+        execFileSync('ffmpeg', [
+          '-y', '-loglevel', 'error', '-ss', String(t), '-i', videoPath,
+          '-frames:v', '1', '-vf', vf, '-q:v', '2', fgSrcJpg,
+        ]);
+        const fgPng = join(cacheDir, `depthfg_${String(i + 1).padStart(2, '0')}.png`);
+        cutoutFrame(fgSrcJpg, fgPng, { quality: 'accurate', width: dest.w, height: dest.h });
+        fgCutoutUrl = copyAsset(projectDir, fgPng);
+        fgCutoutRect = { x: dest.x, y: dest.y, w: dest.w, h: dest.h, radius: dest.radius || 0, bottomClear: ep.frameChrome === false ? 0 : 32 };
+      }
       if (sc.mode === 'broll-pip') {
         const pipRawJpg = join(cacheDir, `pip_src_${String(i + 1).padStart(2, '0')}.jpg`);
         extractFrameJpg(videoPath, t, pipRawJpg, { width: W, height: H });
@@ -1616,9 +1754,9 @@ async function buildPreview(episodePath, outPath) {
 
     const cue = subtitleAtTime(cues, t);
     const effSub = resolveSubtitlePreset(subtitlePreset, { width: W, height: H });
-    const cueYRatio = cue ? subtitleYRatioForCue(ep.scenes, cue, effSub?.yRatio || 0.722, { isLandscape: orientation === 'landscape' }) : null;
+    const cueYRatio = cue ? subtitleYRatioForCue(ep.scenes, cue, effSub?.yRatio || 0.722, { isLandscape: isHoriz }) : null;
     previewSamples.push({ t, preview: {
-      bgUrl, pipUrl, cameraPipUrl, cameraPipDest: camPip?.dest,
+      bgUrl, fgCutoutUrl, fgCutoutRect, pipUrl, cameraPipUrl, cameraPipDest: camPip?.dest,
       subtitleHtml: cue ? formatSubtitleHtml(cue.text) : '',
       hideSubtitle: subtitleHiddenAtTime(ep.scenes, t),
       subtitleTopPx: cueYRatio !== null ? Math.round(H * cueYRatio) : undefined,
@@ -1670,7 +1808,7 @@ async function buildPreview(episodePath, outPath) {
     writeFileSync(join(epDir, openingFrameStamp), frameHash.digest('hex'));
     return;
   }
-  const isLandscape = orientation === 'landscape';
+  const isLandscape = isHorizontalOrientation(orientation);
   const cols = isLandscape
     ? (cards.length <= 4 ? 2 : 3)
     : (cards.length <= 6 ? 3 : 4);
@@ -1774,7 +1912,8 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   const { projectDir, vid, themePack, orientation, layout, episode: ep, focusGeometries,
     canvas: { width: W, height: H }, fps: FPS, duration: DUR, subtitlePreset } = project;
   const totalFrames = Math.ceil(DUR * FPS);
-  const camPip = orientation === 'landscape'
+  const isHoriz = isHorizontalOrientation(orientation);
+  const camPip = isHoriz
     ? resolveCameraPip(ep, { srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout })
     : null;
 
@@ -1943,7 +2082,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   let curLabel = 'v1';
   let nextInputIdx = 2;
 
-  if (orientation === 'landscape') {
+  if (isHoriz) {
     const { baseParts, pipEnable } = buildLandscapeFilterParts({
       episode: ep,
       dur: DUR,
@@ -1959,6 +2098,59 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     });
     filterParts.push(...baseParts);
     filterParts.push(`[v0][1:v]overlay=0:0:format=auto:eof_action=pass[v1]`);
+
+    if (process.platform === 'darwin') {
+      const segs = buildLandscapeTimeline(ep.scenes, DUR);
+      const depthSegs = segs.filter(seg => needsDepthCutout(seg.scene));
+      if (depthSegs.length) {
+        const videoSt = statSync(videoPath);
+        const videoSig = createHash('sha256')
+          .update(`${videoPath}|${videoSt.size}|${videoSt.mtimeMs}|${FPS}`)
+          .digest('hex')
+          .slice(0, 12);
+        const defaultBg = ffHexColor(ep.matteColor || '#FFFFFF');
+        for (let di = 0; di < depthSegs.length; di++) {
+          const seg = depthSegs[di];
+          const sc = seg.scene;
+          const scId = sc.id || `scene#${ep.scenes.indexOf(sc) + 1}`;
+          const geo = focusGeometries[scId] || null;
+          const keyBase = `hdepth_${videoSig}_${di}_${seg.from.toFixed(2)}_${seg.to.toFixed(2)}_${W}x${H}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+          const fgMov = join(workDir, `${keyBase}.mov`);
+          if (!existsSync(fgMov)) {
+            const fgSrcMp4 = join(workDir, `${keyBase}.${process.pid}_src.mp4`);
+            const fgTmpMov = join(workDir, `${keyBase}.${process.pid}.tmp.mov`);
+            const vf = geo?.hasCrop
+              ? `crop=${geo.crop.w}:${geo.crop.h}:${geo.crop.x}:${geo.crop.y},scale=${geo.dest.w}:${geo.dest.h}:flags=lanczos,pad=${W}:${H}:${geo.dest.x}:${geo.dest.y}:color=${ffHexColor(geo.bg || '#FFFFFF', defaultBg)},setsar=1`
+              : `scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1`;
+            execFileSync('ffmpeg', [
+              '-y', '-loglevel', 'error',
+              '-ss', String(seg.from), '-to', String(seg.to),
+              '-i', videoPath,
+              '-an', '-r', String(FPS),
+              '-filter_complex', `[0:v]${vf}[vout]`,
+              '-map', '[vout]',
+              '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+              fgSrcMp4,
+            ]);
+            await cutoutClipToMov(fgSrcMp4, 0, Math.max(1 / FPS, seg.to - seg.from), fgTmpMov, {
+              fps: FPS,
+              width: W,
+              height: H,
+              quality: cutoutQuality,
+            });
+            renameSync(fgTmpMov, fgMov);
+            rmSync(fgSrcMp4, { force: true });
+          }
+          ffInputs.push('-itsoffset', String(seg.from), '-i', fgMov);
+          const outLabel = `vdfg${di}`;
+          filterParts.push(
+            `[${curLabel}][${nextInputIdx}:v]overlay=0:0:format=auto:eof_action=pass:enable='between(t,${seg.from.toFixed(3)},${seg.to.toFixed(3)})'[${outLabel}]`
+          );
+          curLabel = outLabel;
+          nextInputIdx++;
+        }
+      }
+    }
 
     if (camPip && camPipAssets && pipEnable) {
       const backIdx = nextInputIdx++;
@@ -1983,6 +2175,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     const faceBox = wantFaceProbe ? resolvePortraitFaceBox(videoPath, DUR, workDir) : null;
     const bokehMap = {};
     const bgAtmMap = {};
+    const depthFgClips = [];
     if (process.platform === 'darwin') {
       const beautyMode = resolveBeautyMode(ep, themePack);
       const videoSt = statSync(videoPath);
@@ -1996,11 +2189,13 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
         const sc = seg.scene;
         if (!sc || sc.mode === 'broll-full') continue;
         const bgCfg = resolvePortraitBackgroundConfig(ep, sc, themePack);
-        if (!bgCfg.enabled) continue;
+        const wantDepth = needsDepthCutout(sc);
+        if (!bgCfg.enabled && !wantDepth) continue;
         const place = resolvePortraitScenePlacement(sc, {
           episode: ep, themePack, srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout, faceBox,
         });
-        if (!place.allowBokeh) continue;
+        const wantBokeh = Boolean(bgCfg.enabled && place.allowBokeh);
+        if (!wantBokeh && !wantDepth) continue;
         const { crop, dest } = place;
         const keyBase = `bokeh_${videoSig}_${i}_${seg.from.toFixed(2)}_${seg.to.toFixed(2)}_${crop.x}_${crop.y}_${crop.w}_${crop.h}_${dest.w}x${dest.h}_${beautyMode}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
         const bokehFgMov = join(workDir, `${keyBase}.mov`);
@@ -2028,11 +2223,16 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
           renameSync(bokehTmpMov, bokehFgMov);
           rmSync(bokehSrcMp4, { force: true });
         }
-        ffInputs.push('-i', bokehFgMov);
-        bokehMap[i] = nextInputIdx++;
-        const atmPng = ensureBgAtmospherePng(workDir, dest.w, dest.h, bgCfg.style);
-        ffInputs.push('-i', atmPng);
-        bgAtmMap[i] = nextInputIdx++;
+        if (wantBokeh) {
+          ffInputs.push('-i', bokehFgMov);
+          bokehMap[i] = nextInputIdx++;
+          const atmPng = ensureBgAtmospherePng(workDir, dest.w, dest.h, bgCfg.style);
+          ffInputs.push('-i', atmPng);
+          bgAtmMap[i] = nextInputIdx++;
+        }
+        if (wantDepth) {
+          depthFgClips.push({ from: seg.from, to: seg.to, mov: bokehFgMov, dest });
+        }
       }
     }
     const { baseParts } = buildPortraitFilterParts({
@@ -2053,6 +2253,31 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
       ...baseParts,
       `[v0][1:v]overlay=0:0:format=auto:eof_action=pass[v1]`
     );
+    for (let di = 0; di < depthFgClips.length; di++) {
+      const dfg = depthFgClips[di];
+      const movIdx = nextInputIdx++;
+      ffInputs.push('-itsoffset', String(dfg.from), '-i', dfg.mov);
+      const outLabel = `vpdfg${di}`;
+      if (dfg.dest.radius > 0) {
+        const bottomClear = ep.frameChrome === false ? 0 : 32;
+        const maskPng = ensureRoundedMaskPng(workDir, dfg.dest.w, dfg.dest.h, dfg.dest.radius, bottomClear);
+        const maskIdx = nextInputIdx++;
+        ffInputs.push('-i', maskPng);
+        filterParts.push(
+          `[${movIdx}:v]format=rgba,split[dfgrgb${di}][dfgasrc${di}]`,
+          `[dfgasrc${di}]alphaextract[dfga${di}]`,
+          `[${maskIdx}:v]format=gray[dfgm${di}]`,
+          `[dfga${di}][dfgm${di}]blend=all_mode=multiply:eof_action=repeat[dfgma${di}]`,
+          `[dfgrgb${di}][dfgma${di}]alphamerge[dfgclip${di}]`,
+          `[${curLabel}][dfgclip${di}]overlay=${dfg.dest.x}:${dfg.dest.y}:format=auto:eof_action=pass:enable='between(t,${dfg.from.toFixed(3)},${dfg.to.toFixed(3)})'[${outLabel}]`
+        );
+      } else {
+        filterParts.push(
+          `[${curLabel}][${movIdx}:v]overlay=${dfg.dest.x}:${dfg.dest.y}:format=auto:eof_action=pass:enable='between(t,${dfg.from.toFixed(3)},${dfg.to.toFixed(3)})'[${outLabel}]`
+        );
+      }
+      curLabel = outLabel;
+    }
     for (let i = 0; i < pipClips.length; i++) {
       const p = pipClips[i];
       ffInputs.push('-itsoffset', String(p.sc.from), '-i', p.mov);

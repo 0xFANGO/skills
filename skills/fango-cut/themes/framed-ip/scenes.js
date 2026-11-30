@@ -1,17 +1,58 @@
 // Framed IP Theme — Default 9:16 Talking-Head Frame + Hannotate Typography + 8 Palettes + 8 Editing Tricks
 
-const PALETTES = {
-  'mustard-cobalt': { code: 'Y1', bg: '#F3C856', border: '#E1B542', titleColor: '#1E1B17', fillHex: '#2E62CE', restHex: '#FFF8E4', seed: 41 },
-  'ice-blue':       { code: 'Y2', bg: '#C2DCF0', border: '#ABC9E2', titleColor: '#172636', fillHex: '#E25B30', restHex: '#F4F9FD', seed: 42 },
-  'pistachio':      { code: 'Y3', bg: '#CDE5C5', border: '#B7D4AE', titleColor: '#192B20', fillHex: '#245E43', restHex: '#F5FBF3', seed: 43 },
-  'apricot':        { code: 'Y4', bg: '#F5D1C1', border: '#E4BDA9', titleColor: '#261B17', fillHex: '#2B5AC6', restHex: '#FFF6F2', seed: 44 },
-  'periwinkle':     { code: 'Y5', bg: '#D7DBF2', border: '#C1C7E5', titleColor: '#1C2038', fillHex: '#3552B8', restHex: '#F6F7FD', seed: 45 },
-  'butter-lemon':   { code: 'Y6', bg: '#F6E8AA', border: '#E4D490', titleColor: '#222118', fillHex: '#2C6B4E', restHex: '#FFFDF0', seed: 46 },
-  'oat-milk':       { code: 'Y7', bg: '#F4F1EA', border: '#DFDBD1', titleColor: '#1B1D21', fillHex: '#2B63D9', restHex: '#DFDBD0', seed: 47 },
-  'washed-denim':   { code: 'Y8', bg: '#5576A1', border: '#698AB5', titleColor: '#FFFDF8', fillHex: '#F6D15E', restHex: '#3E5B82', seed: 48 },
+const PALETTE_DEFAULTS = {
+  cardBg: '#FFFDF8',
+  ink: '#18202C',
+  inkMuted: '#4B5668',
+  accent: '#EA541E',
+  accentDark: '#C94112',
+  highlight: '#F4B333',
+  paperWarm: '#FCF8EE',
+  shadow: '#132949',
+  gridLine: 'rgba(247, 234, 208, 0.16)',
+  gridMajor: 'rgba(247, 234, 208, 0.34)',
 };
 
-const CODE_TO_KEY = Object.fromEntries(Object.entries(PALETTES).map(([k, v]) => [v.code.toLowerCase(), k]));
+const PALETTES = {
+  'mustard-cobalt':   { code: 'Y1', bg: '#F3C856', border: '#E1B542', titleColor: '#1E1B17', fillHex: '#2E62CE', restHex: '#FFF8E4', cardBg: '#FFFDF8', accent: '#2E62CE', accentDark: '#1F49A3', highlight: '#F3C856', seed: 41 },
+  'ice-blue':         { code: 'Y2', bg: '#C2DCF0', border: '#ABC9E2', titleColor: '#172636', fillHex: '#E25B30', restHex: '#F4F9FD', cardBg: '#FAFDFE', accent: '#E25B30', accentDark: '#B9421D', highlight: '#F4B333', seed: 42 },
+  'pistachio':        { code: 'Y3', bg: '#CDE5C5', border: '#B7D4AE', titleColor: '#192B20', fillHex: '#245E43', restHex: '#F5FBF3', cardBg: '#FBFDF9', accent: '#245E43', accentDark: '#1A4732', highlight: '#F4B333', seed: 43 },
+  'apricot':          { code: 'Y4', bg: '#F5D1C1', border: '#E4BDA9', titleColor: '#261B17', fillHex: '#2B5AC6', restHex: '#FFF6F2', cardBg: '#FFFDFB', accent: '#2B5AC6', accentDark: '#1E439B', highlight: '#F4B333', seed: 44 },
+  'periwinkle':       { code: 'Y5', bg: '#D7DBF2', border: '#C1C7E5', titleColor: '#1C2038', fillHex: '#3552B8', restHex: '#F6F7FD', cardBg: '#FCFCFF', accent: '#3552B8', accentDark: '#263E91', highlight: '#F4B333', seed: 45 },
+  'butter-lemon':     { code: 'Y6', bg: '#F6E8AA', border: '#E4D490', titleColor: '#222118', fillHex: '#2C6B4E', restHex: '#FFFDF0', cardBg: '#FFFEF9', accent: '#2C6B4E', accentDark: '#1F513A', highlight: '#F6D15E', seed: 46 },
+  'oat-milk':         { code: 'Y7', bg: '#F4F1EA', border: '#DFDBD1', titleColor: '#1B1D21', fillHex: '#2B63D9', restHex: '#DFDBD0', cardBg: '#FFFFFF', accent: '#2B63D9', accentDark: '#1E4BAE', highlight: '#F4B333', seed: 47 },
+  'washed-denim':     { code: 'Y8', bg: '#5576A1', border: '#698AB5', titleColor: '#FFFDF8', fillHex: '#F6D15E', restHex: '#3E5B82', cardBg: '#F9FBFE', accent: '#E25B30', accentDark: '#BA421C', highlight: '#F6D15E', seed: 48 },
+  'risograph-cobalt': {
+    code: 'B1',
+    bg: '#254C82',
+    border: '#18202C',
+    titleColor: '#FBF5E8',
+    fillHex: '#F4B333',
+    restHex: '#163560',
+    cardBg: '#FBF5E8',
+    ink: '#18202C',
+    inkMuted: '#4B5668',
+    accent: '#EA541E',
+    accentDark: '#C94112',
+    highlight: '#F4B333',
+    paperWarm: '#FCF8EE',
+    shadow: '#132949',
+    gridLine: 'rgba(247, 234, 208, 0.16)',
+    gridMajor: 'rgba(247, 234, 208, 0.34)',
+    seed: 51,
+  },
+};
+
+const PALETTE_ALIASES = {
+  'scheme-b': 'risograph-cobalt',
+  'cobalt-riso': 'risograph-cobalt',
+  'riso-cobalt': 'risograph-cobalt',
+};
+
+const CODE_TO_KEY = {
+  ...Object.fromEntries(Object.entries(PALETTES).map(([k, v]) => [v.code.toLowerCase(), k])),
+  ...PALETTE_ALIASES,
+};
 
 const FULL_DARK_TEMPLATES = new Set([
   'circleAvatar',
@@ -65,7 +106,9 @@ function rich(s) {
 export function resolvePalette(rawKey, theme = null) {
   const norm = String(rawKey || theme?.defaultPalette || 'mustard-cobalt').trim().toLowerCase();
   const mapped = CODE_TO_KEY[norm] || norm;
-  return theme?.palettes?.[mapped] || PALETTES[mapped] || PALETTES['mustard-cobalt'];
+  const base = PALETTES[mapped] || PALETTES['mustard-cobalt'];
+  const fromTheme = theme?.palettes?.[mapped] || {};
+  return { ...PALETTE_DEFAULTS, ...base, ...fromTheme };
 }
 
 function roundedRectSubpath(x, y, w, h, r) {
@@ -203,9 +246,10 @@ function getCrayonStripUrls(pal, trackW = 980, trackH = 54) {
 }
 
 export function renderFrameChromeHtml(scene, t, ctx = {}) {
-  if (ctx.orientation === 'landscape') return '';
+  if (ctx.orientation === 'landscape' || ctx.orientation === 'standard') return '';
   if (ctx.episode?.frameChrome === false) return '';
   if (scene?.mode === 'broll-full') return '';
+  if (scene?.template === 'chatMockup') return '';
   if (scene?.template && FULL_DARK_TEMPLATES.has(scene.template)) return '';
 
   const W = ctx.canvas?.width || 1080;
@@ -691,6 +735,379 @@ function renderFloatVisual(scene, t) {
   `;
 }
 
+
+// --- P0 Director Components: chatMockup & depthKeywords ---
+
+function renderHighlightedText(text, highlights, t, baseFrom, defaultColor = '#EA541E') {
+  const raw = String(text || '');
+  if (!Array.isArray(highlights) || !highlights.length) return rich(raw);
+
+  const ranges = [];
+  highlights.forEach((item, idx) => {
+    const spec = typeof item === 'string' ? { text: item } : item;
+    const needle = String(spec?.text || '');
+    if (!needle) return;
+    let searchFrom = 0;
+    let found = -1;
+    while (searchFrom < raw.length) {
+      const pos = raw.indexOf(needle, searchFrom);
+      if (pos === -1) break;
+      const end = pos + needle.length;
+      const overlaps = ranges.some(r => pos < r.end && end > r.start);
+      if (!overlaps) {
+        found = pos;
+        break;
+      }
+      searchFrom = pos + 1;
+    }
+    if (found !== -1) {
+      ranges.push({
+        start: found,
+        end: found + needle.length,
+        at: typeof spec.at === 'number' ? spec.at : (baseFrom + 0.35 + idx * 0.45),
+        color: spec.color || defaultColor,
+      });
+    }
+  });
+
+  if (!ranges.length) return rich(raw);
+  ranges.sort((a, b) => a.start - b.start);
+
+  let out = '';
+  let cursor = 0;
+  for (const r of ranges) {
+    if (r.start > cursor) out += rich(raw.slice(cursor, r.start));
+    const p = easeOutCubic(prog(t, r.at, 0.32));
+    const seg = raw.slice(r.start, r.end);
+    out += `<span class="fip-cm-hl" style="--hl-p:${p.toFixed(3)};--hl-color:${esc(r.color)}">${rich(seg)}</span>`;
+    cursor = r.end;
+  }
+  if (cursor < raw.length) out += rich(raw.slice(cursor));
+  return out;
+}
+
+function renderChatMockup(scene, t, ctx = {}) {
+  const pal = resolvePalette(scene?.palette || ctx.episode?.palette, ctx.theme);
+  const orient = ctx.orientation || 'portrait';
+  const isHoriz = orient === 'landscape' || orient === 'standard';
+  const isStandard = orient === 'standard';
+  const variant = String(scene.variant || 'prompt').toLowerCase();
+  const backdrop = scene.backdrop || (variant === 'workbench' ? 'blueprint' : 'paper');
+  const isBlueprint = backdrop === 'blueprint';
+
+  const stageBg = isBlueprint ? pal.bg : (pal.paperWarm || '#FCF8EE');
+  const cardBg = pal.cardBg || '#FBF5E8';
+  const ink = pal.ink || '#18202C';
+  const inkMuted = pal.inkMuted || '#4B5668';
+  const accent = pal.accent || '#EA541E';
+  const highlight = pal.highlight || '#F4B333';
+  const shadow = pal.shadow || '#132949';
+  const stageClass = `fip-cm-scene fip-cm-${variant} ${isBlueprint ? 'is-blueprint' : 'is-paper'} ${isHoriz ? 'is-horiz' : 'is-portrait'} ${isStandard ? 'is-standard' : ''}`;
+  const cssVars = [
+    `--cm-bg:${stageBg}`,
+    `--cm-card:${cardBg}`,
+    `--cm-ink:${ink}`,
+    `--cm-ink-muted:${inkMuted}`,
+    `--cm-accent:${accent}`,
+    `--cm-highlight:${highlight}`,
+    `--cm-shadow:${shadow}`,
+    `--cm-grid-line:${isBlueprint ? pal.gridLine : 'rgba(24, 32, 44, 0.06)'}`,
+    `--cm-grid-major:${isBlueprint ? pal.gridMajor : 'rgba(24, 32, 44, 0.11)'}`,
+  ].join(';');
+
+  const topP = easeOutCubic(prog(t, scene.from, 0.24));
+  const dur = Math.max(0.5, (scene.to ?? (scene.from + 4)) - scene.from);
+
+  if (variant === 'artifact') {
+    const promptP = easeOutCubic(prog(t, scene.from + 0.06, 0.28));
+    const cardP = easeOutCubic(prog(t, scene.from + 0.24, 0.32));
+    const art = scene.artifact || {};
+    const sections = Array.isArray(art.sections) ? art.sections : [];
+    const codeLines = Array.isArray(art.code) ? art.code : [];
+    let activeSecIdx = -1;
+    for (let i = 0; i < sections.length; i++) {
+      if (typeof sections[i]?.focusAt === 'number' && t >= sections[i].focusAt) activeSecIdx = i;
+    }
+
+    const sectionsHtml = sections.map((sec, i) => {
+      const sp = easeOutCubic(prog(t, scene.from + 0.34 + i * 0.16, 0.24));
+      const isActive = activeSecIdx === i;
+      const bodyText = sec.body || sec.text || '';
+      return `
+        <div class="fip-cm-art-sec ${isActive ? 'active' : ''}" data-qa-bg="${isActive ? '#FFF3CF' : cardBg}" style="opacity:${(0.25 + 0.75 * sp).toFixed(3)}">
+          ${sec.heading ? `<div class="fip-cm-art-sec-h">${rich(sec.heading)}</div>` : ''}
+          ${bodyText ? `<div class="fip-cm-art-sec-b">${rich(bodyText)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    const codeHtml = codeLines.length ? `
+      <div class="fip-cm-art-code" data-qa-bg="${ink}">
+        ${codeLines.map((ln, idx) => `<div class="fip-cm-code-ln"><span class="fip-cm-code-num">${String(idx + 1).padStart(2, '0')}</span><span>${esc(ln)}</span></div>`).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <div class="${stageClass}" data-qa-bg="${stageBg}" style="${cssVars}">
+        <div class="fip-cm-grid"></div>
+        <div class="fip-cm-stage fip-cm-stage-artifact">
+          <div class="fip-cm-topbar" style="opacity:${topP.toFixed(3)}">
+            <span class="fip-cm-chip-dark" data-qa-bg="${ink}">${esc(scene.appLabel || 'AI ARTIFACT')}</span>
+            <span class="fip-cm-date" data-qa-bg="${stageBg}">${esc(scene.dateLabel || 'Today')}</span>
+            ${scene.stepBadge ? `<span class="fip-cm-step-pill" data-qa-bg="${ink}">${esc(scene.stepBadge)}</span>` : ''}
+          </div>
+          ${scene.prompt ? `
+            <div class="fip-cm-prompt-mini" data-qa="card" data-qa-bg="${ink}" style="opacity:${promptP.toFixed(3)};transform:translateY(${((1 - promptP) * 14).toFixed(1)}px)">
+              <span class="fip-cm-role-tag" data-qa-bg="${highlight}">${esc(scene.sender || 'PROMPT')}</span>
+              <div class="fip-cm-prompt-mini-text">${renderHighlightedText(scene.prompt, scene.highlights, t, scene.from, accent)}</div>
+            </div>
+          ` : ''}
+          <div class="fip-cm-art-card" data-qa="card" data-qa-bg="${cardBg}" style="opacity:${cardP.toFixed(3)};transform:translateY(${((1 - cardP) * 18).toFixed(1)}px)">
+            <div class="fip-cm-art-head" data-qa-bg="${ink}">
+              <div class="fip-cm-art-head-left">
+                <span class="fip-cm-doc-dot"></span>
+                <span class="fip-cm-art-title">${rich(art.title || scene.title || 'Generated Spec')}</span>
+              </div>
+              ${art.badge ? `<span class="fip-cm-art-badge" data-qa-bg="${highlight}">${esc(art.badge)}</span>` : ''}
+            </div>
+            <div class="fip-cm-art-body">
+              ${sectionsHtml}
+              ${codeHtml}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (variant === 'workbench') {
+    const messages = Array.isArray(scene.messages) && scene.messages.length
+      ? scene.messages
+      : [
+          ...(scene.prompt ? [{ role: 'user', text: scene.prompt, at: scene.from + 0.1, highlights: scene.highlights }] : []),
+          ...(scene.reply ? [{ role: 'assistant', text: scene.reply, at: scene.replyAt ?? (scene.from + Math.min(1.0, dur * 0.35)) }] : []),
+        ];
+    const visibleMessages = isHoriz ? messages : messages.slice(-2);
+
+    const msgsHtml = visibleMessages.map((msg, i) => {
+      const mAt = typeof msg.at === 'number' ? msg.at : (scene.from + 0.12 + i * 0.4);
+      const mp = easeOutCubic(prog(t, mAt, 0.26));
+      const isUser = msg.role !== 'assistant';
+      const bubbleBg = isUser ? ink : '#FFFDF8';
+      return `
+        <div class="fip-cm-wb-msg ${isUser ? 'is-user' : 'is-ai'}" data-qa-bg="${bubbleBg}" style="opacity:${(0.15 + 0.85 * mp).toFixed(3)};transform:translateY(${((1 - mp) * 10).toFixed(1)}px)">
+          <div class="fip-cm-wb-msg-text">${renderHighlightedText(msg.text || '', msg.highlights, t, mAt, isUser ? highlight : accent)}</div>
+        </div>
+      `;
+    }).join('');
+
+    const pv = scene.preview || {};
+    const switchAt = typeof pv.switchAt === 'number' ? pv.switchAt : (scene.from + dur * 0.52);
+    const hasAfter = Boolean(pv.afterImage);
+    const switchP = hasAfter ? easeInOutCubic(prog(t, switchAt, 0.36)) : 0;
+    const activeBadge = hasAfter && t >= switchAt ? (pv.afterBadge || 'UPDATED') : (pv.badge || 'LIVE PREVIEW');
+    const blocks = Array.isArray(pv.blocks) ? pv.blocks : [];
+    const callouts = Array.isArray(pv.callouts) ? pv.callouts : [];
+
+    const calloutsHtml = callouts.map((co, i) => {
+      const cp = easeOutBack(prog(t, typeof co.at === 'number' ? co.at : (scene.from + 0.55 + i * 0.35), 0.28));
+      const cx = clamp(Number(co.x ?? 0.5), 0.14, 0.86) * 100;
+      const cy = clamp(Number(co.y ?? 0.5), 0.14, 0.86) * 100;
+      return `
+        <div class="fip-cm-callout" data-qa-bg="${ink}" style="left:${cx.toFixed(1)}%;top:${cy.toFixed(1)}%;opacity:${clamp(cp).toFixed(3)};transform:translate(-50%,-50%) scale(${(0.84 + 0.16 * clamp(cp)).toFixed(3)})">
+          <span class="fip-cm-callout-dot"></span>
+          <span>${esc(co.label || '')}</span>
+        </div>
+      `;
+    }).join('');
+
+    const previewBodyHtml = pv.image ? `
+      <div class="fip-cm-wb-media">
+        <img class="fip-cm-wb-img" src="${esc(pv.image)}" alt="" />
+        ${hasAfter ? `<img class="fip-cm-wb-img is-after" src="${esc(pv.afterImage)}" alt="" style="opacity:${switchP.toFixed(3)}" />` : ''}
+        ${calloutsHtml}
+      </div>
+    ` : `
+      <div class="fip-cm-wb-blocks" data-qa-bg="${pal.paperWarm || '#FCF8EE'}">
+        ${blocks.map((blk, i) => {
+          const bp = easeOutCubic(prog(t, scene.from + 0.32 + i * 0.16, 0.26));
+          return `
+            <div class="fip-cm-wb-block ${blk.accent ? 'is-accent' : ''}" data-qa-bg="${blk.accent ? '#FFF3CF' : cardBg}" style="opacity:${(0.2 + 0.8 * bp).toFixed(3)}">
+              <div class="fip-cm-wb-block-top">
+                <span class="fip-cm-wb-block-title">${rich(blk.title || '')}</span>
+                ${blk.tag ? `<span class="fip-cm-wb-block-tag" data-qa-bg="${ink}">${esc(blk.tag)}</span>` : ''}
+              </div>
+              ${blk.body ? `<div class="fip-cm-wb-block-body">${rich(blk.body)}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+        ${calloutsHtml}
+      </div>
+    `;
+
+    const paneP = easeOutCubic(prog(t, scene.from + 0.1, 0.3));
+    return `
+      <div class="${stageClass}" data-qa-bg="${stageBg}" style="${cssVars}">
+        <div class="fip-cm-grid"></div>
+        <div class="fip-cm-stage fip-cm-stage-workbench" style="opacity:${paneP.toFixed(3)}">
+          <div class="fip-cm-wb-chat" data-qa="card" data-qa-bg="${cardBg}">
+            <div class="fip-cm-wb-head" data-qa-bg="${ink}">
+              <span class="fip-cm-wb-head-title">${esc(scene.chatTitle || 'AI 对话')}</span>
+              <span class="fip-cm-wb-head-pill" data-qa-bg="${highlight}">${esc(scene.modelLabel || 'AGENT')}</span>
+            </div>
+            <div class="fip-cm-wb-stream">${msgsHtml}</div>
+          </div>
+          <div class="fip-cm-wb-preview" data-qa="card" data-qa-bg="${cardBg}">
+            <div class="fip-cm-wb-chrome" data-qa-bg="${ink}">
+              <div class="fip-cm-wb-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span class="fip-cm-wb-url">${esc(pv.url || pv.title || 'localhost:3000')}</span>
+              <span class="fip-cm-wb-badge" data-qa-bg="${highlight}">${esc(activeBadge)}</span>
+            </div>
+            ${previewBodyHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Default variant: 'prompt'
+  const promptStr = String(scene.prompt || scene.title || '');
+  const promptLen = Array.from(promptStr).length;
+  const promptFs = isHoriz
+    ? (promptLen > 54 ? 36 : promptLen > 34 ? 42 : 48)
+    : (promptLen > 48 ? 36 : promptLen > 28 ? 42 : 46);
+  const bubbleP = easeOutCubic(prog(t, scene.from + 0.08, 0.28));
+  const usePaperBubble = scene.bubbleStyle === 'paper';
+  const bubbleBg = usePaperBubble ? cardBg : ink;
+  const replyAt = typeof scene.replyAt === 'number' ? scene.replyAt : (scene.from + Math.min(1.3, dur * 0.45));
+  const replyP = (scene.reply || scene.replyStatus) ? easeOutCubic(prog(t, replyAt, 0.28)) : 0;
+
+  return `
+    <div class="${stageClass}" data-qa-bg="${stageBg}" style="${cssVars}">
+      <div class="fip-cm-grid"></div>
+      <div class="fip-cm-stage fip-cm-stage-prompt">
+        <div class="fip-cm-topbar" style="opacity:${topP.toFixed(3)}">
+          <span class="fip-cm-chip-dark" data-qa-bg="${ink}">${esc(scene.appLabel || 'AI PROMPT')}</span>
+          <span class="fip-cm-date" data-qa-bg="${stageBg}">${esc(scene.dateLabel || 'Today')}</span>
+          ${scene.stepBadge ? `<span class="fip-cm-step-pill" data-qa-bg="${ink}">${esc(scene.stepBadge)}</span>` : ''}
+        </div>
+        <div class="fip-cm-bubble ${usePaperBubble ? 'is-paper-bubble' : 'is-ink-bubble'}" data-qa="card" data-qa-bg="${bubbleBg}" style="opacity:${bubbleP.toFixed(3)};transform:translateY(${((1 - bubbleP) * 18).toFixed(1)}px)">
+          <div class="fip-cm-bubble-meta">
+            <span class="fip-cm-sender" data-qa-bg="${highlight}">${esc(scene.sender || 'PROMPT')}</span>
+            ${scene.kicker ? `<span class="fip-cm-bubble-kicker">${esc(scene.kicker)}</span>` : ''}
+          </div>
+          <div class="fip-cm-prompt-text" style="font-size:${promptFs}px">${renderHighlightedText(promptStr, scene.highlights, t, scene.from, usePaperBubble ? accent : highlight)}</div>
+        </div>
+        ${(scene.reply || scene.replyStatus) ? `
+          <div class="fip-cm-reply" data-qa="card" data-qa-bg="${cardBg}" style="opacity:${replyP.toFixed(3)};transform:translateY(${((1 - replyP) * 14).toFixed(1)}px)">
+            <div class="fip-cm-reply-head">
+              <span class="fip-cm-reply-dot"></span>
+              <span class="fip-cm-reply-status">${esc(scene.replyStatus || 'AI 回复')}</span>
+            </div>
+            ${scene.reply ? `<div class="fip-cm-reply-body">${rich(scene.reply)}</div>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderDepthKeywords(scene, t, ctx = {}) {
+  const pal = resolvePalette(scene?.palette || ctx.episode?.palette, ctx.theme);
+  const orient = ctx.orientation || 'portrait';
+  const isHoriz = orient === 'landscape' || orient === 'standard';
+  const isStandard = orient === 'standard';
+  const useFramedWindow = !isHoriz && ctx.episode?.frameChrome !== false;
+  const win = useFramedWindow
+    ? (ctx.layout?.framedWindow || { x: 84, y: 136, w: 912, h: 1188, radius: 36 })
+    : { x: 0, y: 0, w: ctx.canvas?.width || (isStandard ? 1440 : isHoriz ? 1920 : 1080), h: ctx.canvas?.height || (isHoriz ? 1080 : 1920), radius: 0 };
+
+  const keywords = Array.isArray(scene.keywords) ? scene.keywords : [];
+  const mode = scene.layout || 'flank';
+  const dim = clamp(Number(scene.backdropDim ?? 0.22), 0, 0.7);
+  const litColor = scene.litColor || pal.highlight || '#F4B333';
+  const idleColor = scene.idleColor || pal.cardBg || '#FBF5E8';
+  const ink = pal.ink || '#18202C';
+  const accent = pal.accent || '#EA541E';
+
+  const kwHtml = keywords.map((raw, i) => {
+    const kw = typeof raw === 'string' ? { text: raw } : (raw || {});
+    const text = String(kw.text || '').trim();
+    if (!text) return '';
+    const enterAt = typeof kw.at === 'number' ? kw.at : (scene.from + 0.14 + i * 0.28);
+    const enterP = easeOutBack(prog(t, enterAt, 0.30));
+    const hasLitSchedule = typeof kw.litAt === 'number';
+    const isLit = hasLitSchedule
+      ? (t >= kw.litAt && (kw.litUntil === undefined || t < kw.litUntil))
+      : (kw.lit === true);
+    const litP = hasLitSchedule ? easeOutCubic(prog(t, kw.litAt, 0.20)) : (isLit ? 1 : 0);
+
+    const charLen = Array.from(text).length;
+    const defaultFs = isHoriz
+      ? (isStandard
+        ? (charLen <= 2 ? 156 : charLen <= 4 ? 124 : 96)
+        : (charLen <= 2 ? 176 : charLen <= 4 ? 138 : 104))
+      : (charLen <= 2 ? 128 : charLen <= 4 ? 104 : 82);
+    const fs = Number(kw.size || defaultFs);
+
+    let posStyle = '';
+    if (mode === 'free' || (typeof kw.x === 'number' && typeof kw.y === 'number')) {
+      const px = clamp(Number(kw.x ?? 0.5), 0.08, 0.92) * 100;
+      const py = clamp(Number(kw.y ?? 0.35), 0.10, 0.85) * 100;
+      const align = kw.align || 'center';
+      const tx = align === 'left' ? '0%' : align === 'right' ? '-100%' : '-50%';
+      posStyle = `left:${px.toFixed(1)}%;top:${py.toFixed(1)}%;transform:translate(${tx},-50%) scale(${(0.92 + 0.08 * clamp(enterP) + (isLit ? 0.04 * litP : 0)).toFixed(3)})`;
+    } else if (mode === 'stack') {
+      const baseTop = isHoriz ? 16 : 12;
+      const stepY = isHoriz ? 22 : 16;
+      const py = clamp(typeof kw.y === 'number' ? kw.y * 100 : (baseTop + i * stepY), 10, 74);
+      posStyle = `left:50%;top:${py.toFixed(1)}%;transform:translate(-50%,-50%) scale(${(0.92 + 0.08 * clamp(enterP) + (isLit ? 0.04 * litP : 0)).toFixed(3)})`;
+    } else {
+      // 'flank': alternating left/right around speaker head & shoulders
+      const side = kw.side || (i === 2 && keywords.length === 3 ? 'center' : (i % 2 === 0 ? 'left' : 'right'));
+      const row = Math.floor(i / 2);
+      const defaultY = side === 'center'
+        ? (isHoriz ? 18 : 16)
+        : (isHoriz ? (30 + row * 28) : (26 + row * 24));
+      const py = clamp(typeof kw.y === 'number' ? kw.y * 100 : defaultY, 12, 76);
+      const scaleVal = (0.92 + 0.08 * clamp(enterP) + (isLit ? 0.04 * litP : 0)).toFixed(3);
+      if (side === 'left') {
+        const inset = isHoriz ? (isStandard ? '4.5%' : '5.5%') : '4.5%';
+        posStyle = `left:${inset};top:${py.toFixed(1)}%;transform:translateY(-50%) scale(${scaleVal});transform-origin:left center`;
+      } else if (side === 'right') {
+        const inset = isHoriz ? (isStandard ? '4.5%' : '5.5%') : '4.5%';
+        posStyle = `right:${inset};top:${py.toFixed(1)}%;transform:translateY(-50%) scale(${scaleVal});transform-origin:right center;text-align:right`;
+      } else {
+        posStyle = `left:50%;top:${py.toFixed(1)}%;transform:translate(-50%,-50%) scale(${scaleVal});text-align:center`;
+      }
+    }
+
+    const alpha = clamp(enterP) * (isLit ? 1 : 0.88);
+    return `
+      <div class="fip-dk-word ${isLit ? 'is-lit' : ''}" style="${posStyle};opacity:${alpha.toFixed(3)};--dk-fs:${fs}px;--dk-lit:${esc(litColor)};--dk-idle:${esc(idleColor)}">
+        <div class="fip-dk-text">${esc(text)}</div>
+        ${kw.sub ? `<div class="fip-dk-sub">${esc(kw.sub)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const kickerP = scene.kicker ? easeOutCubic(prog(t, scene.from + 0.06, 0.24)) : 0;
+  const stageBoxStyle = `left:${win.x}px;top:${win.y}px;width:${win.w}px;height:${win.h}px;border-radius:${win.radius}px`;
+
+  return `
+    <div class="fip-dk-stage ${isHoriz ? 'is-horiz' : 'is-portrait'}" data-qa-bg="#16253D" style="${stageBoxStyle};--dk-dim:${dim.toFixed(3)};--dk-ink:${ink};--dk-accent:${accent};--dk-lit:${litColor}">
+      ${dim > 0.005 ? '<div class="fip-dk-vignette"></div>' : ''}
+      ${scene.kicker ? `
+        <div class="fip-dk-kicker" data-qa-bg="${ink}" style="opacity:${kickerP.toFixed(3)}">
+          <span class="fip-dk-kicker-dot"></span>
+          <span>${esc(scene.kicker)}</span>
+        </div>
+      ` : ''}
+      <div class="fip-dk-field">${kwHtml}</div>
+    </div>
+  `;
+}
+
 const REGISTRY = {
   circleAvatar: renderCircleAvatar,
   cornerChars: renderCornerChars,
@@ -708,6 +1125,8 @@ const REGISTRY = {
   gridConcept: renderGridConcept,
   floatVisual: renderFloatVisual,
   conceptFloat: renderSplitStage,
+  chatMockup: renderChatMockup,
+  depthKeywords: renderDepthKeywords,
 };
 
 export function listTemplates() {

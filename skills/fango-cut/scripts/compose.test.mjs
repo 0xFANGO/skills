@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openingReview, requireOpeningApproval } from './opening-qa.mjs';
 
-import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets } from './compose.mjs';
+import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout } from './compose.mjs';
 
 const opening = {
   titlePlate: { episode: 'EP05', title: '怎样退回改动前的版本？' },
@@ -385,9 +385,10 @@ import {
 import { ensureHannotateFonts, isValidStandaloneSfnt, computeSfntChecksum } from './fonts.mjs';
 import { readFileSync } from 'node:fs';
 
-test('framed-ip is the new default portrait theme with Hannotate preset, 8 youthful palettes, and cold-open flow', () => {
+test('framed-ip is the new default portrait theme with Hannotate preset, 9 palettes (Y1-Y8 + B1), and cold-open flow', () => {
   assert.equal(resolveDefaultThemeId({}, 'portrait'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({}, 'landscape'), 'framed-ip');
+  assert.equal(resolveDefaultThemeId({}, 'standard'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({ scenes: [{ opening: { titlePlate: { title: 'x' } } }] }, 'portrait'), 'framed-ip');
   assert.equal(resolveDefaultThemeId({ theme: 'custom-theme' }, 'portrait'), 'custom-theme');
 
@@ -395,10 +396,11 @@ test('framed-ip is the new default portrait theme with Hannotate preset, 8 youth
   assert.equal(pack.theme.id, 'framed-ip');
   assert.equal(pack.theme.subtitlePreset, 'h1-hannotate-soft');
   const paletteKeys = Object.keys(pack.theme.palettes);
-  assert.equal(paletteKeys.length, 8);
+  assert.equal(paletteKeys.length, 9);
   assert.ok(paletteKeys.includes('mustard-cobalt'));
   assert.ok(paletteKeys.includes('ice-blue'));
   assert.ok(paletteKeys.includes('washed-denim'));
+  assert.ok(paletteKeys.includes('risograph-cobalt'));
   assert.equal(resolveBeautyMode({}, pack), 'natural');
   assert.equal(resolveBeautyMode({ beauty: 'off' }, pack), 'off');
   assert.match(buildPortraitBeautyFilter('natural', 't0', 1080), /bilateral=sigmaS=16/);
@@ -808,4 +810,190 @@ test('framed-ip splitStage keeps full face inside lower window and landscape mod
 
   const { renderFrameChromeHtml } = await import('../themes/framed-ip/scenes.js');
   assert.equal(renderFrameChromeHtml({ id: 'S1', from: 0, to: 3, mode: 'speaker' }, 1, { orientation: 'landscape', theme: pack.theme }), '');
+});
+
+
+test('4:3 standard orientation resolves 1440x1080 canvas, horizontal layout, and suppresses portrait frame chrome', async () => {
+  const pack = loadTheme('framed-ip');
+  assert.equal(resolveOrientation({ orientation: '4:3' }), 'standard');
+  assert.equal(resolveOrientation({ aspect: 'standard' }), 'standard');
+  assert.equal(resolveOrientation({ aspect: '4x3' }), 'standard');
+  assert.equal(isHorizontalOrientation('standard'), true);
+  assert.equal(isHorizontalOrientation('landscape'), true);
+  assert.equal(isHorizontalOrientation('portrait'), false);
+
+  const { orientation, canvas, layout } = resolveThemeLayout(pack.theme, 'standard');
+  assert.equal(orientation, 'standard');
+  assert.deepEqual(canvas, { width: 1440, height: 1080, fps: 30 });
+  assert.ok(layout.cameraPip.x + layout.cameraPip.w <= 1440, '4:3 cameraPip must fit inside 1440px width');
+
+  const val = validateEpisode({
+    title: '4:3 Tutorial',
+    orientation: '4:3',
+    scenes: [{ id: 'S01', from: 0, to: 4, mode: 'speaker' }],
+  });
+  assert.deepEqual(val.errors, []);
+  assert.equal(val.stats.orientation, 'standard');
+
+  const { renderFrameChromeHtml } = await import('../themes/framed-ip/scenes.js');
+  assert.equal(renderFrameChromeHtml({ id: 'S01', from: 0, to: 4, mode: 'speaker' }, 1, { orientation: 'standard', theme: pack.theme }), '');
+});
+
+test('risograph-cobalt (B1 / scheme-b) palette resolves unified print tokens', async () => {
+  const pack = loadTheme('framed-ip');
+  const { resolvePalette } = await import('../themes/framed-ip/scenes.js');
+  for (const key of ['risograph-cobalt', 'B1', 'b1', 'scheme-b']) {
+    const pal = resolvePalette(key, pack.theme);
+    assert.equal(pal.code, 'B1');
+    assert.equal(pal.bg, '#254C82');
+    assert.equal(pal.cardBg, '#FBF5E8');
+    assert.equal(pal.highlight, '#F4B333');
+    assert.equal(pal.accent, '#EA541E');
+    assert.equal(pal.ink, '#18202C');
+  }
+});
+
+test('needsDepthCutout, scenePeakTime, and resolveSceneAssets handle chatMockup and depthKeywords', () => {
+  assert.equal(needsDepthCutout({ mode: 'speaker', template: 'depthKeywords' }), true);
+  assert.equal(needsDepthCutout({ mode: 'speaker', depthLayer: 'behind-speaker' }), true);
+  assert.equal(needsDepthCutout({ mode: 'speaker', template: 'depthKeywords', depthCutout: false }), false);
+  assert.equal(needsDepthCutout({ mode: 'broll-full', template: 'depthKeywords' }), false);
+  assert.equal(needsDepthCutout({ mode: 'speaker', template: 'cornerNote' }), false);
+
+  const depthPeak = scenePeakTime({
+    from: 0, to: 6, mode: 'speaker', template: 'depthKeywords',
+    keywords: [{ text: '设计', at: 0.4, litAt: 1.0 }, { text: '上线', at: 1.5, litAt: 3.4 }],
+  });
+  assert.ok(depthPeak >= 3.6 && depthPeak <= 5.7, `depthKeywords peak (${depthPeak}) should capture latest litAt`);
+
+  const chatPeak = scenePeakTime({
+    from: 10, to: 16, mode: 'broll-full', template: 'chatMockup', variant: 'artifact',
+    artifact: { title: 'PRD', sections: [{ heading: '目标', focusAt: 12.8 }] },
+  });
+  assert.ok(chatPeak >= 13.0 && chatPeak <= 15.7, `chatMockup peak (${chatPeak}) should capture active section`);
+
+  const dir = mkdtempSync(join(tmpdir(), 'preview-assets-'));
+  try {
+    const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=', 'base64');
+    writeFileSync(join(dir, 'before.png'), pngBytes);
+    writeFileSync(join(dir, 'after.png'), pngBytes);
+    const { episode, missing } = resolveSceneAssets({
+      scenes: [{
+        id: 'W1', from: 0, to: 4, mode: 'broll-full', template: 'chatMockup', variant: 'workbench',
+        preview: { image: 'before.png', afterImage: 'after.png', switchAt: 2.0 },
+      }],
+    }, dir, null);
+    assert.deepEqual(missing, []);
+    assert.match(episode.scenes[0].preview.image, /^data:image\/png;base64,/);
+    assert.match(episode.scenes[0].preview.afterImage, /^data:image\/png;base64,/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('chatMockup and depthKeywords render clean HTML and pass __qaAudit across 16:9, 4:3, and 9:16', async () => {
+  const pack = loadTheme('framed-ip');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+
+  const promptBefore = renderSceneHtml({
+    id: 'C1', from: 0, to: 5, mode: 'broll-full', template: 'chatMockup', variant: 'prompt',
+    prompt: '帮我做一个极简个人网站，先出 PRD 再写页面。',
+    highlights: [{ text: '先出 PRD', at: 1.5 }],
+  }, 0.8, { orientation: 'landscape', canvas: { width: 1920, height: 1080 }, theme: pack.theme, episode: { palette: 'B1' } });
+  const promptAfter = renderSceneHtml({
+    id: 'C1', from: 0, to: 5, mode: 'broll-full', template: 'chatMockup', variant: 'prompt',
+    prompt: '帮我做一个极简个人网站，先出 PRD 再写页面。',
+    highlights: [{ text: '先出 PRD', at: 1.5 }],
+  }, 2.4, { orientation: 'landscape', canvas: { width: 1920, height: 1080 }, theme: pack.theme, episode: { palette: 'B1' } });
+  assert.match(promptBefore, /--hl-p:0\.000/);
+  assert.match(promptAfter, /--hl-p:1\.000/);
+
+  const dkBefore = renderSceneHtml({
+    id: 'D1', from: 0, to: 5, mode: 'speaker', template: 'depthKeywords',
+    kicker: '三步工作流',
+    keywords: [{ text: '设计', side: 'left', at: 0.2, litAt: 2.0 }, { text: '上线', side: 'right', at: 0.6, litAt: 3.2 }],
+  }, 1.2, { orientation: 'standard', canvas: { width: 1440, height: 1080 }, theme: pack.theme, episode: { palette: 'B1' } });
+  const dkLit = renderSceneHtml({
+    id: 'D1', from: 0, to: 5, mode: 'speaker', template: 'depthKeywords',
+    kicker: '三步工作流',
+    keywords: [{ text: '设计', side: 'left', at: 0.2, litAt: 2.0 }, { text: '上线', side: 'right', at: 0.6, litAt: 3.2 }],
+  }, 2.4, { orientation: 'standard', canvas: { width: 1440, height: 1080 }, theme: pack.theme, episode: { palette: 'B1' } });
+  assert.doesNotMatch(dkBefore, /fip-dk-word is-lit/);
+  assert.match(dkLit, /fip-dk-word is-lit/);
+
+  const { lightModeAtTime } = await import('./subtitles.mjs');
+  assert.equal(lightModeAtTime([{ from: 0, to: 4, mode: 'broll-full', template: 'chatMockup', variant: 'prompt' }], 2), true);
+  assert.equal(lightModeAtTime([{ from: 0, to: 4, mode: 'broll-full', template: 'chatMockup', variant: 'workbench' }], 2), false);
+  assert.equal(lightModeAtTime([{ from: 0, to: 4, mode: 'broll-full', template: 'chatMockup', variant: 'prompt', backdrop: 'blueprint' }], 2), false);
+
+  const scenes = [
+    {
+      id: 'S01', from: 0, to: 4, mode: 'speaker', template: 'depthKeywords',
+      kicker: '核心流程',
+      keywords: [
+        { text: '需求', side: 'left', at: 0.2, litAt: 0.8, litUntil: 2.2 },
+        { text: '上线', side: 'right', at: 0.6, litAt: 2.2 },
+      ],
+    },
+    {
+      id: 'S02', from: 4, to: 8, mode: 'broll-full', template: 'chatMockup', variant: 'prompt',
+      appLabel: 'AI PROMPT', dateLabel: 'Today', stepBadge: '01 · 意图',
+      prompt: '帮我规划一个个人主页：顶部介绍定位，中间放代表作品，底部留联系方式。',
+      highlights: [{ text: '顶部介绍定位', at: 4.8 }, { text: '代表作品', at: 5.8 }],
+      replyStatus: '已拆解结构', reply: '先生成单页 PRD 文档，确认信息层级后再写代码。', replyAt: 6.2,
+    },
+    {
+      id: 'S03', from: 8, to: 12, mode: 'broll-full', template: 'chatMockup', variant: 'artifact',
+      prompt: '把刚才的网站结构写成一份简洁的 PRD 清单',
+      artifact: {
+        title: 'personal-site-prd.md',
+        badge: 'PRD v1',
+        sections: [
+          { heading: '1. 页面目标', body: '3 秒内看懂你是谁、做过什么代表作品。', focusAt: 8.8 },
+          { heading: '2. 视觉风格', body: '孔版群青蓝网格底配奶油印纸卡片。', focusAt: 10.2 },
+        ],
+      },
+    },
+    {
+      id: 'S04', from: 12, to: 16, mode: 'broll-full', template: 'chatMockup', variant: 'workbench',
+      chatTitle: 'AI 工作台', modelLabel: 'AGENT',
+      messages: [
+        { role: 'user', text: '把作品卡片改成双栏网格，突出标题对比度。', at: 12.2, highlights: [{ text: '双栏网格', at: 12.8 }] },
+        { role: 'assistant', text: '已更新样式并刷新右侧实时预览。', at: 13.4 },
+      ],
+      preview: {
+        url: 'localhost:3000/portfolio',
+        badge: 'LIVE',
+        blocks: [
+          { title: '首屏定位区', tag: 'HERO', body: '一句话介绍 + 行动按钮', accent: true },
+          { title: '代表作品网格', tag: '2-COL', body: '双栏卡片展示核心项目与成果数据' },
+        ],
+        callouts: [{ label: '已切双栏', x: 0.72, y: 0.68, at: 13.8 }],
+      },
+    },
+  ];
+
+  for (const orient of ['16:9', '4:3', '9:16']) {
+    const dir = mkdtempSync(join(tmpdir(), `p0-qa-${orient.replace(':', 'x')}-`));
+    try {
+      const epPath = join(dir, 'episode.json');
+      writeFileSync(epPath, JSON.stringify({
+        title: `P0 QA ${orient}`,
+        theme: 'framed-ip',
+        palette: 'B1',
+        orientation: orient,
+        sticker: false,
+        avatar: false,
+        audio: false,
+        duration: 16,
+        scenes,
+      }));
+      const chk = await checkEpisode(epPath, { dryAudio: true });
+      assert.deepEqual(chk.errors, [], `${orient} errors: ${JSON.stringify(chk.errors)}`);
+      assert.deepEqual(chk.qaIssues, [], `${orient} qaIssues: ${JSON.stringify(chk.qaIssues)}`);
+      assert.equal(chk.ok, true, `${orient} checkEpisode must pass`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 });

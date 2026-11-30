@@ -131,8 +131,12 @@ export function normalizeMuteRanges(rawRanges) {
   return { ranges: out, errors };
 }
 
+function isHorizontalOrientation(orientation) {
+  return orientation === 'landscape' || orientation === 'standard';
+}
+
 function defaultPackForTheme(themeJson, orientation) {
-  if (orientation === 'landscape') return 'landscape-screencast';
+  if (isHorizontalOrientation(orientation)) return 'landscape-screencast';
   if (themeJson?.id === 'framed-ip') return 'framed-editorial';
   if (themeJson?.id === 'warm-grid') return 'warm-minimal';
   return 'framed-editorial';
@@ -148,11 +152,16 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     };
   }
 
+  const horiz = isHorizontalOrientation(orientation);
   const explicit = Boolean(epAudio && typeof epAudio === 'object');
   const rawThemeBase = themeJson?.audio || {};
-  const { portrait: themePortraitAudio, landscape: themeLandscapeAudio, ...themeBase } = rawThemeBase;
-  const themeInlineOrientBase = (orientation === 'landscape' ? themeLandscapeAudio : themePortraitAudio) || {};
-  const orientBase = themeJson?.orientations?.[orientation]?.audio || {};
+  const { portrait: themePortraitAudio, landscape: themeLandscapeAudio, standard: themeStandardAudio, ...themeBase } = rawThemeBase;
+  const themeInlineOrientBase = (orientation === 'standard'
+    ? (themeStandardAudio || themeLandscapeAudio)
+    : (orientation === 'landscape' ? themeLandscapeAudio : themePortraitAudio)) || {};
+  const orientBase = themeJson?.orientations?.[orientation]?.audio
+    || (orientation === 'standard' ? themeJson?.orientations?.landscape?.audio : null)
+    || {};
   const merged = { ...themeBase, ...themeInlineOrientBase, ...orientBase, ...(epAudio || {}) };
 
   const libraryDir = merged.libraryDir
@@ -170,7 +179,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|landscape-screencast|off)`);
   }
 
-  const targetLufs = Number(merged.targetLufs ?? (orientation === 'landscape' ? -16 : -14));
+  const targetLufs = Number(merged.targetLufs ?? (horiz ? -16 : -14));
   if (!Number.isFinite(targetLufs) || targetLufs < -30 || targetLufs > -6) {
     errors.push(`audio.targetLufs ${merged.targetLufs} out of safe range [-30, -6]`);
   }
@@ -187,7 +196,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
 
   const bgmFadeInSec = Number(merged.bgmFadeInSec ?? (themeJson?.id === 'framed-ip' ? 0.85 : 0.45));
   const bgmFadeOutSec = Number(merged.bgmFadeOutSec ?? (themeJson?.id === 'framed-ip' ? 1.4 : 1.2));
-  const bgmUnderVoiceDb = Number(merged.bgmUnderVoiceDb ?? (orientation === 'landscape' ? -16.5 : -15.5));
+  const bgmUnderVoiceDb = Number(merged.bgmUnderVoiceDb ?? (horiz ? -16.5 : -15.5));
   const duckingDb = Number(merged.duckingDb ?? 4.0);
   if (!Number.isFinite(duckingDb) || duckingDb < 0 || duckingDb > 24) {
     errors.push(`audio.duckingDb must be in [0, 24] (got ${merged.duckingDb})`);

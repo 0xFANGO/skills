@@ -3,7 +3,7 @@
   "name": "手札体画框口播 (Framed IP)",
   "version": "1.0.0",
   "license": "CC-BY-NC-4.0",
-  "description": "圆角松弛画框 + 手绘蜡笔总进度条 + 插兜原版 Fango 小人 + 手札体粗体封面标题，内置 8 套年轻日杂色板与 8 种实拍镜头调度，零开场卡片与零章节横条。",
+  "description": "圆角松弛画框 + 手绘蜡笔总进度条 + 插兜原版 Fango 小人 + 手札体粗体封面标题，内置 9 套日杂与孔版印刷色板（Y1–Y8 + B1）与 8 种实拍镜头调度，零开场卡片与零章节横条。",
   "canvas": {
     "width": 1080,
     "height": 1920,
@@ -110,6 +110,26 @@
       "restHex": "#3E5B82",
       "cardBg": "#F9FBFE",
       "seed": 48
+    },
+    "risograph-cobalt": {
+      "code": "B1",
+      "name": "孔版群青蓝 × 暖芥末黄",
+      "bg": "#254C82",
+      "border": "#18202C",
+      "titleColor": "#FBF5E8",
+      "fillHex": "#F4B333",
+      "restHex": "#163560",
+      "cardBg": "#FBF5E8",
+      "ink": "#18202C",
+      "inkMuted": "#4B5668",
+      "accent": "#EA541E",
+      "accentDark": "#C94112",
+      "highlight": "#F4B333",
+      "paperWarm": "#FCF8EE",
+      "shadow": "#132949",
+      "gridLine": "rgba(247, 234, 208, 0.16)",
+      "gridMajor": "rgba(247, 234, 208, 0.34)",
+      "seed": 51
     }
   },
   "fonts": {
@@ -346,6 +366,42 @@
         },
         "minFontSize": 14
       }
+    },
+    "standard": {
+      "canvas": {
+        "width": 1440,
+        "height": 1080,
+        "fps": 30
+      },
+      "layout": {
+        "safeStageBox": [
+          0.028,
+          0.098,
+          0.775,
+          0.895
+        ],
+        "fullStageBox": [
+          0.028,
+          0.098,
+          0.972,
+          0.895
+        ],
+        "subtitleBox": [
+          0.06,
+          0.9,
+          0.94,
+          0.985
+        ],
+        "cameraPip": {
+          "x": 1126,
+          "y": 28,
+          "w": 286,
+          "h": 162,
+          "radius": 12,
+          "border": 3
+        },
+        "minFontSize": 16
+      }
     }
   },
   "backgroundBokeh": true,
@@ -386,6 +442,12 @@
     "targetLufs": -14,
     "truePeakDb": -1.5,
     "landscape": {
+      "sfxPack": "landscape-screencast",
+      "sfxDensity": "minimal",
+      "targetLufs": -16,
+      "bgmUnderVoiceDb": -16.5
+    },
+    "standard": {
       "sfxPack": "landscape-screencast",
       "sfxDensity": "minimal",
       "targetLufs": -16,

@@ -794,8 +794,21 @@ function renderChatMockup(scene, t, ctx = {}) {
   const variant = String(scene.variant || 'prompt').toLowerCase();
   const backdrop = scene.backdrop || (variant === 'workbench' ? 'blueprint' : 'paper');
   const isBlueprint = backdrop === 'blueprint';
+  const hexLuminance = (hex) => {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return 1;
+    const ch = [0, 2, 4].map(i => {
+      const c = parseInt(clean.slice(i, i + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const palBgIsDark = hexLuminance(pal.bg) < 0.14;
+  const blueprintBg = palBgIsDark ? pal.bg : '#254C82';
+  const blueprintGridLine = palBgIsDark ? pal.gridLine : 'rgba(251, 245, 232, 0.10)';
+  const blueprintGridMajor = palBgIsDark ? pal.gridMajor : 'rgba(251, 245, 232, 0.18)';
 
-  const stageBg = isBlueprint ? pal.bg : (pal.paperWarm || '#FCF8EE');
+  const stageBg = isBlueprint ? blueprintBg : (pal.paperWarm || '#FCF8EE');
   const cardBg = pal.cardBg || '#FBF5E8';
   const ink = pal.ink || '#18202C';
   const inkMuted = pal.inkMuted || '#4B5668';
@@ -811,8 +824,8 @@ function renderChatMockup(scene, t, ctx = {}) {
     `--cm-accent:${accent}`,
     `--cm-highlight:${highlight}`,
     `--cm-shadow:${shadow}`,
-    `--cm-grid-line:${isBlueprint ? pal.gridLine : 'rgba(24, 32, 44, 0.06)'}`,
-    `--cm-grid-major:${isBlueprint ? pal.gridMajor : 'rgba(24, 32, 44, 0.11)'}`,
+    `--cm-grid-line:${isBlueprint ? blueprintGridLine : 'rgba(24, 32, 44, 0.06)'}`,
+    `--cm-grid-major:${isBlueprint ? blueprintGridMajor : 'rgba(24, 32, 44, 0.11)'}`,
   ].join(';');
 
   const topP = easeOutCubic(prog(t, scene.from, 0.24));
@@ -887,15 +900,23 @@ function renderChatMockup(scene, t, ctx = {}) {
           ...(scene.prompt ? [{ role: 'user', text: scene.prompt, at: scene.from + 0.1, highlights: scene.highlights }] : []),
           ...(scene.reply ? [{ role: 'assistant', text: scene.reply, at: scene.replyAt ?? (scene.from + Math.min(1.0, dur * 0.35)) }] : []),
         ];
-    const visibleMessages = isHoriz ? messages : messages.slice(-2);
+    const timedMessages = messages.map((msg, i) => ({
+      ...msg,
+      _at: typeof msg.at === 'number' ? msg.at : (scene.from + 0.12 + i * 0.4),
+    }));
+    const appearedMessages = timedMessages.filter(msg => t >= msg._at);
+    const activeMessages = appearedMessages.length
+      ? appearedMessages
+      : (timedMessages.length ? [timedMessages[0]] : []);
+    const visibleMessages = isHoriz ? activeMessages : activeMessages.slice(-2);
 
-    const msgsHtml = visibleMessages.map((msg, i) => {
-      const mAt = typeof msg.at === 'number' ? msg.at : (scene.from + 0.12 + i * 0.4);
+    const msgsHtml = visibleMessages.map((msg) => {
+      const mAt = msg._at;
       const mp = easeOutCubic(prog(t, mAt, 0.26));
       const isUser = msg.role !== 'assistant';
       const bubbleBg = isUser ? ink : '#FFFDF8';
       return `
-        <div class="fip-cm-wb-msg ${isUser ? 'is-user' : 'is-ai'}" data-qa-bg="${bubbleBg}" style="opacity:${(0.15 + 0.85 * mp).toFixed(3)};transform:translateY(${((1 - mp) * 10).toFixed(1)}px)">
+        <div class="fip-cm-wb-msg ${isUser ? 'is-user' : 'is-ai'}" data-qa-bg="${bubbleBg}" style="opacity:${clamp(mp).toFixed(3)};transform:translateY(${((1 - mp) * 10).toFixed(1)}px)">
           <div class="fip-cm-wb-msg-text">${renderHighlightedText(msg.text || '', msg.highlights, t, mAt, isUser ? highlight : accent)}</div>
         </div>
       `;

@@ -997,3 +997,123 @@ test('chatMockup and depthKeywords render clean HTML and pass __qaAudit across 1
     }
   }
 });
+
+test('depth cutout alignment, rounded mask reachability, cache key, redactions, and short scene peak clamping', async () => {
+  const {
+    loadTheme,
+    resolveThemeLayout,
+    resolvePortraitScenePlacement,
+    quantizeSegmentFrames,
+    buildHorizontalDepthCacheKey,
+    buildHorizontalFocusFilterParts,
+    buildDepthRedactionFilterParts,
+    scenePeakTime,
+    checkEpisode,
+  } = await import('./compose.mjs');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+
+  // 1. Portrait framedWindow preserves radius so rounded-mask + bottomClear branch is reachable
+  const pack = loadTheme('framed-ip');
+  const { layout } = resolveThemeLayout(pack.theme, 'portrait');
+  const place = resolvePortraitScenePlacement(
+    { id: 'D1', from: 0, to: 4, mode: 'speaker', template: 'depthKeywords' },
+    { episode: {}, themePack: pack, srcW: 1920, srcH: 1080, outW: 1080, outH: 1920, layout }
+  );
+  assert.equal(place.kind, 'window');
+  assert.equal(place.dest.radius, 36, 'default framedWindow radius must survive scaleLayoutRect');
+
+  // 2. Fractional scene cuts quantize cleanly with zero cumulative drift across concat segments
+  const q = quantizeSegmentFrames([
+    { from: 0.0, to: 0.51, scene: null },
+    { from: 0.51, to: 1.02, scene: null },
+    { from: 1.02, to: 1.53, scene: null },
+    { from: 1.53, to: 2.04, scene: null },
+  ], 30);
+  assert.deepEqual(q.map(s => [s.startFrame, s.endFrame]), [[0, 15], [15, 31], [31, 46], [46, 61]]);
+  assert.equal(q[3].startFrame, 46);
+  assert.equal(q[3].qFrom, 46 / 30);
+
+  // 3. Horizontal depth cache key invalidates when focus.crop or zoomInSec changes
+  const k1 = buildHorizontalDepthCacheKey({
+    videoSig: 'abc123', startFrame: 0, endFrame: 90, outW: 1440, outH: 1080,
+    geo: { hasCrop: true, crop: { x: 0, y: 0, w: 960, h: 720 }, dest: { x: 0, y: 0, w: 1440, h: 1080 }, zoomInSec: 0 },
+    defaultBg: '0xFFFFFF', cutoutQuality: 'balanced',
+  });
+  const k2 = buildHorizontalDepthCacheKey({
+    videoSig: 'abc123', startFrame: 0, endFrame: 90, outW: 1440, outH: 1080,
+    geo: { hasCrop: true, crop: { x: 120, y: 40, w: 960, h: 720 }, dest: { x: 0, y: 0, w: 1440, h: 1080 }, zoomInSec: 0 },
+    defaultBg: '0xFFFFFF', cutoutQuality: 'balanced',
+  });
+  assert.notEqual(k1, k2, 'changing focus.crop must produce a distinct depth cutout cache key');
+
+  // 4. Shared horizontal focus filter supports zoom push-in and redactions preserve alpha via planes=7
+  const zoomParts = buildHorizontalFocusFilterParts({
+    inLabel: 'dfgraw', outLabel: 'vout', segDur: 3.0, fps: 30, srcW: 1920, srcH: 1080, outW: 1440, outH: 1080,
+    geo: { hasCrop: true, crop: { x: 100, y: 50, w: 960, h: 720 }, dest: { x: 0, y: 0, w: 1440, h: 1080 }, zoomInSec: 0.4 },
+    defaultBg: '0xFFFFFF', idPrefix: 'dfgz_', outputFormat: null,
+  });
+  const zoomGraph = zoomParts.join(';');
+  assert.ok(zoomGraph.includes('eval=frame') && zoomGraph.includes('concat=n=2:v=1:a=0[vout]'));
+  const redRes = buildDepthRedactionFilterParts('2:v', [{ x: 100, y: 120, w: 200, h: 80, blur: 16 }], 'hdfgr0');
+  assert.ok(redRes.parts.some(p => p.includes('gblur=sigma=16:planes=7')), 'depth cutout redaction must blur RGB planes only');
+
+  // 5. Short scenes stay strictly inside [from, to] in scenePeakTime
+  const shortT = scenePeakTime({
+    from: 10.0, to: 10.2, template: 'depthKeywords',
+    keywords: [{ text: '快切', side: 'left', at: 10.02, litAt: 10.10 }],
+  });
+  assert.ok(shortT >= 10.0 && shortT <= 10.2, `expected shortT in [10.0, 10.2], got ${shortT}`);
+
+  // 6. Portrait workbench preserves opening prompt and hides future messages until their cues
+  const wbScene = {
+    id: 'WB3', from: 10, to: 16, mode: 'broll-full', template: 'chatMockup', variant: 'workbench',
+    messages: [
+      { role: 'user', text: 'FIRST_PROMPT_MSG', at: 10.1 },
+      { role: 'assistant', text: 'SECOND_REPLY_MSG', at: 12.0 },
+      { role: 'user', text: 'THIRD_FOLLOWUP_MSG', at: 14.0 },
+    ],
+    preview: { blocks: [{ title: '区块', body: '内容' }] },
+  };
+  const wbEarly = renderSceneHtml(wbScene, 10.8, { orientation: 'portrait', canvas: { width: 1080, height: 1920 }, theme: pack.theme, episode: { palette: 'B1' } });
+  assert.match(wbEarly, /FIRST_PROMPT_MSG/);
+  assert.doesNotMatch(wbEarly, /SECOND_REPLY_MSG/);
+  assert.doesNotMatch(wbEarly, /THIRD_FOLLOWUP_MSG/);
+  const wbLate = renderSceneHtml(wbScene, 14.5, { orientation: 'portrait', canvas: { width: 1080, height: 1920 }, theme: pack.theme, episode: { palette: 'B1' } });
+  assert.doesNotMatch(wbLate, /FIRST_PROMPT_MSG/);
+  assert.match(wbLate, /SECOND_REPLY_MSG/);
+  assert.match(wbLate, /THIRD_FOLLOWUP_MSG/);
+
+  // 7. __qaAudit contrast check: B1 prompt with *emphasis* + Y1 prompt with backdrop="blueprint"
+  const dir = mkdtempSync(join(tmpdir(), 'p0-contrast-qa-'));
+  try {
+    const epB1 = join(dir, 'b1.json');
+    writeFileSync(epB1, JSON.stringify({
+      title: 'B1 Emphasis QA', theme: 'framed-ip', palette: 'B1', orientation: '4:3',
+      sticker: false, avatar: false, audio: false, duration: 4,
+      scenes: [{
+        id: 'P1', from: 0, to: 4, mode: 'broll-full', template: 'chatMockup', variant: 'prompt',
+        appLabel: 'AI PROMPT', dateLabel: 'Today',
+        prompt: '先用 *核心结构* 写清楚网站目标，再进入开发。',
+        reply: '好的，先输出结构清单。', replyAt: 1.5,
+      }],
+    }));
+    const chkB1 = await checkEpisode(epB1, { dryAudio: true });
+    assert.deepEqual(chkB1.qaIssues, [], `B1 emphasis qaIssues: ${JSON.stringify(chkB1.qaIssues)}`);
+
+    const epY1Bp = join(dir, 'y1bp.json');
+    writeFileSync(epY1Bp, JSON.stringify({
+      title: 'Y1 Blueprint QA', theme: 'framed-ip', palette: 'mustard-cobalt', orientation: '4:3',
+      sticker: false, avatar: false, audio: false, duration: 4,
+      scenes: [{
+        id: 'P2', from: 0, to: 4, mode: 'broll-full', template: 'chatMockup', variant: 'prompt',
+        backdrop: 'blueprint', appLabel: 'AI PROMPT', dateLabel: 'Today',
+        prompt: '使用 *深蓝网格底* 保持日期文字和气泡的高对比度。',
+        reply: '已切换到孔版群青蓝底。', replyAt: 1.5,
+      }],
+    }));
+    const chkY1Bp = await checkEpisode(epY1Bp, { dryAudio: true });
+    assert.deepEqual(chkY1Bp.qaIssues, [], `Y1 blueprint qaIssues: ${JSON.stringify(chkY1Bp.qaIssues)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

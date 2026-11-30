@@ -875,6 +875,12 @@ html, body {
   color: #FBF5E8;
 }
 
+.fip-cm-bubble.is-ink-bubble .fip-accent,
+.fip-cm-prompt-mini .fip-accent,
+.fip-cm-wb-msg.is-user .fip-accent {
+  color: var(--cm-highlight, #F4B333);
+}
+
 .fip-cm-bubble.is-paper-bubble {
   background: var(--cm-card, #FBF5E8);
   color: var(--cm-ink, #18202C);
@@ -1456,6 +1462,11 @@ html, body {
   inset: 0;
   background: radial-gradient(circle at 50% 42%, rgba(16, 29, 52, calc(var(--dk-dim, 0.22) * 0.65)), rgba(13, 24, 44, calc(var(--dk-dim, 0.22) * 1.45)));
   pointer-events: none;
+}
+
+.fip-dk-stage.is-portrait .fip-dk-vignette {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 94%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 94%, transparent 100%);
 }
 
 .fip-dk-kicker {

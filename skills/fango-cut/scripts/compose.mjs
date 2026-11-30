@@ -458,14 +458,23 @@ export function scenePeakTime(scene) {
       if (sec && typeof sec.focusAt === 'number') cueTimes.push(sec.focusAt);
     }
   }
+  if (Array.isArray(scene.messages)) {
+    for (const msg of scene.messages) {
+      if (msg && typeof msg.at === 'number') cueTimes.push(msg.at);
+    }
+  }
   if (typeof scene.preview?.switchAt === 'number') cueTimes.push(scene.preview.switchAt);
   if (typeof scene.replyAt === 'number') cueTimes.push(scene.replyAt);
+  const dur = Math.max(0, scene.to - scene.from);
+  if (dur <= 0.1) return Number(((scene.from + scene.to) / 2).toFixed(2));
   if (cueTimes.length) {
     const latest = Math.max(...cueTimes);
     const pad = scene.template === 'depthKeywords' ? 0.35 : 0.7;
-    return Number(Math.min(scene.to - 0.35, Math.max(scene.from + 0.4, latest + pad)).toFixed(2));
+    const minT = scene.from + Math.min(0.4, dur * 0.25);
+    const maxT = scene.to - Math.min(0.35, dur * 0.25);
+    return Number(Math.min(maxT, Math.max(minT, latest + pad)).toFixed(2));
   }
-  return Number((scene.from + (scene.to - scene.from) * 0.68).toFixed(2));
+  return Number((scene.from + dur * 0.68).toFixed(2));
 }
 
 async function loadChromium() {
@@ -776,6 +785,130 @@ function buildLandscapeTimeline(scenes, totalDur) {
   return segs;
 }
 
+export function formatFrameTime(frameIndex, fps) {
+  return (Math.floor((frameIndex / fps) * 10000) / 10000).toFixed(4);
+}
+
+export function quantizeSegmentFrames(segs, fps) {
+  const out = [];
+  let prevEnd = 0;
+  for (let i = 0; i < segs.length; i++) {
+    const seg = segs[i];
+    const startFrame = i === 0 ? Math.max(0, Math.round(seg.from * fps)) : prevEnd;
+    const rawEnd = Math.round(seg.to * fps);
+    const endFrame = Math.max(startFrame + 1, rawEnd);
+    prevEnd = endFrame;
+    const frameCount = endFrame - startFrame;
+    out.push({
+      ...seg,
+      startFrame,
+      endFrame,
+      frameCount,
+      qFrom: startFrame / fps,
+      qTo: endFrame / fps,
+      qFromStr: formatFrameTime(startFrame, fps),
+      qToStr: formatFrameTime(endFrame, fps),
+      qDur: frameCount / fps,
+    });
+  }
+  return out;
+}
+
+export function buildHorizontalFocusFilterParts({
+  inLabel,
+  outLabel,
+  segDur,
+  fps,
+  srcW,
+  srcH,
+  outW,
+  outH,
+  geo,
+  defaultBg,
+  idPrefix,
+  outputFormat = 'rgba',
+}) {
+  const { crop, dest, zoomInSec = 0 } = geo;
+  const bg = ffHexColor(geo.bg || '#FFFFFF', defaultBg);
+  const parts = [];
+  const rawZDur = Math.min(Math.max(0, Number(zoomInSec || 0)), Math.max(0, segDur * 0.45));
+  const zFrames = rawZDur > 0.04 ? Math.max(1, Math.round(rawZDur * fps)) : 0;
+  const totalFrames = Math.max(1, Math.round(segDur * fps));
+  if (zFrames > 0 && zFrames < totalFrames) {
+    const zDur = zFrames / fps;
+    const zSecStr = formatFrameTime(zFrames, fps);
+    const sEnd = dest.w / crop.w;
+    const sMin = Math.max(dest.w / srcW, dest.h / srcH);
+    const sStart = Math.max(sMin, sEnd * 0.86);
+    const sDelta = Math.max(0, sEnd - sStart);
+    const maxW = Math.max(dest.w, Math.ceil((srcW * sEnd) / 2) * 2 + 4);
+    const maxH = Math.max(dest.h, Math.ceil((srcH * sEnd) / 2) * 2 + 4);
+    const cxCenter = crop.x + crop.w / 2;
+    const cyCenter = crop.y + crop.h / 2;
+    const pExpr = `(1-pow(1-min(1,t/${zDur.toFixed(4)}),3))`;
+    const sExpr = `(${sStart.toFixed(6)}+${sDelta.toFixed(6)}*${pExpr})`;
+    const wExpr = `min(${maxW},max(${dest.w},trunc((${srcW}*${sExpr})/2)*2))`;
+    const hExpr = `min(${maxH},max(${dest.h},trunc((${srcH}*${sExpr})/2)*2))`;
+    const xExpr = `max(0,min(${maxW - dest.w},trunc(${cxCenter.toFixed(2)}*${sExpr}-${(dest.w / 2).toFixed(2)})))`;
+    const yExpr = `max(0,min(${maxH - dest.h},trunc(${cyCenter.toFixed(2)}*${sExpr}-${(dest.h / 2).toFixed(2)})))`;
+    const fmtClause = outputFormat ? `,format=${outputFormat}` : '';
+    parts.push(
+      `[${inLabel}]split[${idPrefix}a][${idPrefix}b]`,
+      `[${idPrefix}a]trim=start=0.0000:end=${zSecStr},setpts=PTS-STARTPTS,` +
+      `scale=w='${wExpr}':h='${hExpr}':eval=frame:flags=bilinear,` +
+      `pad=${maxW}:${maxH}:0:0:color=${bg},` +
+      `crop=${dest.w}:${dest.h}:x='${xExpr}':y='${yExpr}',` +
+      `pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1${fmtClause}[${idPrefix}1]`,
+      `[${idPrefix}b]trim=start=${zSecStr},setpts=PTS-STARTPTS,` +
+      `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,` +
+      `pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1${fmtClause}[${idPrefix}2]`,
+      `[${idPrefix}1][${idPrefix}2]concat=n=2:v=1:a=0[${outLabel}]`
+    );
+  } else {
+    const fmtClause = outputFormat ? `,format=${outputFormat}` : '';
+    parts.push(
+      `[${inLabel}]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1${fmtClause}[${outLabel}]`
+    );
+  }
+  return parts;
+}
+
+export function buildHorizontalDepthCacheKey({ videoSig, startFrame, endFrame, outW, outH, geo, defaultBg, cutoutQuality }) {
+  const geoSig = createHash('sha256')
+    .update(JSON.stringify(geo ? {
+      hasCrop: Boolean(geo.hasCrop),
+      crop: geo.crop || null,
+      dest: geo.dest || null,
+      bg: geo.bg || defaultBg,
+      zoomInSec: Number(geo.zoomInSec || 0),
+    } : { defaultBg }))
+    .digest('hex')
+    .slice(0, 10);
+  return `hdepth_${videoSig}_${startFrame}_${endFrame}_${outW}x${outH}_${geoSig}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+}
+
+export function buildDepthRedactionFilterParts(inLabel, redactions, idPrefix) {
+  if (!Array.isArray(redactions) || !redactions.length) {
+    return { parts: [], outLabel: inLabel };
+  }
+  const parts = [];
+  let cur = `${idPrefix}_rgba`;
+  parts.push(`[${inLabel}]format=rgba[${cur}]`);
+  for (let rIdx = 0; rIdx < redactions.length; rIdx++) {
+    const r = redactions[rIdx];
+    const blur = Math.max(4, Math.min(24, Number(r.blur || 14)));
+    const next = `${idPrefix}_r${rIdx}`;
+    // planes=7 blurs RGB planes only so Vision alpha cutout silhouette stays crisp
+    parts.push(
+      `[${cur}]split[${idPrefix}_rb${rIdx}][${idPrefix}_rc${rIdx}];` +
+      `[${idPrefix}_rc${rIdx}]crop=${r.w}:${r.h}:${r.x}:${r.y},gblur=sigma=${blur}:planes=7[${idPrefix}_rbl${rIdx}];` +
+      `[${idPrefix}_rb${rIdx}][${idPrefix}_rbl${rIdx}]overlay=${r.x}:${r.y}:format=auto[${next}]`
+    );
+    cur = next;
+  }
+  return { parts, outLabel: cur };
+}
+
 export function buildLandscapeFilterParts({
   episode,
   dur,
@@ -789,7 +922,7 @@ export function buildLandscapeFilterParts({
   focusGeometries,
   camPip,
 }) {
-  const segs = buildLandscapeTimeline(episode.scenes, dur);
+  const segs = quantizeSegmentFrames(buildLandscapeTimeline(episode.scenes, dur), fps);
   const defaultBg = ffHexColor(episode.matteColor || '#FFFFFF');
   const paperBg = ffHexColor(palette?.paper || '#EFEAE0', '0xEFEAE0');
   const parts = [];
@@ -798,11 +931,10 @@ export function buildLandscapeFilterParts({
   for (let i = 0; i < segs.length; i++) {
     const seg = segs[i];
     const sc = seg.scene;
-    const segDur = Math.max(1 / fps, seg.to - seg.from);
     const lbl = `seg${i}`;
 
     if (sc && sc.mode === 'broll-full') {
-      parts.push(`color=c=${paperBg}:s=${outW}x${outH}:r=${fps}:d=${segDur.toFixed(4)},format=rgba[${lbl}]`);
+      parts.push(`color=c=${paperBg}:s=${outW}x${outH}:r=${fps}:d=${(seg.qDur + 1 / fps).toFixed(4)},trim=end_frame=${seg.frameCount},setpts=PTS-STARTPTS,format=rgba[${lbl}]`);
       segLabels.push(`[${lbl}]`);
       continue;
     }
@@ -811,47 +943,24 @@ export function buildLandscapeFilterParts({
     const geo = scId ? focusGeometries[scId] : null;
 
     if (sc && geo && geo.hasCrop) {
-      const { crop, dest, redactions = [], zoomInSec = 0 } = geo;
-      const bg = ffHexColor(geo.bg || '#FFFFFF', defaultBg);
+      const { redactions = [] } = geo;
       const rawLbl = `sraw${i}`;
-      parts.push(`[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps}[${rawLbl}]`);
+      parts.push(`[0:v]fps=${fps},trim=start=${seg.qFromStr}:end=${seg.qToStr},setpts=PTS-STARTPTS[${rawLbl}]`);
 
       let cur = `sfoc${i}`;
-      const zDur = Math.min(Math.max(0, Number(zoomInSec || 0)), Math.max(0, segDur * 0.45));
-      if (zDur > 0.04) {
-        // 1) Short cubic ease-out push-in (padded to fixed maxW x maxH so crop never sees stale inlink dims)
-        // 2) Settled segment uses razor-sharp static Lanczos crop+scale, 100% pixel-aligned with Gate 2 sheet
-        const sEnd = dest.w / crop.w;
-        const sMin = Math.max(dest.w / srcW, dest.h / srcH);
-        const sStart = Math.max(sMin, sEnd * 0.86);
-        const sDelta = Math.max(0, sEnd - sStart);
-        const maxW = Math.max(dest.w, Math.ceil((srcW * sEnd) / 2) * 2 + 4);
-        const maxH = Math.max(dest.h, Math.ceil((srcH * sEnd) / 2) * 2 + 4);
-        const cxCenter = crop.x + crop.w / 2;
-        const cyCenter = crop.y + crop.h / 2;
-        const pExpr = `(1-pow(1-min(1,t/${zDur.toFixed(4)}),3))`;
-        const sExpr = `(${sStart.toFixed(6)}+${sDelta.toFixed(6)}*${pExpr})`;
-        const wExpr = `min(${maxW},max(${dest.w},trunc((${srcW}*${sExpr})/2)*2))`;
-        const hExpr = `min(${maxH},max(${dest.h},trunc((${srcH}*${sExpr})/2)*2))`;
-        const xExpr = `max(0,min(${maxW - dest.w},trunc(${cxCenter.toFixed(2)}*${sExpr}-${(dest.w / 2).toFixed(2)})))`;
-        const yExpr = `max(0,min(${maxH - dest.h},trunc(${cyCenter.toFixed(2)}*${sExpr}-${(dest.h / 2).toFixed(2)})))`;
-        parts.push(
-          `[${rawLbl}]split[sza${i}][szb${i}]`,
-          `[sza${i}]trim=start=0:end=${zDur.toFixed(4)},setpts=PTS-STARTPTS,` +
-          `scale=w='${wExpr}':h='${hExpr}':eval=frame:flags=bilinear,` +
-          `pad=${maxW}:${maxH}:0:0:color=${bg},` +
-          `crop=${dest.w}:${dest.h}:x='${xExpr}':y='${yExpr}',` +
-          `pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1,format=rgba[sz1_${i}]`,
-          `[szb${i}]trim=start=${zDur.toFixed(4)},setpts=PTS-STARTPTS,` +
-          `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,` +
-          `pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1,format=rgba[sz2_${i}]`,
-          `[sz1_${i}][sz2_${i}]concat=n=2:v=1:a=0[${cur}]`
-        );
-      } else {
-        parts.push(
-          `[${rawLbl}]crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},setsar=1,format=rgba[${cur}]`
-        );
-      }
+      parts.push(...buildHorizontalFocusFilterParts({
+        inLabel: rawLbl,
+        outLabel: cur,
+        segDur: seg.qDur,
+        fps,
+        srcW,
+        srcH,
+        outW,
+        outH,
+        geo,
+        defaultBg,
+        idPrefix: `sz${i}_`,
+      }));
 
       for (let rIdx = 0; rIdx < redactions.length; rIdx++) {
         const r = redactions[rIdx];
@@ -872,7 +981,7 @@ export function buildLandscapeFilterParts({
 
     // Standard full-screen aspect-preserving fit (never crops 16:10 / 3024x1964 edges)
     parts.push(
-      `[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps},` +
+      `[0:v]fps=${fps},trim=start=${seg.qFromStr}:end=${seg.qToStr},setpts=PTS-STARTPTS,` +
       `scale=${outW}:${outH}:force_original_aspect_ratio=decrease:flags=lanczos,` +
       `pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1,format=rgba[${lbl}]`
     );
@@ -1126,12 +1235,16 @@ const PORTRAIT_CHOREO_TEMPLATES = new Set([
 function scaleLayoutRect(rect, outW, outH) {
   const sx = outW / 1080;
   const sy = outH / 1920;
-  return {
+  const out = {
     x: clampInt(rect.x * sx, 0, Math.max(0, outW - 2)),
     y: clampInt(rect.y * sy, 0, Math.max(0, outH - 2)),
     w: clampEven(rect.w * sx, 2, outW),
     h: clampEven(rect.h * sy, 2, outH),
   };
+  if (typeof rect.radius === 'number' && rect.radius > 0) {
+    out.radius = Math.max(0, Math.round(rect.radius * Math.min(sx, sy)));
+  }
+  return out;
 }
 
 export function resolvePortraitScenePlacement(scene, {
@@ -1414,7 +1527,7 @@ export function buildPortraitFilterParts({
     };
   }
 
-  const segs = buildLandscapeTimeline(episode.scenes, dur);
+  const segs = quantizeSegmentFrames(buildLandscapeTimeline(episode.scenes, dur), fps);
   const paperBg = ffHexColor(themePack?.theme?.palette?.paper || '#F4F1EA', '0xF4F1EA');
   const parts = [];
   const segLabels = [];
@@ -1422,11 +1535,10 @@ export function buildPortraitFilterParts({
   for (let i = 0; i < segs.length; i++) {
     const seg = segs[i];
     const sc = seg.scene;
-    const segDur = Math.max(1 / fps, seg.to - seg.from);
     const lbl = `pseg${i}`;
 
     if (sc && sc.mode === 'broll-full') {
-      parts.push(`color=c=${paperBg}:s=${outW}x${outH}:r=${fps}:d=${segDur.toFixed(4)},format=rgba[${lbl}]`);
+      parts.push(`color=c=${paperBg}:s=${outW}x${outH}:r=${fps}:d=${(seg.qDur + 1 / fps).toFixed(4)},trim=end_frame=${seg.frameCount},setpts=PTS-STARTPTS,format=rgba[${lbl}]`);
       segLabels.push(`[${lbl}]`);
       continue;
     }
@@ -1437,7 +1549,7 @@ export function buildPortraitFilterParts({
     const { crop, dest, bgHex } = place;
     const bg = ffHexColor(bgHex, '0x0B0B0A');
     const beautyChain = buildPortraitBeautyFilter(beautyMode, `p${i}`, dest.w);
-    const trimScale = `[0:v]trim=start=${seg.from.toFixed(4)}:end=${seg.to.toFixed(4)},setpts=PTS-STARTPTS,fps=${fps},crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1`;
+    const trimScale = `[0:v]fps=${fps},trim=start=${seg.qFromStr}:end=${seg.qToStr},setpts=PTS-STARTPTS,crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1`;
 
     if (place.kind === 'liveWipe') {
       const wipeBeauty = beautyMode === 'off' ? null : buildPortraitBeautyFilter(beautyMode, `pw${i}`, dest.w);
@@ -1741,7 +1853,11 @@ async function buildPreview(episodePath, outPath) {
         const fgPng = join(cacheDir, `depthfg_${String(i + 1).padStart(2, '0')}.png`);
         cutoutFrame(fgSrcJpg, fgPng, { quality: 'accurate', width: dest.w, height: dest.h });
         fgCutoutUrl = copyAsset(projectDir, fgPng);
-        fgCutoutRect = { x: dest.x, y: dest.y, w: dest.w, h: dest.h, radius: dest.radius || 0, bottomClear: ep.frameChrome === false ? 0 : 32 };
+        fgCutoutRect = {
+          x: dest.x, y: dest.y, w: dest.w, h: dest.h,
+          radius: dest.radius || 0,
+          bottomClear: (ep.frameChrome === false || place.kind !== 'window') ? 0 : 60,
+        };
       }
       if (sc.mode === 'broll-pip') {
         const pipRawJpg = join(cacheDir, `pip_src_${String(i + 1).padStart(2, '0')}.jpg`);
@@ -2100,7 +2216,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     filterParts.push(`[v0][1:v]overlay=0:0:format=auto:eof_action=pass[v1]`);
 
     if (process.platform === 'darwin') {
-      const segs = buildLandscapeTimeline(ep.scenes, DUR);
+      const segs = quantizeSegmentFrames(buildLandscapeTimeline(ep.scenes, DUR), FPS);
       const depthSegs = segs.filter(seg => needsDepthCutout(seg.scene));
       if (depthSegs.length) {
         const videoSt = statSync(videoPath);
@@ -2114,25 +2230,53 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
           const sc = seg.scene;
           const scId = sc.id || `scene#${ep.scenes.indexOf(sc) + 1}`;
           const geo = focusGeometries[scId] || null;
-          const keyBase = `hdepth_${videoSig}_${di}_${seg.from.toFixed(2)}_${seg.to.toFixed(2)}_${W}x${H}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+          const keyBase = buildHorizontalDepthCacheKey({
+            videoSig,
+            startFrame: seg.startFrame,
+            endFrame: seg.endFrame,
+            outW: W,
+            outH: H,
+            geo,
+            defaultBg,
+            cutoutQuality,
+          });
           const fgMov = join(workDir, `${keyBase}.mov`);
           if (!existsSync(fgMov)) {
             const fgSrcMp4 = join(workDir, `${keyBase}.${process.pid}_src.mp4`);
             const fgTmpMov = join(workDir, `${keyBase}.${process.pid}.tmp.mov`);
-            const vf = geo?.hasCrop
-              ? `crop=${geo.crop.w}:${geo.crop.h}:${geo.crop.x}:${geo.crop.y},scale=${geo.dest.w}:${geo.dest.h}:flags=lanczos,pad=${W}:${H}:${geo.dest.x}:${geo.dest.y}:color=${ffHexColor(geo.bg || '#FFFFFF', defaultBg)},setsar=1`
-              : `scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1`;
+            const fgFilterParts = [
+              `[0:v]fps=${FPS},trim=start=${seg.qFromStr}:end=${seg.qToStr},setpts=PTS-STARTPTS[dfgraw]`,
+            ];
+            if (geo?.hasCrop) {
+              fgFilterParts.push(...buildHorizontalFocusFilterParts({
+                inLabel: 'dfgraw',
+                outLabel: 'vout',
+                segDur: seg.qDur,
+                fps: FPS,
+                srcW: vid.w,
+                srcH: vid.h,
+                outW: W,
+                outH: H,
+                geo,
+                defaultBg,
+                idPrefix: 'dfgz_',
+                outputFormat: null,
+              }));
+            } else {
+              fgFilterParts.push(
+                `[dfgraw]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${defaultBg},setsar=1[vout]`
+              );
+            }
             execFileSync('ffmpeg', [
               '-y', '-loglevel', 'error',
-              '-ss', String(seg.from), '-to', String(seg.to),
               '-i', videoPath,
               '-an', '-r', String(FPS),
-              '-filter_complex', `[0:v]${vf}[vout]`,
+              '-filter_complex', fgFilterParts.join(';'),
               '-map', '[vout]',
               '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
               fgSrcMp4,
             ]);
-            await cutoutClipToMov(fgSrcMp4, 0, Math.max(1 / FPS, seg.to - seg.from), fgTmpMov, {
+            await cutoutClipToMov(fgSrcMp4, 0, Math.max(1 / FPS, seg.qDur), fgTmpMov, {
               fps: FPS,
               width: W,
               height: H,
@@ -2141,13 +2285,19 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
             renameSync(fgTmpMov, fgMov);
             rmSync(fgSrcMp4, { force: true });
           }
-          ffInputs.push('-itsoffset', String(seg.from), '-i', fgMov);
+          const movIdx = nextInputIdx++;
+          ffInputs.push('-itsoffset', seg.qFrom.toFixed(6), '-i', fgMov);
+          let fgStreamLabel = `${movIdx}:v`;
+          const redRes = buildDepthRedactionFilterParts(fgStreamLabel, geo?.redactions || [], `hdfgr${di}`);
+          if (redRes.parts.length) {
+            filterParts.push(...redRes.parts);
+            fgStreamLabel = redRes.outLabel;
+          }
           const outLabel = `vdfg${di}`;
           filterParts.push(
-            `[${curLabel}][${nextInputIdx}:v]overlay=0:0:format=auto:eof_action=pass:enable='between(t,${seg.from.toFixed(3)},${seg.to.toFixed(3)})'[${outLabel}]`
+            `[${curLabel}][${fgStreamLabel}]overlay=0:0:format=auto:eof_action=pass:enable='between(n,${seg.startFrame},${seg.endFrame - 1})'[${outLabel}]`
           );
           curLabel = outLabel;
-          nextInputIdx++;
         }
       }
     }
@@ -2183,7 +2333,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
         .update(`${videoPath}|${videoSt.size}|${videoSt.mtimeMs}|${FPS}`)
         .digest('hex')
         .slice(0, 12);
-      const segs = buildLandscapeTimeline(ep.scenes, DUR);
+      const segs = quantizeSegmentFrames(buildLandscapeTimeline(ep.scenes, DUR), FPS);
       for (let i = 0; i < segs.length; i++) {
         const seg = segs[i];
         const sc = seg.scene;
@@ -2197,16 +2347,15 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
         const wantBokeh = Boolean(bgCfg.enabled && place.allowBokeh);
         if (!wantBokeh && !wantDepth) continue;
         const { crop, dest } = place;
-        const keyBase = `bokeh_${videoSig}_${i}_${seg.from.toFixed(2)}_${seg.to.toFixed(2)}_${crop.x}_${crop.y}_${crop.w}_${crop.h}_${dest.w}x${dest.h}_${beautyMode}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+        const keyBase = `bokeh_${videoSig}_${i}_${seg.startFrame}_${seg.endFrame}_${crop.x}_${crop.y}_${crop.w}_${crop.h}_${dest.w}x${dest.h}_${beautyMode}_${cutoutQuality}`.replace(/[^a-zA-Z0-9_.-]/g, '_');
         const bokehFgMov = join(workDir, `${keyBase}.mov`);
         if (!existsSync(bokehFgMov)) {
           const bokehSrcMp4 = join(workDir, `${keyBase}.${process.pid}_src.mp4`);
           const bokehTmpMov = join(workDir, `${keyBase}.${process.pid}.tmp.mov`);
           const bChain = buildPortraitBeautyFilter(beautyMode, `bks${i}`, dest.w);
-          const vf = `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${bChain ? ',' + bChain : ''}`;
+          const vf = `fps=${FPS},trim=start=${seg.qFromStr}:end=${seg.qToStr},setpts=PTS-STARTPTS,crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${dest.w}:${dest.h}:flags=lanczos,setsar=1${bChain ? ',' + bChain : ''}`;
           execFileSync('ffmpeg', [
             '-y', '-loglevel', 'error',
-            '-ss', String(seg.from), '-to', String(seg.to),
             '-i', videoPath,
             '-an', '-r', String(FPS),
             '-filter_complex', `[0:v]${vf}[vout]`,
@@ -2214,7 +2363,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
             '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
             bokehSrcMp4,
           ]);
-          await cutoutClipToMov(bokehSrcMp4, 0, Math.max(1 / FPS, seg.to - seg.from), bokehTmpMov, {
+          await cutoutClipToMov(bokehSrcMp4, 0, Math.max(1 / FPS, seg.qDur), bokehTmpMov, {
             fps: FPS,
             width: dest.w,
             height: dest.h,
@@ -2231,7 +2380,14 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
           bgAtmMap[i] = nextInputIdx++;
         }
         if (wantDepth) {
-          depthFgClips.push({ from: seg.from, to: seg.to, mov: bokehFgMov, dest });
+          depthFgClips.push({
+            startFrame: seg.startFrame,
+            endFrame: seg.endFrame,
+            qFrom: seg.qFrom,
+            mov: bokehFgMov,
+            dest,
+            placeKind: place.kind,
+          });
         }
       }
     }
@@ -2256,11 +2412,13 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     for (let di = 0; di < depthFgClips.length; di++) {
       const dfg = depthFgClips[di];
       const movIdx = nextInputIdx++;
-      ffInputs.push('-itsoffset', String(dfg.from), '-i', dfg.mov);
+      ffInputs.push('-itsoffset', dfg.qFrom.toFixed(6), '-i', dfg.mov);
       const outLabel = `vpdfg${di}`;
-      if (dfg.dest.radius > 0) {
-        const bottomClear = ep.frameChrome === false ? 0 : 32;
-        const maskPng = ensureRoundedMaskPng(workDir, dfg.dest.w, dfg.dest.h, dfg.dest.radius, bottomClear);
+      const maskRadius = Math.max(0, Math.round(dfg.dest.radius || 0));
+      const bottomClear = (ep.frameChrome === false || dfg.placeKind !== 'window') ? 0 : 60;
+      const enableExpr = `between(n,${dfg.startFrame},${dfg.endFrame - 1})`;
+      if (maskRadius > 0 || bottomClear > 0) {
+        const maskPng = ensureRoundedMaskPng(workDir, dfg.dest.w, dfg.dest.h, maskRadius, bottomClear);
         const maskIdx = nextInputIdx++;
         ffInputs.push('-i', maskPng);
         filterParts.push(
@@ -2269,11 +2427,11 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
           `[${maskIdx}:v]format=gray[dfgm${di}]`,
           `[dfga${di}][dfgm${di}]blend=all_mode=multiply:eof_action=repeat[dfgma${di}]`,
           `[dfgrgb${di}][dfgma${di}]alphamerge[dfgclip${di}]`,
-          `[${curLabel}][dfgclip${di}]overlay=${dfg.dest.x}:${dfg.dest.y}:format=auto:eof_action=pass:enable='between(t,${dfg.from.toFixed(3)},${dfg.to.toFixed(3)})'[${outLabel}]`
+          `[${curLabel}][dfgclip${di}]overlay=${dfg.dest.x}:${dfg.dest.y}:format=auto:eof_action=pass:enable='${enableExpr}'[${outLabel}]`
         );
       } else {
         filterParts.push(
-          `[${curLabel}][${movIdx}:v]overlay=${dfg.dest.x}:${dfg.dest.y}:format=auto:eof_action=pass:enable='between(t,${dfg.from.toFixed(3)},${dfg.to.toFixed(3)})'[${outLabel}]`
+          `[${curLabel}][${movIdx}:v]overlay=${dfg.dest.x}:${dfg.dest.y}:format=auto:eof_action=pass:enable='${enableExpr}'[${outLabel}]`
         );
       }
       curLabel = outLabel;

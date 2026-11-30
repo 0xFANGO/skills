@@ -296,6 +296,11 @@ export function pipModeAtTime(scenes, t) {
 function isLightScene(sc) {
   if (!sc) return false;
   if (typeof sc.lightBg === 'boolean') return sc.lightBg;
+  if (sc.template === 'chatMockup') {
+    const variant = String(sc.variant || 'prompt').toLowerCase();
+    const backdrop = sc.backdrop || (variant === 'workbench' ? 'blueprint' : 'paper');
+    return backdrop !== 'blueprint';
+  }
   return sc.mode === 'broll-full';
 }
 
@@ -565,7 +570,7 @@ async function main() {
     const fixes = opt('--fixes') ? JSON.parse(readFileSync(resolve(opt('--fixes')), 'utf8')) : [];
     const presetNameInit = typeof opt('--preset') === 'string' ? opt('--preset') : 'f1-cream-round';
     const orientArg = String(opt('--orientation') || '').toLowerCase();
-    const isLandscapePlan = orientArg === 'landscape' || orientArg === '16:9' || orientArg === 'horizontal';
+    const isLandscapePlan = orientArg === 'landscape' || orientArg === '16:9' || orientArg === 'horizontal' || orientArg === 'standard' || orientArg === '4:3' || orientArg === '4x3';
     const loadedPreset = loadPreset(presetNameInit);
     const effPlanPreset = resolveSubtitlePreset(loadedPreset, isLandscapePlan ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
     const maxChars = opt('--max-chars') ? Number(opt('--max-chars')) : (effPlanPreset.maxCharsPerLine || (isLandscapePlan ? 22 : 12));

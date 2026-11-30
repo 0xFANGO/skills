@@ -22,6 +22,16 @@
       inset: 0;
       z-index: 10;
     }
+    #preview-fg-cutout {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      z-index: 15;
+      pointer-events: none;
+    }
     #preview-pip {
       position: absolute;
       display: none;
@@ -43,31 +53,37 @@
       object-fit: cover;
       display: block;
     }
-    /* Universal 16:9 Landscape (1920x1080) runtime support for all themes */
-    html.orient-landscape,
-    body.orient-landscape,
-    body.orient-landscape #stage,
-    body.orient-landscape #preview-bg {
-      width: 1920px !important;
-      height: 1080px !important;
+    /* Universal Horizontal (16:9 1920x1080 & 4:3 1440x1080) runtime support for all themes */
+    html.orient-horizontal,
+    body.orient-horizontal,
+    body.orient-horizontal #stage,
+    body.orient-horizontal #preview-bg {
+      width: var(--stage-w, 1920px) !important;
+      height: var(--stage-h, 1080px) !important;
     }
-    body.orient-landscape .wg-grid-stage {
+    body.orient-horizontal .wg-grid-stage {
       top: 72px !important;
       bottom: 130px !important;
       left: 160px !important;
       right: 160px !important;
       gap: 24px !important;
     }
-    body.orient-landscape .wg-grid-title { font-size: 58px !important; }
-    body.orient-landscape .wg-grid-sub { font-size: 28px !important; margin-top: -8px !important; }
-    body.orient-landscape .wg-serif-wrap,
-    body.orient-landscape .wg-pair-wrap { top: 82px !important; }
-    body.orient-landscape .wg-framed-title-wrap { top: 76px !important; }
-    body.orient-landscape .wg-float-kicker { top: 64px !important; }
-    body.orient-landscape .wg-concept-float-card { top: 150px !important; left: 260px !important; right: 260px !important; }
-    body.orient-landscape .wg-concept-float-card.no-kicker { top: 110px !important; }
-    body.orient-landscape .wg-banner-wrap { top: 56px !important; left: 220px !important; right: 220px !important; }
-    body.orient-landscape .wg-corner-card { top: 56px !important; }
+    body.orient-standard .wg-grid-stage {
+      left: 96px !important;
+      right: 96px !important;
+    }
+    body.orient-horizontal .wg-grid-title { font-size: 58px !important; }
+    body.orient-horizontal .wg-grid-sub { font-size: 28px !important; margin-top: -8px !important; }
+    body.orient-horizontal .wg-serif-wrap,
+    body.orient-horizontal .wg-pair-wrap { top: 82px !important; }
+    body.orient-horizontal .wg-framed-title-wrap { top: 76px !important; }
+    body.orient-horizontal .wg-float-kicker { top: 64px !important; }
+    body.orient-horizontal .wg-concept-float-card { top: 150px !important; left: 260px !important; right: 260px !important; }
+    body.orient-standard .wg-concept-float-card { left: 140px !important; right: 140px !important; }
+    body.orient-horizontal .wg-concept-float-card.no-kicker { top: 110px !important; }
+    body.orient-horizontal .wg-banner-wrap { top: 56px !important; left: 220px !important; right: 220px !important; }
+    body.orient-standard .wg-banner-wrap { left: 120px !important; right: 120px !important; }
+    body.orient-horizontal .wg-corner-card { top: 56px !important; }
 
     #preview-sub {
       position: absolute;
@@ -85,6 +101,7 @@
   <div id="stage">
     <img id="preview-bg" alt="" />
     <div id="layer"></div>
+    <img id="preview-fg-cutout" alt="" />
     <img id="preview-pip" alt="" />
     <div id="preview-camera-pip"><img alt="" /></div>
     <div id="preview-sub"></div>
@@ -232,10 +249,15 @@
       document.documentElement.style.setProperty('--opening-subtitle-inset', `${CANVAS.height * (1 - subtitleTop) + 4}px`);
       document.documentElement.style.setProperty('--stage-w', `${CANVAS.width}px`);
       document.documentElement.style.setProperty('--stage-h', `${CANVAS.height}px`);
-      document.documentElement.classList.remove('orient-portrait', 'orient-landscape');
-      document.body.classList.remove('orient-portrait', 'orient-landscape');
+      const isHorizontal = ORIENTATION === 'landscape' || ORIENTATION === 'standard';
+      document.documentElement.classList.remove('orient-portrait', 'orient-landscape', 'orient-standard', 'orient-horizontal');
+      document.body.classList.remove('orient-portrait', 'orient-landscape', 'orient-standard', 'orient-horizontal');
       document.documentElement.classList.add(`orient-${ORIENTATION}`);
       document.body.classList.add(`orient-${ORIENTATION}`);
+      if (isHorizontal) {
+        document.documentElement.classList.add('orient-horizontal');
+        document.body.classList.add('orient-horizontal');
+      }
       const vpMeta = document.getElementById('vp-meta');
       if (vpMeta) vpMeta.setAttribute('content', `width=${CANVAS.width}, initial-scale=1`);
 
@@ -280,6 +302,7 @@
     window.seek = function (t, preview = null) {
       const layer = document.getElementById('layer');
       const bgImg = document.getElementById('preview-bg');
+      const fgCutoutImg = document.getElementById('preview-fg-cutout');
       const pipImg = document.getElementById('preview-pip');
       const camPipWrap = document.getElementById('preview-camera-pip');
       const camPipImg = camPipWrap.querySelector('img');
@@ -325,6 +348,29 @@
           bgImg.style.display = 'block';
         } else {
           bgImg.style.display = 'none';
+        }
+
+        if (preview.fgCutoutUrl && (!sc || sc.mode !== 'broll-full')) {
+          fgCutoutImg.src = preview.fgCutoutUrl;
+          const r = preview.fgCutoutRect;
+          if (r && r.w > 0 && r.h > 0) {
+            fgCutoutImg.style.inset = 'auto';
+            fgCutoutImg.style.left = `${Math.round(r.x || 0)}px`;
+            fgCutoutImg.style.top = `${Math.round(r.y || 0)}px`;
+            fgCutoutImg.style.width = `${Math.round(r.w)}px`;
+            fgCutoutImg.style.height = `${Math.round(r.h)}px`;
+            fgCutoutImg.style.borderRadius = r.radius ? `${Math.round(r.radius)}px` : '0px';
+            fgCutoutImg.style.clipPath = r.bottomClear > 0 ? `inset(0px 0px ${Math.round(r.bottomClear)}px 0px)` : 'none';
+          } else {
+            fgCutoutImg.style.inset = '0';
+            fgCutoutImg.style.width = '100%';
+            fgCutoutImg.style.height = '100%';
+            fgCutoutImg.style.borderRadius = '0px';
+            fgCutoutImg.style.clipPath = 'none';
+          }
+          fgCutoutImg.style.display = 'block';
+        } else {
+          fgCutoutImg.style.display = 'none';
         }
 
         if (preview.pipUrl && sc && sc.mode === 'broll-pip' && (sc.pip === 'left' || sc.pip === 'right')) {
@@ -375,6 +421,7 @@
         }
       } else {
         bgImg.style.display = 'none';
+        fgCutoutImg.style.display = 'none';
         pipImg.style.display = 'none';
         camPipWrap.style.display = 'none';
         subEl.style.display = 'none';
@@ -403,8 +450,9 @@
         bottom: H * subRatio[3],
       };
 
+      const isHorizontal = ORIENTATION === 'landscape' || ORIENTATION === 'standard';
       let camPipZone = null;
-      if (ORIENTATION === 'landscape' && EPISODE?.cameraPip && sc.keepPip !== false) {
+      if (isHorizontal && EPISODE?.cameraPip && sc.keepPip !== false) {
         const d = EPISODE.cameraPip.dest || LAYOUT.cameraPip;
         if (d) {
           camPipZone = { left: d.x, top: d.y, right: d.x + d.w, bottom: d.y + d.h };
@@ -463,7 +511,7 @@
         }
       }
 
-      const minFontSize = LAYOUT.minFontSize ?? (ORIENTATION === 'landscape' ? 14 : 26);
+      const minFontSize = LAYOUT.minFontSize ?? (isHorizontal ? 14 : 26);
       const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
       const checked = new Set();
       let node;
@@ -489,7 +537,7 @@
         const bg = effectiveBg(el, THEME.palette.paper);
         if (fg && bg) {
           const ratio = contrastRatio(fg, bg);
-          const minRatio = fs >= (ORIENTATION === 'landscape' ? 28 : 42) ? 3.0 : 4.5;
+          const minRatio = fs >= (isHorizontal ? 28 : 42) ? 3.0 : 4.5;
           if (ratio < minRatio) {
             issues.push({ kind: 'low-contrast', scene: sc.id, t, ratio: Number(ratio.toFixed(2)), minRatio, text: txt.slice(0, 30) });
           }

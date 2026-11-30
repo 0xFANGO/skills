@@ -18,10 +18,10 @@ Feed `fango-cut` raw phone/camera talking-head footage (left) and render a finis
   <img src="../assets/fango-cut/before-after-portrait.gif" alt="Portrait 9:16 before and after: raw talking-head footage vs fango-cut output" width="600" />
 </p>
 
-From a `2:43` unedited recording to a `2:24` finished episode in one declarative pass:
+From a unedited recording to a finished episode in one declarative pass:
 
 - **Portrait framing & studio bezel**: Apple Vision golden-ratio face reframing and portrait segmentation replace cluttered room backgrounds with warm studio bokeh, framed inside a high-contrast editorial bezel with 8 curated palettes (`Y1`–`Y8`) and a customizable progress bar. Built-in selective beauty skips double-smoothing when source footage is already camera-retouched (`--no-beauty`).
-- **Pacing & 9 declarative layout beats**: automatic silence/breath tightening (`2:43 -> 2:24`) paired with semantic beat templates (`cornerNote`, `cornerChars`, `tiltAside`, `splitStage`, `splitWipe`, `frostedBeat`, `circleAvatar`, `framePullback`, `irisSignoff`) plus clean diagram cards (`gridFlow`, `gridStack`, `gridNote`) that stay strictly inside mobile platform safe areas.
+- **Pacing & 9 declarative layout beats**: automatic silence/breath tightening paired with semantic beat templates (`cornerNote`, `cornerChars`, `tiltAside`, `splitStage`, `splitWipe`, `frostedBeat`, `circleAvatar`, `framePullback`, `irisSignoff`) plus clean diagram cards (`gridFlow`, `gridStack`, `gridNote`) that stay strictly inside mobile platform safe areas.
 - **Word-timed custom subtitles**: local `whisper.cpp` word alignment, semantic line breaks, and automatic collision avoidance around cards and overlays.
 - **Mouth-noise cleanup & editorial audio mix**: DSP room-tone replacement for lip-smacks/swallows, vocal-pocket EQ, sidechain BGM ducking, and two-pass EBU R128 loudness normalization (`-14 LUFS` portrait).
 

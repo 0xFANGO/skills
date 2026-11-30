@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -480,10 +482,14 @@ def render_frame(
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Static-first semantic landscape screencast renderer.")
-    ap.add_argument("--config", required=True, help="JSON config defining video, shots, pip, chapters & subtitles")
+    ap.add_argument("--config", required=True, help="JSON config defining video, shots, pip, chapters, subtitles & audio")
     ap.add_argument("--preview", default="", help="Render 16-frame QA contact sheet to this image path")
     ap.add_argument("--out", default="", help="Render full MP4 to this output path")
     ap.add_argument("--clean-mouth-noise", action="store_true", help="Run clean-mouth-noise.py (audio-clean) on output MP4")
+    ap.add_argument("--audio-mix", action="store_true", help="Run audio-mix.mjs screencast (BGM + UI interaction SFX + -16 LUFS loudnorm)")
+    ap.add_argument("--remux-audio", default="", help="Skip video rendering and remix audio onto an existing MP4 into --out")
+    ap.add_argument("--audio-preview", default="", help="Render fast audio-only MP3 mix preview without encoding video")
+    ap.add_argument("--audio-report", default="", help="Write resolved audio mix plan JSON to this path")
     args = ap.parse_args()
 
     cfg_path = Path(args.config)
@@ -571,13 +577,37 @@ def main() -> None:
         sheet.save(out_qa, quality=92)
         print(f"Saved preview contact sheet -> {out_qa}")
 
-    if args.out:
+    def run_audio_mix(source_video: Path, out_mp4: Path | None = None, preview_mp3: Path | None = None) -> None:
+        mixer = Path(__file__).resolve().parent / "audio-mix.mjs"
+        node_bin = shutil.which("node") or "node"
+        mix_cmd = [node_bin, str(mixer), "screencast", str(cfg_path), "--video", str(source_video)]
+        if out_mp4 is not None:
+            mix_cmd += ["--out", str(out_mp4)]
+        if preview_mp3 is not None:
+            mix_cmd += ["--audio-preview", str(preview_mp3)]
+        if args.audio_report:
+            mix_cmd += ["--report", str(Path(args.audio_report))]
+        subprocess.run(mix_cmd, check=True)
+
+    if args.audio_preview and not args.out:
+        src_for_preview = Path(args.remux_audio) if args.remux_audio else vid_path
+        run_audio_mix(src_for_preview, preview_mp3=Path(args.audio_preview))
+
+    if args.remux_audio and args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        run_audio_mix(
+            Path(args.remux_audio),
+            out_mp4=out_path,
+            preview_mp3=Path(args.audio_preview) if args.audio_preview else None,
+        )
+    elif args.out:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            render_target = Path(tmpdir) / "raw_audio_out.mp4" if args.clean_mouth_noise else out_path
+            tmp = Path(tmpdir)
             has_audio = bool(
                 subprocess.check_output(
                     ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
@@ -585,6 +615,9 @@ def main() -> None:
                     text=True,
                 ).strip()
             )
+            do_clean = bool(args.clean_mouth_noise and has_audio)
+            do_mix = bool(args.audio_mix)
+            render_target = tmp / "raw_audio_out.mp4" if (do_clean or do_mix) else out_path
             cmd = [
                 "ffmpeg", "-y", "-loglevel", "warning",
                 "-f", "rawvideo", "-pix_fmt", "bgr24",
@@ -615,15 +648,25 @@ def main() -> None:
             if proc.wait() != 0:
                 raise RuntimeError("ffmpeg encoding failed")
 
-            if args.clean_mouth_noise and has_audio:
+            cur_video = render_target
+            if do_clean:
+                clean_target = tmp / "clean_audio_out.mp4" if do_mix else out_path
                 cleaner = Path(__file__).resolve().parent / "clean-mouth-noise.py"
-                clean_cmd = ["python3", str(cleaner), "--input", str(render_target), "--output", str(out_path)]
+                clean_cmd = [sys.executable, str(cleaner), "--input", str(cur_video), "--output", str(clean_target)]
                 if cfg.get("transcriptJson"):
                     tp = Path(cfg["transcriptJson"])
                     if not tp.is_absolute():
                         tp = (cfg_path.parent / tp).resolve()
                     clean_cmd += ["--transcript", str(tp)]
                 subprocess.run(clean_cmd, check=True)
+                cur_video = clean_target
+
+            if do_mix:
+                run_audio_mix(
+                    cur_video,
+                    out_mp4=out_path,
+                    preview_mp3=Path(args.audio_preview) if args.audio_preview else None,
+                )
             print(f"Rendered {total_frames} frames ({time.time() - t0:.1f}s) -> {out_path}")
 
     cap.release()

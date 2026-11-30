@@ -154,7 +154,7 @@ node "$SKILL/scripts/subtitles.mjs" render talk.mp4 subtitles.json subtitles_alp
 
 ### 16:9 Screencast Semantic Focus (`scripts/screencast-focus.py`)
 
-Static-first 1920x1080 screencast compositor with UI spotlighting, locked rounded webcam PiP, chapter pills, and optional mouth-noise cleanup. See [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md).
+Static-first 1920x1080 screencast compositor with UI spotlighting, locked rounded webcam PiP, chapter pills, optional mouth-noise cleanup (`--clean-mouth-noise`), and BGM + frame-synced desktop UI interaction SFX mixing (`--audio-mix`, `--remux-audio`, `--audio-preview`). See [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md).
 
 ### Mouth-Noise & Long-Pause Cleanup (`scripts/clean-mouth-noise.py`)
 

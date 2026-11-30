@@ -34,12 +34,36 @@ python3 .agents/skills/fango-cut/scripts/screencast-focus.py \
   --config output/demo/_work/shots.json \
   --preview output/demo/_work/gate2-sheet.jpg
 
-# 渲染全片并自动执行音频去咂巴嘴清理
+# 渲染全片并自动执行音频去咂巴嘴清理 + BGM/交互音效混音
 python3 .agents/skills/fango-cut/scripts/screencast-focus.py \
   --config output/demo/_work/shots.json \
   --out output/demo/_work/final.mp4 \
-  --clean-mouth-noise
+  --clean-mouth-noise \
+  --audio-mix \
+  --audio-report output/demo/_work/audio-mix-plan.json
+
+# 仅重混音（无损复制视频流，秒级迭代 BGM/交互音效，同时可出纯音频 MP3 试听）
+python3 .agents/skills/fango-cut/scripts/screencast-focus.py \
+  --config output/demo/_work/shots.json \
+  --remux-audio output/demo/_work/final_dry.mp4 \
+  --out output/demo/_work/final.mp4 \
+  --audio-preview output/demo/_work/audio-preview.mp3
+
+# 单独校验混音与音效计划（不渲染视频）
+node .agents/skills/fango-cut/scripts/audio-mix.mjs screencast output/demo/_work/shots.json --check
 ```
+
+### 横屏录屏配乐与桌面交互音效（`audio` 与 `interactions`）
+
+`shots.json` 可选配置 `audio` 与 `interactions`，由 `scripts/audio-mix.mjs screencast` 自动完成商业授权校验、人声闪避（sidechain ducking）、`-16 LUFS / -1.2 dBTP` 响度标准化和桌面操作提示音混音：
+
+- **`audio`**：支持 `bgm` / `mood`、`bgmEnterAt`、`bgmFadeInSec`、`bgmFadeOutSec`、`bgmUnderVoiceDb`、`bgmSoloDb`、`targetLufs`、`truePeakDb`、`muteRanges`（例如演示自带原声的成片片段时彻底静默背景 BGM）及 `autoSfx`（默认 `true`，自动为章节胶囊加 `tick`、为 `spotlight` 聚焦加 `zoom`、为 `glide: true` 加 `glide`）。
+- **`interactions`**：声明式帧同步桌面交互音效数组（`{ "at": 12.4, "type": "click", "reason": "open-panel" }`），支持 13 种语义预设：
+  - `pop`（窗口/面板弹出）、`click`（按钮点击）、`drop`（文件拖入/落位）
+  - `type`（连贯键盘打字）、`key`（单键敲击）、`return`（回车发送/确认）
+  - `zoom`（聚光/放大）、`glide`（聚光滑移）、`switch`（切屏/切换）、`shutter`（截屏/画面定格）
+  - `reveal`（成片效果揭晓）、`thump`（重点强调）、`tick`（章节/条目轻点）
+- 单个分镜也可通过 `shot.sfx` 覆盖或追加音效（`sfx: false` 可关闭该分镜自动音效）；显式交互音效优先级高于邻近自动音效，`muteRanges` 区间内会自动跳过非显式自动提示音。
 
 ## 二、口播去咂巴嘴与气口精剪（`scripts/clean-mouth-noise.py`）
 

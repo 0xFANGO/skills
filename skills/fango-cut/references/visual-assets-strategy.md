@@ -21,8 +21,8 @@ Guide for selecting overlays in `framed-ip` talking-head videos so overlays rein
 
 When combining a vertical (`9:16`) talking-head A-roll with a horizontal desktop screencast:
 
-1. **Use `splitStage` with live `clip` (`ratio: "screen-heavy"`)**: Place the live cropped screencast in the wide upper window (`1008×664`) and keep the speaker live in the lower window (`912×510`) so viewers keep human connection while reading crisp desktop UI on mobile.
-2. **Choreograph motion beyond static focus**: Never shrink a full 3K Retina screen into a portrait card. Crop tightly to the relevant UI column/panel, animate smoothly between `clip.crop` and `clip.cropTo` (pan across event logs, push-in onto error banners or permission menus), and layer timed `clipAnnotations` (`scanRow`, `spotlight`, `callout`) synced to spoken beats.
+1. **Prefer pixel-exact Retina still `image` + timed `clipAnnotations` for UI callouts**: When highlighting specific UI rows, menus, or command states inside `splitStage` (`ratio: "screen-heavy"`), crop a clean `1008×602` Retina still from the recording and animate timed `clipAnnotations` (`scanRow`, `spotlight`, `callout`) synced to spoken syllables (`0.0px` box drift, crisp text, zero sluggish slow-mo). Reserve live `clip` (`crop` → `cropTo`) strictly for genuine continuous motion (live scrolling, streaming output, interactive dragging).
+2. **Sync enumerations & chimes (`broadcast-chime`)**: Give `gridStack` and `visualFlow` items explicit spoken `at` timestamps and use `audio.sfxPack: "broadcast-chime"` so 1-2-3 points and UI spotlights land with crisp broadcast chimes instead of repetitive paper slaps.
 3. **Pre-recording shot-list checklist**:
    - Verify every `[画面：...]` script cue has an explicit matching UI action recorded (e.g., command execution, dropdown open, result feedback).
    - Zoom the target app/browser UI to 125%–150% before recording so text stays legible when cropped for vertical screens.

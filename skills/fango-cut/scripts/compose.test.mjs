@@ -1461,3 +1461,68 @@ test('portrait splitStage fallback biases crop upward for head framing and visua
   );
   assert.ok(vfY >= 0.78, `expected visualFlow portrait subtitle yRatio >= 0.78, got ${vfY}`);
 });
+
+test('framed-ip supports annotated still splitStage, gridStack per-item timing, and tiltAside headline auto-fit', async () => {
+  const { renderSceneHtml, renderFrameChromeHtml } = await import('../themes/framed-ip/scenes.js');
+  const pack = loadTheme('framed-ip');
+  const ctx = {
+    orientation: 'portrait',
+    canvas: { width: 1080, height: 1920 },
+    layout: pack.theme.orientations.portrait.layout,
+    theme: pack.theme,
+    episode: { palette: 'F4', title: 'Demo' },
+    duration: 30,
+  };
+
+  const stillScene = {
+    id: 'S_still',
+    from: 10,
+    to: 20,
+    mode: 'speaker',
+    template: 'splitStage',
+    ratio: 'screen-heavy',
+    badge: 'UI Check',
+    image: 'assets/ui_crop.png',
+    clipAnnotations: [
+      { type: 'spotlight', from: 11, to: 15, x: 0.05, y: 0.4, w: 0.9, h: 0.13, label: 'Exact Box', labelPos: 'below' },
+      { type: 'callout', from: 15.5, to: 19, x: 0.7, y: 0.2, text: 'Fallback Text Field' },
+    ],
+  };
+  const chrome = renderFrameChromeHtml(stillScene, 12.5, ctx);
+  assert.doesNotMatch(chrome, /x="36" y="128" width="1008" height="664"/, 'still splitStage renders image on top without punching a video clip hole');
+  const htmlMid = renderSceneHtml(stillScene, 12.5, ctx);
+  assert.match(htmlMid, /fip-split-upper is-still-stage/);
+  assert.match(htmlMid, /fip-split-still-img/);
+  assert.match(htmlMid, /pos-below/);
+  const htmlLate = renderSceneHtml(stillScene, 17.0, ctx);
+  assert.match(htmlLate, /Fallback Text Field/);
+
+  const gridScene = {
+    id: 'S_grid',
+    from: 0,
+    to: 12,
+    mode: 'broll-full',
+    template: 'gridStack',
+    title: 'Three Steps',
+    items: [
+      { icon: 'play', label: 'First', at: 0.5 },
+      { icon: 'wrench', label: 'Second', at: 5.0 },
+    ],
+  };
+  const gridEarly = renderSceneHtml(gridScene, 2.0, ctx);
+  assert.match(gridEarly, /First/);
+  assert.match(gridEarly, /opacity:0[^.]/, 'second item with at=5.0 must stay hidden at t=2.0');
+
+  const tiltLong = {
+    id: 'S_tilt',
+    from: 20,
+    to: 25,
+    mode: 'speaker',
+    template: 'tiltAside',
+    topText: '超长单行标题自动缩放避免换行压头',
+    bottomText: '底部要点',
+  };
+  const tiltHtml = renderSceneHtml(tiltLong, 22.0, ctx);
+  const sizeMatch = tiltHtml.match(/fip-top-headline[^>]*font-size:(\d+)px/);
+  assert.ok(sizeMatch && Number(sizeMatch[1]) < 96, `long tiltAside topText should shrink below 96px, got ${sizeMatch?.[1]}`);
+});

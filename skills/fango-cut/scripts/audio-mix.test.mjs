@@ -678,3 +678,51 @@ test('audio.sfx=false cleanly disables all SFX while preserving quiet BGM bed on
   const plan = planSceneSfxEvents(ep, config, { duration: 30 });
   assert.equal(plan.events.length, 0);
 });
+
+test('broadcast-chime SFX pack schedules ding-metric on 1-2-3 enumerations and UI highlights without paper slaps', () => {
+  const fip = loadTheme('framed-ip').theme;
+  const ep = {
+    theme: 'framed-ip',
+    orientation: 'portrait',
+    audio: {
+      enabled: true,
+      sfxPack: 'broadcast-chime',
+      sfxDensity: 'normal',
+    },
+    scenes: [
+      { id: 'S01', from: 0, to: 5, mode: 'speaker', template: 'cornerNote', badge: 'Hook', notes: ['A', 'B'] },
+      {
+        id: 'S02', from: 6, to: 18, mode: 'broll-full', template: 'gridStack', title: 'Three Points',
+        items: [
+          { icon: 'terminal', label: '01', at: 6.1 },
+          { icon: 'wrench', label: '02', at: 10.0 },
+          { icon: 'shield', label: '03', at: 14.0 },
+        ],
+      },
+      { id: 'S03', from: 18, to: 22, mode: 'speaker', template: 'tiltAside', topText: 'Key Rule', bottomText: 'Build First' },
+      {
+        id: 'S04', from: 23, to: 32, mode: 'speaker', template: 'splitStage', ratio: 'screen-heavy',
+        image: 'ui.png',
+        clipAnnotations: [
+          { type: 'spotlight', from: 23.2, to: 27.0, x: 0.05, y: 0.4, w: 0.9, h: 0.12, label: 'Target' },
+          { type: 'callout', from: 28.0, to: 31.5, x: 0.7, y: 0.2, label: 'Tip' },
+        ],
+      },
+    ],
+  };
+  const { config, errors } = resolveAudioConfig(ep, fip, 'portrait');
+  assert.deepEqual(errors, []);
+  assert.equal(config.sfxPack, 'broadcast-chime');
+  const plan = planSceneSfxEvents(ep, config, { duration: 35 });
+  assert.deepEqual(plan.errors, []);
+  const ids = plan.events.map(e => e.id);
+  assert.ok(!ids.some(id => id.startsWith('paper-desk/')), 'broadcast-chime must never schedule paper-desk slaps');
+  assert.ok(ids.includes('ui-tech/ui-pop-warm'), 'cornerNote/callout should schedule ui-pop-warm');
+  assert.ok(ids.includes('emphasis/chime-reveal-warm'), 'tiltAside should schedule chime-reveal-warm');
+  const dings = plan.events.filter(e => e.id === 'emphasis/ding-metric');
+  assert.equal(dings.length, 4, `expected 4 ding-metric cues (3 enum items + 1 spotlight), got ${dings.length}`);
+  assert.ok(!plan.events.some(e => e.sceneId === 'S02' && e.id === 'transition/air-swish-velvet'),
+    'immediate enum item at scene start should suppress redundant velvet whoosh');
+  assert.ok(!plan.events.some(e => e.sceneId === 'S04' && e.id === 'transition/soft-whoosh-short'),
+    'immediate clipAnnotation at scene start should suppress redundant splitStage whoosh');
+});

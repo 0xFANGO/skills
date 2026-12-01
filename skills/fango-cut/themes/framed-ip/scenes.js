@@ -464,6 +464,14 @@ function renderCornerChars(scene, t, ctx = {}) {
   `;
 }
 
+function topHeadlineFontSize(text) {
+  const plain = String(text || '').replace(/<[^>]+>/g, '');
+  let w = 0;
+  for (const ch of plain) w += ch.charCodeAt(0) < 128 ? 0.56 : 1.0;
+  if (w <= 8.4) return 96;
+  return Math.max(64, Math.round((96 * 8.4) / w));
+}
+
 function renderFramePullback(scene, t, ctx = {}) {
   const W = ctx.canvas?.width || 1080;
   const H = ctx.canvas?.height || 1920;
@@ -488,7 +496,7 @@ function renderFramePullback(scene, t, ctx = {}) {
         <rect x="${wx.toFixed(1)}" y="${wy.toFixed(1)}" width="${ww.toFixed(1)}" height="${wh.toFixed(1)}" rx="${wr.toFixed(1)}"
           fill="none" stroke="rgba(255,246,226,0.22)" stroke-width="3.5" />
       </svg>
-      ${headText ? `<div class="fip-top-headline fip-blue-stroke" style="opacity:${headP};transform:translateY(${(1 - headP) * 16}px)">${rich(headText)}</div>` : ''}
+      ${headText ? `<div class="fip-top-headline fip-blue-stroke" style="font-size:${topHeadlineFontSize(headText)}px;opacity:${headP};transform:translateY(${(1 - headP) * 16}px)">${rich(headText)}</div>` : ''}
       ${bottomText ? `
         <div class="fip-bottom-pill-wrap" style="opacity:${headP}">
           <div class="fip-dark-gold-pill" data-qa-bg="#1A1812" style="font-size:68px;padding:16px 46px">${rich(bottomText)}</div>
@@ -516,7 +524,7 @@ function renderTiltAside(scene, t, ctx = {}) {
         <path fill="url(#fipGradTilt)" fill-rule="evenodd" d="M 0 0 H ${W} V ${H} H 0 Z ${hole}" />
         <path fill="none" stroke="rgba(255,246,226,0.24)" stroke-width="3.5" d="${hole}" />
       </svg>
-      ${topText ? `<div class="fip-top-headline fip-blue-stroke" style="opacity:${clamp(p)}">${rich(topText)}</div>` : ''}
+      ${topText ? `<div class="fip-top-headline fip-blue-stroke" style="font-size:${topHeadlineFontSize(topText)}px;opacity:${clamp(p)}">${rich(topText)}</div>` : ''}
       ${bottomText ? `
         <div class="fip-tilt-pill-wrap" style="opacity:${clamp(pillP)};transform:rotate(1.2deg) scale(${0.86 + 0.14 * pillP})">
           <div class="fip-dark-gold-pill" data-qa-bg="#1A1812" style="font-size:80px;padding:18px 52px">${rich(bottomText)}</div>
@@ -655,7 +663,7 @@ function renderClipAnnotations(annotations, t, scene) {
       const align = ann.align === 'left' ? '0%' : (ann.align === 'right' ? '-100%' : '-50%');
       return `
         <div class="fip-clip-callout ${tone}" data-qa="card" data-qa-bg="#FFFDF8" style="left:${left};top:${top};opacity:${op.toFixed(3)};transform:translate(${align}, -50%) scale(${sc})">
-          ${esc(ann.label || '')}
+          ${esc(ann.label || ann.text || '')}
         </div>
       `;
     }
@@ -668,11 +676,24 @@ function renderSplitStage(scene, t, ctx = {}) {
   const { upper, hasClip, hasHeader } = geo;
   const posStyle = `left:${upper.x}px;top:${upper.y}px;width:${upper.w}px;height:${upper.h}px;border-radius:${upper.radius || 34}px`;
 
-  if (hasClip) {
+  const isAnnotatedStill = !hasClip && Boolean(scene.image)
+    && (scene.ratio === 'screen-heavy' || scene.windowChrome === true || (Array.isArray(scene.clipAnnotations) && scene.clipAnnotations.length > 0));
+
+  if (hasClip || isAnnotatedStill) {
     const annHtml = renderClipAnnotations(scene.clipAnnotations, t, scene);
+    const pIn = isAnnotatedStill ? easeOutCubic(prog(t, scene.from, 0.22)) : 1;
+    const pOut = isAnnotatedStill ? clamp((scene.to - t) / 0.16, 0, 1) : 1;
+    const alpha = Math.min(pIn, pOut);
+    const animStyle = isAnnotatedStill
+      ? `;opacity:${alpha.toFixed(3)};transform:translateY(${((1 - pIn) * -12).toFixed(1)}px)`
+      : '';
+    const showBar = isAnnotatedStill ? (scene.windowChrome !== false) : hasHeader;
+    const stageMedia = isAnnotatedStill
+      ? `<img class="fip-split-still-img" src="${esc(scene.image)}" alt="" />`
+      : '';
     return `
-      <div class="fip-split-upper is-clip" style="${posStyle}">
-        ${hasHeader ? `
+      <div class="fip-split-upper ${hasClip ? 'is-clip' : 'is-still-stage'}" style="${posStyle}${animStyle}">
+        ${showBar ? `
           <div class="fip-split-clip-bar" data-qa="card" data-qa-bg="#FFFDF8">
             <div class="fip-split-clip-left">
               <span class="fip-split-dots"><i></i><i></i><i></i></span>
@@ -681,7 +702,7 @@ function renderSplitStage(scene, t, ctx = {}) {
             ${scene.badge ? `<span class="fip-split-badge">${esc(scene.badge)}</span>` : ''}
           </div>
         ` : ''}
-        <div class="fip-split-clip-stage">${annHtml}</div>
+        <div class="fip-split-clip-stage">${stageMedia}${annHtml}</div>
       </div>
     `;
   }
@@ -771,7 +792,8 @@ function renderGridFlow(scene, t) {
 function renderGridStack(scene, t) {
   const items = scene.items || [];
   const cardsHtml = items.map((it, i) => {
-    const p = easeOutCubic(prog(t, scene.from + 0.18 + i * 0.28, 0.26));
+    const itemAt = typeof it.at === 'number' ? it.at : (scene.from + 0.18 + i * 0.28);
+    const p = easeOutCubic(prog(t, itemAt, 0.28));
     return `
       <div class="wg-stack-card" data-qa="card" data-qa-bg="#FFFDF9" style="opacity:${p}">
         <div>${miniIconSvg(it.icon || 'window', 58)}</div>

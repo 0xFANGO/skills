@@ -44,7 +44,7 @@ export const ALLOWED_LICENSES = new Set([
 export const BLOCKED_LICENSE_RE = /(cc-by-nc|non-?commercial|remarc|apple\s*sla|research-only|wavcaps)/i;
 
 const VALID_SFX_DENSITIES = new Set(['normal', 'minimal', 'off']);
-const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'landscape-screencast', 'off']);
+const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'broadcast-chime', 'landscape-screencast', 'off']);
 
 const DEFAULT_MOOD_PRESETS = {
   workflow: 'focus-tech/lofi-rhodes-boombap-86bpm',
@@ -177,7 +177,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
   const defaultPack = defaultPackForTheme(themeJson, orientation);
   const sfxPack = (sfxDisabled || merged.sfxPack === false) ? 'off' : (merged.sfxPack ?? defaultPack);
   if (!VALID_SFX_PACKS.has(sfxPack)) {
-    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|landscape-screencast|off)`);
+    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|broadcast-chime|landscape-screencast|off)`);
   }
 
   const targetLufs = Number(merged.targetLufs ?? (horiz ? -16 : -14));
@@ -272,7 +272,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
       sfxMasterGainDb: Number.isFinite(Number(merged.sfxMasterGainDb)) ? Number(merged.sfxMasterGainDb) : 0,
       maxAutoSfxPerMin: Number.isFinite(Number(merged.maxAutoSfxPerMin))
         ? Number(merged.maxAutoSfxPerMin)
-        : (sfxPack === 'framed-editorial' ? 5 : 16),
+        : (sfxPack === 'framed-editorial' ? 5 : (sfxPack === 'broadcast-chime' ? 14 : 16)),
       targetLufs,
       truePeakDb,
     },
@@ -358,7 +358,86 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
     const cues = sc.cues || {};
     const showFrom = typeof sc.showFrom === 'number' ? sc.showFrom : sc.from;
 
-    if (pack === 'framed-editorial') {
+    if (pack === 'broadcast-chime') {
+      // Studio talking-head SFX pack: crisp chimes on 1-2-3 enumerations & highlights, soft UI pops, silky air whooshes (zero dry paper slaps)
+      const tpl = sc.template;
+      if (tpl === 'frostedBeat') {
+        pushEv('emphasis/chime-reveal-warm', sc.from + 0.03, {
+          sceneId: scId,
+          reason: 'frostedBeat-chime',
+          priority: 6,
+          gainOffsetDb: -1.5,
+        });
+      } else if (tpl === 'cornerNote') {
+        pushEv('ui-tech/ui-pop-warm', sc.from + 0.06, {
+          sceneId: scId,
+          reason: 'cornerNote-pop',
+          priority: 4,
+          gainOffsetDb: -2.0,
+        });
+      } else if (tpl === 'framePullback' || tpl === 'tiltAside') {
+        pushEv('emphasis/chime-reveal-warm', sc.from + 0.04, {
+          sceneId: scId,
+          reason: `${tpl}-chime`,
+          priority: 5,
+          gainOffsetDb: -1.5,
+        });
+      } else if (tpl === 'splitStage') {
+        const firstAnnAt = Array.isArray(sc.clipAnnotations)
+          ? Math.min(...sc.clipAnnotations.map(a => (typeof a?.from === 'number' ? a.from : Infinity)))
+          : Infinity;
+        if (!(firstAnnAt - sc.from < 0.35)) {
+          pushEv('transition/soft-whoosh-short', sc.from, {
+            sceneId: scId,
+            reason: 'splitStage-whoosh',
+            priority: 3,
+            gainOffsetDb: -2.5,
+          });
+        }
+        if (Array.isArray(sc.clipAnnotations)) {
+          for (let ai = 0; ai < sc.clipAnnotations.length; ai++) {
+            const ann = sc.clipAnnotations[ai];
+            const annAt = typeof ann?.from === 'number' ? ann.from : null;
+            if (annAt === null) continue;
+            const sfxId = ann.type === 'callout' ? 'ui-tech/ui-pop-warm' : 'emphasis/ding-metric';
+            pushEv(sfxId, annAt, {
+              sceneId: scId,
+              reason: `clipAnnotation-${ann.type || 'mark'}`,
+              priority: 5,
+              gainOffsetDb: ann.type === 'callout' ? -2.5 : -3.5,
+            });
+          }
+        }
+      } else if (sc.mode === 'broll-full') {
+        const firstItemAt = Array.isArray(sc.items)
+          ? Math.min(...sc.items.map(it => (typeof it?.at === 'number' ? it.at : Infinity)))
+          : Infinity;
+        if (!(firstItemAt - sc.from < 0.45)) {
+          pushEv('transition/air-swish-velvet', sc.from, {
+            sceneId: scId,
+            reason: 'broll-velvet-in',
+            priority: 3,
+            gainOffsetDb: -2.5,
+          });
+        }
+        if (Array.isArray(sc.items)) {
+          for (let ii = 0; ii < sc.items.length; ii++) {
+            const it = sc.items[ii];
+            const itAt = typeof it?.at === 'number' ? it.at : null;
+            if (itAt === null) continue;
+            pushEv('emphasis/ding-metric', itAt, {
+              sceneId: scId,
+              reason: `enum-item-${ii + 1}`,
+              priority: 5,
+              gainOffsetDb: -3.5,
+            });
+          }
+        }
+      }
+      for (const t of [...asTimes(cues.revealAt), ...asTimes(cues.goodAt)]) {
+        pushEv('emphasis/ding-metric', t, { sceneId: scId, reason: 'cues.reveal', priority: 5, gainOffsetDb: -3.0 });
+      }
+    } else if (pack === 'framed-editorial') {
       // Pro-creator restraint: organic tactile foley & felt-piano accents only at meaningful visual turns
       const tpl = sc.template;
       if (tpl === 'frostedBeat') {

@@ -22,6 +22,7 @@ From a unedited recording to a finished episode in one declarative pass:
 
 - **Portrait framing & studio bezel**: Apple Vision golden-ratio face reframing and portrait segmentation replace cluttered room backgrounds with warm studio bokeh, framed inside a high-contrast editorial bezel with 8 curated palettes (`Y1`–`Y8`) and a customizable progress bar. Built-in selective beauty skips double-smoothing when source footage is already camera-retouched (`--no-beauty`).
 - **Pacing & 9 declarative layout beats**: automatic silence/breath tightening paired with semantic beat templates (`cornerNote`, `cornerChars`, `tiltAside`, `splitStage`, `splitWipe`, `frostedBeat`, `circleAvatar`, `framePullback`, `irisSignoff`) plus clean diagram cards (`gridFlow`, `gridStack`, `gridNote`) that stay strictly inside mobile platform safe areas.
+- **Portrait talking-head + live desktop screencast (`splitStage`)**: embed external desktop screen recordings in the upper window (`ratio: "screen-heavy"`) above the live speaker, with smooth pan/zoom (`clip.crop` → `cropTo`), playback speed control, soft-blur privacy redactions, and word-timed overlay choreography (`clipAnnotations`: `scanRow`, `spotlight`, `callout`).
 - **Word-timed custom subtitles**: local `whisper.cpp` word alignment, semantic line breaks, and automatic collision avoidance around cards and overlays.
 - **Mouth-noise cleanup & editorial audio mix**: DSP room-tone replacement for lip-smacks/swallows, vocal-pocket EQ, sidechain BGM ducking, and two-pass EBU R128 loudness normalization (`-14 LUFS` portrait).
 

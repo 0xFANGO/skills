@@ -1295,7 +1295,7 @@ html, body {
 }
 
 .fip-cm-scene.is-horiz .fip-cm-wb-msg-text {
-  font-size: 23px;
+  font-size: 26px;
 }
 
 .fip-cm-wb-dots {
@@ -1861,4 +1861,189 @@ html, body {
   font-size: 54px;
   font-weight: 800;
   line-height: 1;
+}
+
+/* 8b. splitStage Live Screencast Clip Mode & Timed Annotations */
+.fip-split-upper.is-clip {
+  background: transparent;
+  padding: 0;
+  gap: 0;
+  border: 2.5px solid rgba(26, 36, 51, 0.22);
+  box-shadow: 0 14px 34px rgba(26, 36, 51, 0.14);
+}
+
+.fip-split-clip-bar {
+  height: 62px;
+  padding: 0 22px;
+  background: #FFFDF8;
+  border-bottom: 2px solid rgba(26, 36, 51, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.fip-split-clip-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fip-split-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.fip-split-dots i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.fip-split-dots i:nth-child(1) { background: #E45222; }
+.fip-split-dots i:nth-child(2) { background: #F4B22E; }
+.fip-split-dots i:nth-child(3) { background: #38A169; }
+
+.fip-split-upper.is-clip .fip-split-title {
+  font-size: 32px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fip-split-upper.is-clip .fip-split-badge {
+  font-size: 26px;
+  padding: 4px 16px;
+}
+
+.fip-split-clip-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.fip-clip-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-left: 6px solid #2B5EA8;
+  background: rgba(43, 94, 168, 0.16);
+  box-shadow: inset 0 1px 0 rgba(43, 94, 168, 0.35), inset 0 -1px 0 rgba(43, 94, 168, 0.35);
+  pointer-events: none;
+}
+.fip-clip-scan.tone-accent {
+  border-left-color: #E45222;
+  background: rgba(228, 82, 34, 0.16);
+  box-shadow: inset 0 1px 0 rgba(228, 82, 34, 0.38), inset 0 -1px 0 rgba(228, 82, 34, 0.38);
+}
+.fip-clip-scan.tone-ink {
+  border-left-color: #1A2433;
+  background: rgba(26, 36, 51, 0.13);
+}
+
+.fip-clip-scan-tag {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #2B5EA8;
+  color: #FFFDF8;
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: 2px solid #1A2433;
+  box-shadow: 3px 3px 0 rgba(26, 36, 51, 0.22);
+  white-space: nowrap;
+}
+.fip-clip-scan.tone-accent .fip-clip-scan-tag { background: #B6370D; }
+.fip-clip-scan.tone-ink .fip-clip-scan-tag { background: #1A2433; }
+
+.fip-clip-spot {
+  position: absolute;
+  border: 3.5px solid #E45222;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1400px rgba(19, 41, 73, 0.20), 0 0 0 2px rgba(255, 253, 248, 0.85);
+  pointer-events: none;
+}
+.fip-clip-spot.tone-cobalt { border-color: #2B5EA8; }
+.fip-clip-spot.tone-ink { border-color: #1A2433; }
+
+.fip-clip-spot-tag {
+  position: absolute;
+  left: 0;
+  top: -54px;
+  background: #B6370D;
+  color: #FFFDF8;
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  padding: 5px 16px;
+  border-radius: 10px;
+  border: 2px solid #1A2433;
+  box-shadow: 3px 3px 0 rgba(26, 36, 51, 0.24);
+  white-space: nowrap;
+}
+.fip-clip-spot.tone-cobalt .fip-clip-spot-tag { background: #2B5EA8; }
+.fip-clip-spot.tone-ink .fip-clip-spot-tag { background: #1A2433; }
+.fip-clip-spot-tag.pos-below { top: auto; bottom: -54px; }
+
+.fip-clip-callout {
+  position: absolute;
+  transform-origin: center center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFDF8;
+  color: #1A2433;
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  padding: 7px 18px;
+  border-radius: 99px;
+  border: 2.5px solid #1A2433;
+  box-shadow: 4px 4px 0 rgba(26, 36, 51, 0.22);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fip-clip-callout.tone-cobalt { background: #2B5EA8; color: #FFFDF8; }
+.fip-clip-callout.tone-accent { background: #B6370D; color: #FFFDF8; }
+.fip-clip-callout.tone-ink { background: #1A2433; color: #FFFDF8; }
+.fip-clip-callout.tone-gold { background: #F4B22E; color: #1A2433; }
+
+/* Portrait visualFlow layout polish */
+.fip-vf-stage.is-portrait {
+  justify-content: flex-start;
+  padding: 235px 44px 390px;
+}
+.fip-vf-stage.is-portrait .fip-vf-row {
+  gap: 12px;
+}
+.fip-vf-stage.is-portrait .fip-vf-chap {
+  top: 126px;
+  left: 56px;
+}
+.fip-vf-stage.is-portrait .fip-ls-chap-tag {
+  font-size: 26px;
+  padding: 6px 16px;
+}
+.fip-vf-stage.is-portrait .fip-ls-chap-title {
+  font-size: 28px;
+}
+.fip-vf-stage.is-portrait .fip-vf-num {
+  font-size: 26px;
+  min-width: 42px;
+  height: 42px;
+}
+.fip-vf-stage.is-portrait .fip-vf-conn {
+  margin-bottom: 0;
+}
+.fip-vf-stage.is-portrait .fip-vf-conn svg {
+  transform: rotate(90deg);
 }

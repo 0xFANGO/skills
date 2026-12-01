@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openingReview, requireOpeningApproval } from './opening-qa.mjs';
 
-import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts } from './compose.mjs';
+import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts, resolveSplitStageGeometry, interpolateClipCrop, buildPortraitClipFilterParts } from './compose.mjs';
 
 const opening = {
   titlePlate: { episode: 'EP05', title: '怎样退回改动前的版本？' },
@@ -1320,4 +1320,144 @@ test('validateEpisode warns when zoomed focus.crop overlaps cameraPip.source', (
   }, { width: 3024, height: 1964, duration: 10 });
   assert.equal(val.errors.length, 0);
   assert.ok(val.warnings.some(w => w.includes('overlaps cameraPip.source')), 'expected cameraPip overlap warning');
+});
+
+
+test('resolveSplitStageGeometry supports balanced and screen-heavy portrait ratios', () => {
+  const pack = loadTheme('framed-ip');
+  const layout = pack.theme.orientations.portrait.layout;
+  const bal = resolveSplitStageGeometry({ template: 'splitStage', clip: { src: 'screen.mov' } }, layout);
+  assert.equal(bal.ratio, 'balanced');
+  assert.equal(bal.upper.w, 912);
+  assert.equal(bal.mediaRect.w, 912);
+  assert.equal(bal.mediaRect.h, 550 - 62);
+  assert.equal(bal.lower.h, 614);
+
+  const heavy = resolveSplitStageGeometry({ template: 'splitStage', ratio: 'screen-heavy', clip: { src: 'screen.mov' } }, layout);
+  assert.equal(heavy.ratio, 'screen-heavy');
+  assert.equal(heavy.upper.w, 1008);
+  assert.equal(heavy.mediaRect.w, 1008);
+  assert.equal(heavy.mediaRect.h, 664 - 62);
+  assert.equal(heavy.lower.h, 510);
+});
+
+test('interpolateClipCrop eases smoothly and clamps to clip bounds', () => {
+  const clip = { src: 'screen.mov', crop: [100, 200, 1200, 800], cropTo: [400, 500, 800, 500] };
+  const start = interpolateClipCrop(clip, 0, 3024, 1964);
+  const mid = interpolateClipCrop(clip, 0.5, 3024, 1964);
+  const end = interpolateClipCrop(clip, 1, 3024, 1964);
+  assert.deepEqual(start, { x: 100, y: 200, w: 1200, h: 800 });
+  assert.deepEqual(mid, { x: 250, y: 350, w: 1000, h: 650 });
+  assert.deepEqual(end, { x: 400, y: 500, w: 800, h: 500 });
+});
+
+test('buildPortraitClipFilterParts generates pan, zoom+pan, and redaction chains', () => {
+  const panParts = buildPortraitClipFilterParts({
+    inLabel: '2:v',
+    outLabel: 'clip_out',
+    clip: { src: 'screen.mov', from: 3, to: 10, speed: 1.2, crop: [1400, 100, 1500, 900], cropTo: [1400, 400, 1500, 900] },
+    clipW: 3024,
+    clipH: 1964,
+    segDur: 6,
+    fps: 30,
+    destW: 1008,
+    destH: 602,
+    idPrefix: 'tpan_',
+  });
+  assert.ok(panParts.some(p => p.includes("crop=w=1500:h=900:x='") && p.includes('scale=1008:602')), 'expected pure pan crop+scale');
+
+  const zoomParts = buildPortraitClipFilterParts({
+    inLabel: '2:v',
+    outLabel: 'clip_out',
+    clip: {
+      src: 'screen.mov',
+      from: 1,
+      to: 5,
+      crop: [600, 400, 1600, 960],
+      cropTo: [800, 600, 1000, 600],
+      redactions: [{ x: 0.05, y: 0.7, w: 0.4, h: 0.15, style: 'soft-blur' }],
+    },
+    clipW: 3024,
+    clipH: 1964,
+    segDur: 4,
+    fps: 30,
+    destW: 1008,
+    destH: 602,
+    idPrefix: 'tzoom_',
+  });
+  assert.ok(zoomParts.some(p => p.includes('eval=frame') && p.includes('crop=w=1008:h=602')), 'expected dynamic scale+crop');
+  assert.ok(zoomParts.some(p => p.includes('gblur=sigma=')), 'expected feathered soft-blur redaction');
+});
+
+test('portrait splitStage clip renders transparent viewport, bezel hole, and timed annotations', async () => {
+  const pack = loadTheme('framed-ip');
+  const { renderSceneHtml, renderFrameChromeHtml } = await import('../themes/framed-ip/scenes.js');
+  const scene = {
+    id: 'SC1',
+    from: 10,
+    to: 18,
+    mode: 'speaker',
+    template: 'splitStage',
+    ratio: 'screen-heavy',
+    title: 'DeepSeek Harness',
+    badge: 'Live',
+    clip: { src: 'screen.mov', from: 3, to: 11 },
+    clipAnnotations: [
+      { type: 'scanRow', y: 0.25, h: 0.1, from: 11, to: 14, label: 'Step 1', tone: 'cobalt' },
+      { type: 'spotlight', x: 0.1, y: 0.4, w: 0.6, h: 0.25, from: 13, to: 17, label: 'Blocked', tone: 'accent' },
+      { type: 'callout', x: 0.5, y: 0.8, from: 12, to: 16, label: 'Notice', tone: 'gold' },
+    ],
+  };
+  const ctx = {
+    orientation: 'portrait',
+    canvas: { width: 1080, height: 1920 },
+    layout: pack.theme.orientations.portrait.layout,
+    theme: pack.theme,
+    episode: { palette: 'F4', title: 'Demo' },
+    duration: 30,
+  };
+  const chrome = renderFrameChromeHtml(scene, 13.5, ctx);
+  assert.match(chrome, /x="36" y="128" width="1008" height="664"/, 'chrome bezel mask must cut out upper clip viewport');
+  const html = renderSceneHtml(scene, 13.5, ctx);
+  assert.match(html, /fip-split-upper is-clip/);
+  assert.match(html, /fip-clip-scan/);
+  assert.match(html, /fip-clip-spot/);
+  assert.match(html, /fip-clip-callout/);
+});
+
+test('validateEpisode validates splitStage ratio, clip, and clipAnnotations', () => {
+  const bad = validateEpisode({
+    orientation: 'portrait',
+    video: 'talk.mp4',
+    sticker: false,
+    avatar: false,
+    scenes: [
+      {
+        id: 'S1', from: 0, to: 5, mode: 'speaker', template: 'splitStage',
+        ratio: 'wide',
+        clip: { src: '' },
+        clipAnnotations: [{ type: 'unknown' }],
+      },
+    ],
+  }, { width: 1080, height: 1920, duration: 10 });
+  assert.ok(bad.errors.some(e => e.includes('invalid splitStage ratio')));
+  assert.ok(bad.errors.some(e => e.includes('clip requires a non-empty src')));
+  assert.ok(bad.errors.some(e => e.includes('clipAnnotations[0] invalid type')));
+});
+
+test('portrait splitStage fallback biases crop upward for head framing and visualFlow clears stickers', async () => {
+  const { resolvePortraitScenePlacement } = await import('./compose.mjs');
+  const { subtitleYRatioForCue } = await import('./subtitles.mjs');
+  const placed = resolvePortraitScenePlacement(
+    { id: 's', from: 0, to: 5, mode: 'speaker', template: 'splitStage', ratio: 'screen-heavy' },
+    { srcW: 1080, srcH: 1920, outW: 1080, outH: 1920, layout: {}, isFramedIp: true, autoReframe: false },
+  );
+  // Center crop would place y at (1920 - 604) / 2 = 658; upper-third bias places y around 447
+  assert.ok(placed.crop.y < 520, `expected upper-third speaker y < 520, got ${placed.crop.y}`);
+  const vfY = subtitleYRatioForCue(
+    [{ id: 'vf', from: 10, to: 20, mode: 'broll-full', template: 'visualFlow' }],
+    { start: 12, end: 14, text: '测试' },
+    0.635,
+  );
+  assert.ok(vfY >= 0.78, `expected visualFlow portrait subtitle yRatio >= 0.78, got ${vfY}`);
 });

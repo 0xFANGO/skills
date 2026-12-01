@@ -268,6 +268,33 @@ function getCrayonStripUrls(pal, trackW = 980, trackH = 54) {
   return urls;
 }
 
+
+function resolveSplitStageGeo(scene, ctx = {}) {
+  const isHeavy = scene?.ratio === 'screen-heavy';
+  const spec = isHeavy
+    ? (ctx.layout?.splitStageScreenHeavy || {
+        upper: { x: 36, y: 128, w: 1008, h: 664, radius: 28 },
+        lower: { x: 84, y: 814, w: 912, h: 510, radius: 32 },
+        headerH: 62,
+      })
+    : {
+        upper: ctx.layout?.splitStage?.upper || { x: 84, y: 136, w: 912, h: 550, radius: 34 },
+        lower: ctx.layout?.splitStage?.lower || { x: 84, y: 710, w: 912, h: 614, radius: 34 },
+        headerH: 62,
+      };
+  const hasClip = Boolean(scene?.clip && typeof scene.clip === 'object' && scene.clip.src);
+  const hasHeader = hasClip ? (scene.windowChrome !== false) : Boolean(scene?.title || scene?.badge);
+  const headerH = hasHeader ? (spec.headerH || 62) : 0;
+  const mediaRect = {
+    x: spec.upper.x,
+    y: spec.upper.y + headerH,
+    w: spec.upper.w,
+    h: spec.upper.h - headerH,
+    radius: spec.upper.radius || 28,
+  };
+  return { ratio: isHeavy ? 'screen-heavy' : 'balanced', upper: spec.upper, lower: spec.lower, mediaRect, hasClip, hasHeader, headerH };
+}
+
 export function renderFrameChromeHtml(scene, t, ctx = {}) {
   if (ctx.orientation === 'landscape' || ctx.orientation === 'standard') return '';
   if (ctx.episode?.frameChrome === false) return '';
@@ -279,11 +306,14 @@ export function renderFrameChromeHtml(scene, t, ctx = {}) {
   const H = ctx.canvas?.height || 1920;
   const pal = resolvePalette(scene?.palette || ctx.episode?.palette, ctx.theme);
   const isSplitStage = scene?.template === 'splitStage';
+  const splitGeo = isSplitStage ? resolveSplitStageGeo(scene, ctx) : null;
   const win = isSplitStage
-    ? (ctx.layout?.splitStage?.lower || { x: 84, y: 710, w: 912, h: 614, radius: 34 })
+    ? splitGeo.lower
     : (ctx.layout?.framedWindow || { x: 84, y: 136, w: 912, h: 1188, radius: 36 });
+  const upperHole = (isSplitStage && splitGeo.hasClip) ? splitGeo.upper : null;
 
-  const holePath = roundedRectSubpath(win.x, win.y, win.w, win.h, win.radius || 36);
+  const holePath = roundedRectSubpath(win.x, win.y, win.w, win.h, win.radius || 36)
+    + (upperHole ? (' ' + roundedRectSubpath(upperHole.x, upperHole.y, upperHole.w, upperHole.h, upperHole.radius || 28)) : '');
   const dur = Math.max(0.2, Number(ctx.duration || 1));
   const progress = clamp(t / dur, 0.025, 1.0);
   const trackW = Math.max(240, Math.round(win.w - 32));
@@ -310,6 +340,7 @@ export function renderFrameChromeHtml(scene, t, ctx = {}) {
           <mask id="${bezelMaskId}">
             <rect width="${W}" height="${H}" fill="#FFF" />
             <rect x="${win.x}" y="${win.y}" width="${win.w}" height="${win.h}" rx="${win.radius || 36}" fill="#000" />
+            ${upperHole ? `<rect x="${upperHole.x}" y="${upperHole.y}" width="${upperHole.w}" height="${upperHole.h}" rx="${upperHole.radius || 28}" fill="#000" />` : ''}
           </mask>
         </defs>
         <path fill="${pal.bg}" fill-rule="evenodd" d="M 0 0 H ${W} V ${H} H 0 Z ${holePath}" />
@@ -579,7 +610,82 @@ function renderSplitWipe(scene, t, ctx = {}) {
   `;
 }
 
-function renderSplitStage(scene, t) {
+function renderClipAnnotations(annotations, t, scene) {
+  if (!Array.isArray(annotations) || !annotations.length) return '';
+  return annotations.map(ann => {
+    if (!ann || typeof ann !== 'object') return '';
+    const aFrom = typeof ann.from === 'number' ? ann.from : scene.from;
+    const aTo = typeof ann.to === 'number' ? ann.to : scene.to;
+    if (t < aFrom - 0.01 || t > aTo + 0.01) return '';
+    const pIn = easeOutCubic(prog(t, aFrom, 0.22));
+    const pOut = clamp((aTo - t) / 0.18, 0, 1);
+    const op = Math.min(pIn, pOut);
+    if (op <= 0.005) return '';
+    const tone = ann.tone ? `tone-${esc(ann.tone)}` : 'tone-cobalt';
+    const pct = (v) => (Number(v) <= 1 ? `${(Number(v) * 100).toFixed(2)}%` : `${Math.round(Number(v))}px`);
+
+    if (ann.type === 'scanRow') {
+      const top = pct(ann.y ?? 0.3);
+      const height = pct(ann.h ?? 0.1);
+      const dx = ((1 - pIn) * -20).toFixed(1);
+      return `
+        <div class="fip-clip-scan ${tone}" style="top:${top};height:${height};opacity:${op.toFixed(3)};transform:translateX(${dx}px)">
+          ${ann.label ? `<span class="fip-clip-scan-tag" data-qa="card" data-qa-bg="#2B5EA8">${esc(ann.label)}</span>` : ''}
+        </div>
+      `;
+    }
+    if (ann.type === 'spotlight') {
+      const left = pct(ann.x ?? 0.1);
+      const top = pct(ann.y ?? 0.2);
+      const width = pct(ann.w ?? 0.5);
+      const height = pct(ann.h ?? 0.2);
+      const posBelow = (Number(ann.y ?? 0.2) < 0.16) || ann.labelPos === 'below';
+      const sc = (0.94 + 0.06 * pIn).toFixed(3);
+      return `
+        <div class="fip-clip-spot ${tone}" style="left:${left};top:${top};width:${width};height:${height};opacity:${op.toFixed(3)};transform:scale(${sc})">
+          ${ann.label ? `<span class="fip-clip-spot-tag${posBelow ? ' pos-below' : ''}" data-qa="card" data-qa-bg="#B6370D">${esc(ann.label)}</span>` : ''}
+        </div>
+      `;
+    }
+    if (ann.type === 'callout') {
+      const left = pct(ann.x ?? 0.5);
+      const top = pct(ann.y ?? 0.5);
+      const sp = easeOutBack(prog(t, aFrom, 0.28));
+      const sc = (0.76 + 0.24 * sp).toFixed(3);
+      const align = ann.align === 'left' ? '0%' : (ann.align === 'right' ? '-100%' : '-50%');
+      return `
+        <div class="fip-clip-callout ${tone}" data-qa="card" data-qa-bg="#FFFDF8" style="left:${left};top:${top};opacity:${op.toFixed(3)};transform:translate(${align}, -50%) scale(${sc})">
+          ${esc(ann.label || '')}
+        </div>
+      `;
+    }
+    return '';
+  }).join('');
+}
+
+function renderSplitStage(scene, t, ctx = {}) {
+  const geo = resolveSplitStageGeo(scene, ctx);
+  const { upper, hasClip, hasHeader } = geo;
+  const posStyle = `left:${upper.x}px;top:${upper.y}px;width:${upper.w}px;height:${upper.h}px;border-radius:${upper.radius || 34}px`;
+
+  if (hasClip) {
+    const annHtml = renderClipAnnotations(scene.clipAnnotations, t, scene);
+    return `
+      <div class="fip-split-upper is-clip" style="${posStyle}">
+        ${hasHeader ? `
+          <div class="fip-split-clip-bar" data-qa="card" data-qa-bg="#FFFDF8">
+            <div class="fip-split-clip-left">
+              <span class="fip-split-dots"><i></i><i></i><i></i></span>
+              ${scene.title ? `<div class="fip-split-title">${rich(scene.title)}</div>` : ''}
+            </div>
+            ${scene.badge ? `<span class="fip-split-badge">${esc(scene.badge)}</span>` : ''}
+          </div>
+        ` : ''}
+        <div class="fip-split-clip-stage">${annHtml}</div>
+      </div>
+    `;
+  }
+
   const pIn = easeOutCubic(prog(t, scene.from, 0.22));
   const pOut = clamp((scene.to - t) / 0.16, 0, 1);
   const alpha = Math.min(pIn, pOut);
@@ -599,7 +705,7 @@ function renderSplitStage(scene, t) {
   }
 
   return `
-    <div class="fip-split-upper" data-qa="card" data-qa-bg="#FFFDF9" style="opacity:${alpha};transform:translateY(${(1 - pIn) * -18}px)">
+    <div class="fip-split-upper" data-qa="card" data-qa-bg="#FFFDF9" style="${posStyle};opacity:${alpha};transform:translateY(${(1 - pIn) * -18}px)">
       ${(scene.title || scene.badge) ? `
         <div class="fip-split-head">
           ${scene.title ? `<div class="fip-split-title">${rich(scene.title)}</div>` : '<span></span>'}

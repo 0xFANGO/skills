@@ -386,6 +386,52 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
       }
     }
 
+    if (sc.ratio !== undefined && sc.ratio !== 'balanced' && sc.ratio !== 'screen-heavy') {
+      errors.push(`${tag}: invalid splitStage ratio "${sc.ratio}" (expected balanced|screen-heavy)`);
+    }
+    if (sc.clip !== undefined) {
+      if (!sc.clip || typeof sc.clip !== 'object' || typeof sc.clip.src !== 'string' || !sc.clip.src.trim()) {
+        errors.push(`${tag}: clip requires a non-empty src path`);
+      } else {
+        if (epDir) {
+          const clipPath = resolveRel(epDir, sc.clip.src);
+          if (!clipPath || !existsSync(clipPath)) {
+            errors.push(`${tag}: clip.src not found (${sc.clip.src})`);
+          }
+        }
+        if (sc.clip.from !== undefined && (typeof sc.clip.from !== 'number' || sc.clip.from < 0)) {
+          errors.push(`${tag}: clip.from must be a non-negative number`);
+        }
+        if (sc.clip.to !== undefined && (typeof sc.clip.to !== 'number' || sc.clip.to <= (sc.clip.from || 0))) {
+          errors.push(`${tag}: clip.to must be greater than clip.from`);
+        }
+        if (sc.clip.speed !== undefined && (typeof sc.clip.speed !== 'number' || sc.clip.speed <= 0)) {
+          errors.push(`${tag}: clip.speed must be a positive number`);
+        }
+        for (const ck of ['crop', 'cropTo']) {
+          if (sc.clip[ck] !== undefined) {
+            const c = sc.clip[ck];
+            if (!Array.isArray(c) || c.length < 4 || !c.slice(0, 4).every(v => typeof v === 'number' && Number.isFinite(v)) || c[2] <= 0 || c[3] <= 0) {
+              errors.push(`${tag}: clip.${ck} must be [x, y, w, h] with positive w and h`);
+            }
+          }
+        }
+      }
+    }
+    if (sc.clipAnnotations !== undefined) {
+      if (!Array.isArray(sc.clipAnnotations)) {
+        errors.push(`${tag}: clipAnnotations must be an array`);
+      } else {
+        const VALID_ANN = new Set(['scanRow', 'spotlight', 'callout']);
+        for (let ai = 0; ai < sc.clipAnnotations.length; ai++) {
+          const ann = sc.clipAnnotations[ai];
+          if (!ann || typeof ann !== 'object' || !VALID_ANN.has(ann.type)) {
+            errors.push(`${tag}: clipAnnotations[${ai}] invalid type "${ann?.type}" (expected scanRow|spotlight|callout)`);
+          }
+        }
+      }
+    }
+
     const dur = sc.to - sc.from;
     if (sc.mode === 'speaker') speakerSec += dur;
     else if (sc.mode === 'chapter-lead') chapterLeadSec += dur;
@@ -1127,9 +1173,10 @@ export function computePortraitReframe({
   }
 
   if (!autoReframe || !faceBox || !faceBox.w || !faceBox.h) {
+    const yBias = mode === 'splitStage' ? 0.34 : 0.5;
     return {
       x: clampInt((srcW - baseW) / 2, 0, srcW - baseW),
-      y: clampInt((srcH - baseH) / 2, 0, srcH - baseH),
+      y: clampInt((srcH - baseH) * yBias, 0, srcH - baseH),
       w: baseW,
       h: baseH,
     };
@@ -1318,6 +1365,139 @@ function scaleLayoutRect(rect, outW, outH) {
   return out;
 }
 
+export function resolveSplitStageGeometry(scene, layout, outW = 1080, outH = 1920) {
+  const isHeavy = scene?.ratio === 'screen-heavy';
+  const rawUpper = isHeavy
+    ? (layout?.splitStageScreenHeavy?.upper || { x: 36, y: 128, w: 1008, h: 664, radius: 28 })
+    : (layout?.splitStage?.upper || { x: 84, y: 136, w: 912, h: 550, radius: 34 });
+  const rawLower = isHeavy
+    ? (layout?.splitStageScreenHeavy?.lower || { x: 84, y: 814, w: 912, h: 510, radius: 32 })
+    : (layout?.splitStage?.lower || { x: 84, y: 710, w: 912, h: 614, radius: 34 });
+  const rawHeaderH = isHeavy
+    ? (layout?.splitStageScreenHeavy?.headerH ?? 62)
+    : 62;
+  const upper = scaleLayoutRect(rawUpper, outW, outH);
+  const lower = scaleLayoutRect(rawLower, outW, outH);
+  const hasClip = Boolean(scene?.clip && typeof scene.clip === 'object' && scene.clip.src);
+  const hasHeader = hasClip ? (scene.windowChrome !== false) : Boolean(scene?.title || scene?.badge);
+  const headerH = hasHeader ? clampEven(Math.round(rawHeaderH * (outH / 1920)), 0, Math.max(0, upper.h - 4)) : 0;
+  const mediaRect = {
+    x: upper.x,
+    y: upper.y + headerH,
+    w: clampEven(upper.w, 2, outW),
+    h: clampEven(upper.h - headerH, 2, outH),
+    radius: upper.radius || 28,
+  };
+  return { ratio: isHeavy ? 'screen-heavy' : 'balanced', upper, lower, mediaRect, hasClip, hasHeader, headerH };
+}
+
+export function interpolateClipCrop(clip, progress, clipW, clipH) {
+  const pRaw = Math.max(0, Math.min(1, Number(progress) || 0));
+  const p = clip?.ease === 'linear' ? pRaw : (0.5 - 0.5 * Math.cos(Math.PI * pRaw));
+  const c0 = Array.isArray(clip?.crop) && clip.crop.length >= 4
+    ? clip.crop.slice(0, 4).map(Number)
+    : [0, 0, clipW, clipH];
+  const c1 = Array.isArray(clip?.cropTo) && clip.cropTo.length >= 4
+    ? clip.cropTo.slice(0, 4).map(Number)
+    : c0;
+  const lerp = (a, b) => a + (b - a) * p;
+  const w = clampEven(Math.round(lerp(c0[2], c1[2])), 2, clipW);
+  const h = clampEven(Math.round(lerp(c0[3], c1[3])), 2, clipH);
+  const x = clampInt(Math.round(lerp(c0[0], c1[0])), 0, Math.max(0, clipW - w));
+  const y = clampInt(Math.round(lerp(c0[1], c1[1])), 0, Math.max(0, clipH - h));
+  return { x, y, w, h };
+}
+
+export function buildPortraitClipFilterParts({
+  inLabel,
+  outLabel,
+  clip,
+  clipW,
+  clipH,
+  segDur,
+  fps,
+  destW,
+  destH,
+  idPrefix = 'pclip_',
+}) {
+  const speed = Math.max(0.1, Number(clip?.speed || 1));
+  const clipFrom = Math.max(0, Number(clip?.from || 0));
+  const rawSpan = Number(segDur) * speed;
+  const clipTo = typeof clip?.to === 'number' && clip.to > clipFrom
+    ? clip.to
+    : (clipFrom + rawSpan);
+  const srcDur = Math.max(1 / fps, clipTo - clipFrom);
+  const playedDur = srcDur / speed;
+  const padNeed = Math.max(0, Number(segDur) - playedDur + 0.25);
+
+  const trimClause = `trim=start=${clipFrom.toFixed(6)}:end=${clipTo.toFixed(6)},setpts=(PTS-STARTPTS)/${speed.toFixed(6)}`;
+  const padClause = padNeed > 0.01 ? `,tpad=stop_mode=clone:stop_duration=${padNeed.toFixed(3)}` : '';
+  const baseChain = `[${inLabel}]${trimClause}${padClause},fps=${fps},trim=duration=${Number(segDur).toFixed(6)},setpts=PTS-STARTPTS`;
+
+  const hasCrop = Array.isArray(clip?.crop) && clip.crop.length >= 4;
+  const hasCropTo = Array.isArray(clip?.cropTo) && clip.cropTo.length >= 4;
+  let cropScaleChain;
+
+  if (hasCrop && hasCropTo) {
+    const [x0, y0, w0, h0] = clip.crop.slice(0, 4).map(Number);
+    const [x1, y1, w1, h1] = clip.cropTo.slice(0, 4).map(Number);
+    const moved = Math.abs(x1 - x0) > 0.5 || Math.abs(y1 - y0) > 0.5 || Math.abs(w1 - w0) > 0.5 || Math.abs(h1 - h0) > 0.5;
+    if (!moved) {
+      const cw = clampEven(Math.round(w0), 2, clipW);
+      const ch = clampEven(Math.round(h0), 2, clipH);
+      const cx = clampInt(Math.round(x0), 0, Math.max(0, clipW - cw));
+      const cy = clampInt(Math.round(y0), 0, Math.max(0, clipH - ch));
+      cropScaleChain = `crop=${cw}:${ch}:${cx}:${cy},scale=${destW}:${destH}:flags=lanczos`;
+    } else {
+      const durSafe = Math.max(0.1, Number(segDur)).toFixed(4);
+      const progExpr = clip?.ease === 'linear'
+        ? `min(1,t/${durSafe})`
+        : `(0.5-0.5*cos(PI*min(1,t/${durSafe})))`;
+      const xExpr = `(${x0.toFixed(2)}+(${(x1 - x0).toFixed(2)})*${progExpr})`;
+      const yExpr = `(${y0.toFixed(2)}+(${(y1 - y0).toFixed(2)})*${progExpr})`;
+      const sameSize = Math.abs(w1 - w0) <= 1 && Math.abs(h1 - h0) <= 1;
+      if (sameSize) {
+        const cw = clampEven(Math.round(w0), 2, clipW);
+        const ch = clampEven(Math.round(h0), 2, clipH);
+        cropScaleChain = `crop=w=${cw}:h=${ch}:x='${xExpr}':y='${yExpr}',scale=${destW}:${destH}:flags=lanczos`;
+      } else {
+        const wExpr = `(${w0.toFixed(2)}+(${(w1 - w0).toFixed(2)})*${progExpr})`;
+        const hExpr = `(${h0.toFixed(2)}+(${(h1 - h0).toFixed(2)})*${progExpr})`;
+        cropScaleChain = `scale=w='trunc(${clipW}*${destW}/(${wExpr})/2)*2':h='trunc(${clipH}*${destH}/(${hExpr})/2)*2':eval=frame:flags=lanczos,crop=w=${destW}:h=${destH}:x='min(iw-${destW},max(0,(${xExpr})*iw/${clipW}))':y='min(ih-${destH},max(0,(${yExpr})*ih/${clipH}))'`;
+      }
+    }
+  } else if (hasCrop) {
+    const [x0, y0, w0, h0] = clip.crop.slice(0, 4).map(Number);
+    const cw = clampEven(Math.round(w0), 2, clipW);
+    const ch = clampEven(Math.round(h0), 2, clipH);
+    const cx = clampInt(Math.round(x0), 0, Math.max(0, clipW - cw));
+    const cy = clampInt(Math.round(y0), 0, Math.max(0, clipH - ch));
+    cropScaleChain = `crop=${cw}:${ch}:${cx}:${cy},scale=${destW}:${destH}:flags=lanczos`;
+  } else {
+    cropScaleChain = `scale=${destW}:${destH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${destW}:${destH}`;
+  }
+
+  const parts = [];
+  const rawLbl = `${idPrefix}raw`;
+  parts.push(`${baseChain},${cropScaleChain},setsar=1,format=rgba[${rawLbl}]`);
+
+  if (Array.isArray(clip?.redactions) && clip.redactions.length) {
+    const mappedRedacts = clip.redactions.map(r => ({
+      ...r,
+      x: r.x <= 1 ? Math.round(r.x * destW) : Math.round(r.x),
+      y: r.y <= 1 ? Math.round(r.y * destH) : Math.round(r.y),
+      w: r.w <= 1 ? Math.round(r.w * destW) : Math.round(r.w),
+      h: r.h <= 1 ? Math.round(r.h * destH) : Math.round(r.h),
+    }));
+    const { parts: redParts, outLabel: redOut } = buildRedactionFilterParts(rawLbl, mappedRedacts, `${idPrefix}red_`, { frameW: destW, frameH: destH });
+    parts.push(...redParts);
+    parts.push(`[${redOut}]format=rgba[${outLabel}]`);
+  } else {
+    parts.push(`[${rawLbl}]copy[${outLabel}]`);
+  }
+  return parts;
+}
+
 export function resolvePortraitScenePlacement(scene, {
   episode,
   themePack,
@@ -1370,9 +1550,10 @@ export function resolvePortraitScenePlacement(scene, {
     return { kind: 'full', crop, dest, bgHex: '#060606', allowBokeh: false };
   }
   if (tpl === 'splitStage') {
-    const dest = scaleLayoutRect(layout?.splitStage?.lower || { x: 84, y: 710, w: 912, h: 614 }, outW, outH);
+    const splitGeo = resolveSplitStageGeometry(scene, layout, outW, outH);
+    const dest = splitGeo.lower;
     const crop = computePortraitReframe({ srcW, srcH, targetW: dest.w, targetH: dest.h, faceBox, explicitCrop, autoReframe, mode: 'splitStage', framing });
-    return { kind: 'window', crop, dest, bgHex: frameBgHex, allowBokeh: true };
+    return { kind: 'window', crop, dest, bgHex: frameBgHex, allowBokeh: true, splitGeo };
   }
   if (tpl === 'splitWipe' && !(scene?.beforeImage || scene?.afterImage || scene?.beforeText || scene?.afterText)) {
     const dest = isFramedIp
@@ -1583,6 +1764,7 @@ export function buildPortraitFilterParts({
   faceBox = null,
   bokehMap = {},
   bgAtmMap = {},
+  clipMap = {},
 }) {
   const beautyMode = resolveBeautyMode(episode, themePack);
   const isFramedIp = themePack?.theme?.id === 'framed-ip' && episode?.frameChrome !== false;
@@ -1674,7 +1856,28 @@ export function buildPortraitFilterParts({
     } else if (dest.w === outW && dest.h === outH) {
       parts.push(`[${winLabel}]format=rgba[${lbl}]`);
     } else {
-      parts.push(`[${winLabel}]pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},format=rgba[${lbl}]`);
+      const clipEntry = clipMap[i];
+      if (clipEntry && place.splitGeo?.hasClip) {
+        const { mediaRect } = place.splitGeo;
+        const baseLbl = `pbase${i}`;
+        const clipOutLbl = `pclip_out_${i}`;
+        parts.push(`[${winLabel}]pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},format=rgba[${baseLbl}]`);
+        parts.push(...buildPortraitClipFilterParts({
+          inLabel: `${clipEntry.inputIdx}:v`,
+          outLabel: clipOutLbl,
+          clip: clipEntry.clip,
+          clipW: clipEntry.clipW,
+          clipH: clipEntry.clipH,
+          segDur: seg.qDur,
+          fps,
+          destW: mediaRect.w,
+          destH: mediaRect.h,
+          idPrefix: `pclip${i}_`,
+        }));
+        parts.push(`[${baseLbl}][${clipOutLbl}]overlay=${mediaRect.x}:${mediaRect.y}:format=auto:eof_action=pass[${lbl}]`);
+      } else {
+        parts.push(`[${winLabel}]pad=${outW}:${outH}:${dest.x}:${dest.y}:color=${bg},format=rgba[${lbl}]`);
+      }
     }
     segLabels.push(`[${lbl}]`);
   }
@@ -1698,6 +1901,7 @@ function extractPortraitFrameJpg(videoPath, sec, outJpg, {
   faceBox = null,
   cacheDir,
   sampleIdx = 0,
+  epDir = null,
 }) {
   mkdirSync(dirname(outJpg), { recursive: true });
   const beautyMode = resolveBeautyMode(episode, themePack);
@@ -1761,6 +1965,33 @@ function extractPortraitFrameJpg(videoPath, sec, outJpg, {
     '-y', '-loglevel', 'error', '-ss', String(Math.max(0, sec)), '-i', videoPath,
     '-frames:v', '1', '-filter_complex', graph, '-map', '[fout]', '-q:v', '2', outJpg,
   ]);
+  if (place.splitGeo?.hasClip && scene?.clip?.src && epDir) {
+    const clipPath = resolveRel(epDir, scene.clip.src);
+    if (clipPath && existsSync(clipPath)) {
+      const clipInfo = probeVideo(clipPath);
+      const speed = Math.max(0.1, Number(scene.clip.speed || 1));
+      const clipFrom = Math.max(0, Number(scene.clip.from || 0));
+      const clipTo = typeof scene.clip.to === 'number' && scene.clip.to > clipFrom ? scene.clip.to : clipInfo.duration;
+      const scDur = Math.max(0.05, (scene.to ?? 1) - (scene.from ?? 0));
+      const localT = Math.max(0, sec - (scene.from ?? 0));
+      const clipSec = Math.min(Math.max(clipFrom, clipTo - 0.04), clipFrom + localT * speed);
+      const cropRect = interpolateClipCrop(scene.clip, localT / scDur, clipInfo.w, clipInfo.h);
+      const { mediaRect } = place.splitGeo;
+      const clipJpg = join(cacheDir, `pclip_sheet_${sampleIdx}.jpg`);
+      const clipVf = `crop=${cropRect.w}:${cropRect.h}:${cropRect.x}:${cropRect.y},scale=${mediaRect.w}:${mediaRect.h}:flags=lanczos,setsar=1`;
+      execFileSync('ffmpeg', [
+        '-y', '-loglevel', 'error', '-ss', String(clipSec.toFixed(3)), '-i', clipPath,
+        '-frames:v', '1', '-vf', clipVf, '-q:v', '2', clipJpg,
+      ]);
+      const mergedJpg = join(cacheDir, `pclip_merged_${sampleIdx}.jpg`);
+      execFileSync('ffmpeg', [
+        '-y', '-loglevel', 'error', '-i', outJpg, '-i', clipJpg,
+        '-filter_complex', `[0:v][1:v]overlay=${mediaRect.x}:${mediaRect.y}[fout]`,
+        '-map', '[fout]', '-frames:v', '1', '-q:v', '2', mergedJpg,
+      ]);
+      renameSync(mergedJpg, outJpg);
+    }
+  }
   return outJpg;
 }
 
@@ -1905,7 +2136,7 @@ async function buildPreview(episodePath, outPath) {
       }
     } else {
       extractPortraitFrameJpg(videoPath, t, rawJpg, {
-        episode: ep, scene: sc, themePack, vid, outW: W, outH: H, layout, faceBox, cacheDir, sampleIdx: i + 1,
+        episode: ep, scene: sc, themePack, vid, outW: W, outH: H, layout, faceBox, cacheDir, sampleIdx: i + 1, epDir,
       });
       bgUrl = copyAsset(projectDir, rawJpg);
       if (needsDepthCutout(sc) && process.platform === 'darwin') {
@@ -2462,6 +2693,27 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
         }
       }
     }
+    const clipMap = {};
+    const clipInputCache = new Map();
+    const clipSegs = quantizeSegmentFrames(buildLandscapeTimeline(ep.scenes, DUR), FPS);
+    for (let ci = 0; ci < clipSegs.length; ci++) {
+      const sc = clipSegs[ci].scene;
+      if (sc?.template === 'splitStage' && sc?.clip?.src) {
+        const clipPath = resolveRel(epDir, sc.clip.src);
+        if (!clipPath || !existsSync(clipPath)) {
+          throw new Error(`Clip not found for scene ${sc.id || ci}: ${sc.clip.src}`);
+        }
+        let info = clipInputCache.get(clipPath);
+        if (!info) {
+          const probed = probeVideo(clipPath);
+          const inputIdx = nextInputIdx++;
+          ffInputs.push('-i', clipPath);
+          info = { inputIdx, clipW: probed.w, clipH: probed.h };
+          clipInputCache.set(clipPath, info);
+        }
+        clipMap[ci] = { ...info, clip: sc.clip };
+      }
+    }
     const { baseParts } = buildPortraitFilterParts({
       episode: ep,
       themePack,
@@ -2475,6 +2727,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
       faceBox,
       bokehMap,
       bgAtmMap,
+      clipMap,
     });
     filterParts.push(
       ...baseParts,

@@ -22,6 +22,7 @@
 
 - **人像黄金构图与背景虚化**：基于 Apple Vision 人脸检测自动裁切头顶杂物、居中人像，用暖调演播室虚化替换凌乱实景，套上圆角画框、手绘蜡笔进度条与单行封面标题。支持 8 套配色（`Y1`–`Y8`）与选择性自然美颜（原片已有美颜时用 `--no-beauty` 关闭）。
 - **节奏收紧与 9 种声明式版式**：自动清理长停顿与气口，并按口播语义切换 `cornerNote`、`cornerChars`、`tiltAside`、`splitStage`、`splitWipe`、`frostedBeat`、`circleAvatar`、`framePullback`、`irisSignoff` 等镜头与图卡模板，避开抖音/小红书顶部状态栏、右侧互动栏和底部文案区。
+- **竖版口播 + 桌面界面联动（`splitStage` + `broadcast-chime`）**：支持在画框上半区展示像素对齐的高清 UI 截图（`image`）或外挂动态录屏（`clip`，支持平滑 `crop` → `cropTo` 推拉与柔化 `redactions`），搭配按语音卡点的 `clipAnnotations`（`scanRow`、`spotlight`、`callout`）与下窗真人口播同屏联动，并内置 `broadcast-chime` 口播音效包，为 1-2-3 列举和界面框选提供清脆提示音。
 - **词级对齐避让字幕**：本机 `whisper.cpp` 词级转写，结合语义断句与术语纠偏表，自动避让弹窗卡片与分屏窗口，同时产出 `.srt` 外挂字幕。
 - **口腔杂音清理与广播级混音**：用真实底噪采样 + 30ms 余弦交叉淡化替换口水声和吞咽杂音，配合人声避让 EQ、侧链闪避压低 BGM，最终做两遍 EBU R128 响度归一（竖版 `-14 LUFS`）。
 

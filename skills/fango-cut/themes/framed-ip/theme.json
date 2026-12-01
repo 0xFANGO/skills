@@ -261,6 +261,24 @@
         "h": 0.4,
         "bottomBleedPx": 196
       }
+    },
+    "splitStageScreenHeavy": {
+      "upper": {
+        "x": 36,
+        "y": 128,
+        "w": 1008,
+        "h": 664,
+        "radius": 28
+      },
+      "lower": {
+        "x": 84,
+        "y": 814,
+        "w": 912,
+        "h": 510,
+        "radius": 32
+      },
+      "headerH": 62,
+      "pad": 12
     }
   },
   "subtitlePreset": "h1-hannotate-soft",
@@ -350,7 +368,25 @@
             "bottomBleedPx": 196
           }
         },
-        "minFontSize": 26
+        "minFontSize": 26,
+        "splitStageScreenHeavy": {
+          "upper": {
+            "x": 36,
+            "y": 128,
+            "w": 1008,
+            "h": 664,
+            "radius": 28
+          },
+          "lower": {
+            "x": 84,
+            "y": 814,
+            "w": 912,
+            "h": 510,
+            "radius": 32
+          },
+          "headerH": 62,
+          "pad": 12
+        }
       }
     },
     "landscape": {

@@ -16,3 +16,14 @@ Guide for selecting overlays in `framed-ip` talking-head videos so overlays rein
 1. **Short dwell time**: Portrait overlays typically stay visible for only `2.5–5s` across ~88% of phone width. Keep each card readable in one glance.
 2. **Palette continuity**: Match concept artwork backgrounds to the active `framed-ip` card surface (`#FFFDF8`–`#FFFFFF`) so cards float cleanly without visual clash.
 3. **Artwork carries metaphor; HTML carries text**: Keep generated concept images free of small text so typography stays razor-sharp and copy edits never require regenerating artwork.
+
+## Portrait Talking-Head + Screencast Rules
+
+When combining a vertical (`9:16`) talking-head A-roll with a horizontal desktop screencast:
+
+1. **Prefer pixel-exact Retina still `image` + timed `clipAnnotations` for UI callouts**: When highlighting specific UI rows, menus, or command states inside `splitStage` (`ratio: "screen-heavy"`), crop a clean `1008×602` Retina still from the recording and animate timed `clipAnnotations` (`scanRow`, `spotlight`, `callout`) synced to spoken syllables (`0.0px` box drift, crisp text, zero sluggish slow-mo). Reserve live `clip` (`crop` → `cropTo`) strictly for genuine continuous motion (live scrolling, streaming output, interactive dragging).
+2. **Sync enumerations & chimes (`broadcast-chime`)**: Give `gridStack` and `visualFlow` items explicit spoken `at` timestamps and use `audio.sfxPack: "broadcast-chime"` so 1-2-3 points and UI spotlights land with crisp broadcast chimes instead of repetitive paper slaps.
+3. **Pre-recording shot-list checklist**:
+   - Verify every `[画面：...]` script cue has an explicit matching UI action recorded (e.g., command execution, dropdown open, result feedback).
+   - Zoom the target app/browser UI to 125%–150% before recording so text stays legible when cropped for vertical screens.
+   - Collapse private workspace sidebars, hide the macOS Dock/menu bar, and trim window-switch frames; use `clip.redactions` (`style: "soft-blur"`) for any incidental private/off-platform items.

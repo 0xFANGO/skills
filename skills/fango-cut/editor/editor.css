@@ -1244,3 +1244,10 @@ body.workbench .workspace {
   .trim-handle { height: 25px; }
   .layer-lane.trimming { height: calc(var(--lane-height, 31px) + 27px); }
 }
+
+.trim-handle[data-trim='move'] { cursor: grab; font-size: 14px; line-height: 1; }
+.trim-handle[data-trim='move']::after { display: none; }
+.short-selection .trim-handle { --move-left: clamp(24px, calc(var(--mid) - 12px), calc(100% - 48px)); }
+.short-selection .trim-handle[data-trim='start'] { left: calc(var(--move-left) - 24px); }
+.short-selection .trim-handle[data-trim='move'] { left: var(--move-left); }
+.short-selection .trim-handle[data-trim='end'] { left: calc(var(--move-left) + 24px); }

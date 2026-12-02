@@ -230,7 +230,7 @@ function openTextEditor(row, layer) {
     // target through the subsequent click, updating only this caption in place.
     const bar = $('layerTracks').querySelector('[data-layer="' + CSS.escape(layer.id) + '"]');
     if (bar) setTrackLabel(bar, layer);
-    updateTime(false);
+    updateTime();
     controls();
     queueSave();
   }
@@ -241,7 +241,7 @@ function openTextEditor(row, layer) {
   input.oninput = () => {
     cue.text = input.value;
     controls();
-    updateTime(false);
+    updateTime();
   };
   input.onkeydown = (event) => {
     if (event.isComposing) return;
@@ -328,7 +328,7 @@ function locateLayer(layer, reveal = false, atTime) {
   // Image entrances often start transparent; land where the image can be inspected.
   const inside = layer.kind === 'image' ? Math.min(0.6, (to - from) / 2) : 0;
   const target = atTime ?? (visible ? from + inside : outputToSource(sourceToOutput(from)));
-  seek(target, { sync: false });
+  seek(target);
   if (reveal) {
     if (layerFilter !== 'all' && layerFilter !== layer.kind) layerFilter = layer.kind;
     renderLayerList();
@@ -362,7 +362,7 @@ async function auditionEffect(layer) {
   if (sourceToOutput(to) <= sourceToOutput(from)) return;
   audition = { layerId: layer.id, start: from, end: to, artifact, live: useLiveSound };
   previewState();
-  seek(from, { sync: false });
+  seek(from);
   try {
     await video.play();
   } catch (error) {
@@ -418,7 +418,7 @@ function editAudio(layer = null) {
     } else {
       const bed = draftMusic(project, doc.episode);
       if (bed && (pos < bed.from || pos >= (kept.at(-1)?.end ?? project.duration) - 0.01))
-        seek(bed.from || 0, { sync: false });
+        seek(bed.from || 0);
       void togglePlay();
     }
   });
@@ -573,16 +573,22 @@ function musicClip() {
 }
 
 function trimHandles(track, layer) {
-  for (const part of ['start', 'end']) {
+  for (const part of ['start', 'move', 'end']) {
     const handle = el('button', 'trim-handle');
     handle.dataset.timing = layer.id;
     handle.dataset.trim = part;
-    const name = part === 'start' ? '起点' : '终点';
-    handle.setAttribute('aria-label', '调整' + name + '：' + layer.title);
-    handle.title = '拖动' + name + ' · 方向键微调';
-    const time = part === 'start' ? layer.from : layer.to;
-    handle.style.setProperty('--edge', 100 * sourceToOutput(time) / outputDuration + '%');
-    handle.hidden = layerKey !== layer.id;
+    const name = { start: '调整起点', move: '移动片段', end: '调整终点' }[part];
+    handle.setAttribute('aria-label', name + '：' + layer.title);
+    handle.title = name + ' · 方向键微调';
+    const left = sourceToOutput(layer.from) / outputDuration;
+    const right = sourceToOutput(layer.to) / outputDuration;
+    if (part === 'move') {
+      handle.textContent = '↔';
+      handle.dataset.fraction = right - left;
+      handle.hidden = true;
+    } else handle.hidden = layerKey !== layer.id;
+    handle.style.setProperty('--edge', 100 * (part === 'start' ? left : right) + '%');
+    handle.style.setProperty('--mid', 50 * (left + right) + '%');
     track.append(handle);
   }
 }
@@ -637,7 +643,7 @@ function beginTiming(key, part) {
       }
       renderLayers();
       previewState();
-      seek(part === 'end' ? Math.max(range.from, range.to - 1 / fps) : range.from, { sync: false });
+      seek(part === 'end' ? Math.max(range.from, range.to - 1 / fps) : range.from);
       $('layerTimelineClock').textContent = clock(sourceToOutput(range.from)) + ' – ' + clock(sourceToOutput(range.to));
     },
     finish(cancelled) {
@@ -646,7 +652,7 @@ function beginTiming(key, part) {
       if (cancelled || !previous || (previous.from === clip.from && previous.to === clip.to))
         doc = JSON.parse(before);
       else checkpoint(before);
-      paint(false);
+      paint();
       queueSave();
     },
   };
@@ -754,6 +760,23 @@ function renderLayerTracks() {
   $('layerRuler').replaceChildren(...ticks);
 }
 
+// A short cue keeps its true length in the timeline. Its separate move
+// grip gives touch users a target without covering a neighboring cue.
+function syncTrimHandles() {
+  const root = $('layerTracks');
+  root.dataset.trimFor = layerKey ?? '';
+  for (const track of root.querySelectorAll('.layer-lane')) {
+    const selectedMove = layerKey && track.querySelector('[data-trim="move"][data-timing="' + CSS.escape(layerKey) + '"]');
+    const short = !!selectedMove && track.clientWidth * Number(selectedMove.dataset.fraction) < 30;
+    track.classList.toggle('short-selection', short);
+    track.classList.toggle('trimming', !!selectedMove);
+    for (const handle of track.querySelectorAll('.trim-handle')) {
+      handle.hidden = handle.dataset.timing !== layerKey || (handle.dataset.trim === 'move' && !short);
+    }
+  }
+}
+new ResizeObserver(syncTrimHandles).observe($('layerTimeline'));
+
 function updateLayerTime() {
   if (!doc) return;
   $('layerTimelineClock').textContent = clock(sourceToOutput(pos)) + ' / ' + clock(outputDuration);
@@ -776,14 +799,7 @@ function updateLayerTime() {
   }
   $('musicBed').classList.toggle('selected', layerKey === 'bgm');
   $('musicTitle').setAttribute('aria-pressed', String(layerKey === 'bgm'));
-  const trackRoot = $('layerTracks');
-  if (trackRoot.dataset.trimFor !== (layerKey ?? '')) {
-    trackRoot.dataset.trimFor = layerKey ?? '';
-    for (const track of trackRoot.querySelectorAll('.layer-lane')) {
-      for (const handle of track.querySelectorAll('.trim-handle')) handle.hidden = handle.dataset.timing !== layerKey;
-      track.classList.toggle('trimming', !!track.querySelector('.trim-handle:not([hidden])'));
-    }
-  }
+  if ($('layerTracks').dataset.trimFor !== (layerKey ?? '')) syncTrimHandles();
   const active = $('layerTracks').querySelector('.selected');
   if ((active?.dataset.layer ?? null) !== layerKey) {
     for (const bar of $('layerTracks').querySelectorAll('.selected')) {
@@ -815,7 +831,7 @@ function change(edit) {
   queueSave();
 }
 function undo(redo = false) {
-  if (saving || conflict || !doc) return;
+  if (saving || conflict || timelineDragging || !doc) return;
   const stack = redo ? future : past;
   if (!stack.length) return;
   (redo ? past : future).push(JSON.stringify(doc));
@@ -825,15 +841,15 @@ function undo(redo = false) {
   paint();
   queueSave();
 }
-function seek(time, { sync = true } = {}) {
+function seek(time) {
   if (!project) return;
   pos = Math.max(0, Math.min(project.duration, Number(time) || 0));
   const t = rendered ? sourceToOutput(pos) : pos;
   if (!video.readyState) pendingSeek = t;
   else if (Math.abs(video.currentTime - t) > 0.001) video.currentTime = t;
-  updateTime(sync);
+  updateTime();
 }
-function updateTime(sync = true) {
+function updateTime() {
   if (!doc) return;
   setLiveSelection(layerKey);
   if (live) drawLive(pos);
@@ -935,7 +951,7 @@ video.addEventListener('pause', () => {
   audition = null;
   if (doc) {
     previewState();
-    updateTime(false);
+    updateTime();
   }
 });
 async function togglePlay() {
@@ -982,7 +998,7 @@ $('restart').onclick = async () => {
 };
 $('cc').onclick = () => {
   $('cc').setAttribute('aria-pressed', String($('cc').getAttribute('aria-pressed') !== 'true'));
-  updateTime(false);
+  updateTime();
 };
 $('mute').onclick = () => {
   video.muted = !video.muted;
@@ -1018,7 +1034,7 @@ function paint() {
     notice(error.message);
   }
   renderLayers();
-  updateTime(false);
+  updateTime();
   controls();
 }
 async function save() {

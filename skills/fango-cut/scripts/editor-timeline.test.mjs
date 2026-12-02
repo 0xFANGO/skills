@@ -90,6 +90,14 @@ test('dragging and trimming on the cut timeline edits one gesture at a time', as
   result = await change(() => drag(byKey(id), 0.5, { touch: true }));
   assert.equal(result.episode.sfxTimings[key].from, 2.8);
   assert.equal(result.episode.sfxTimings[key].offset, 0.1);
+  await page.setViewportSize({ width: 320, height: 844 });
+  const shortId = 'sfx:' + effects[1].key;
+  await byKey(shortId).click();
+  const grips = await Promise.all(['start', 'move', 'end'].map(part => handle(shortId, part).boundingBox()));
+  assert.ok(grips.every(rect => rect?.width >= 24 && rect.height >= 24));
+  assert.ok(grips[0].x + grips[0].width <= grips[1].x && grips[1].x + grips[1].width <= grips[2].x);
+  result = await change(() => drag(handle(shortId, 'move'), -0.5, { touch: true }));
+  assert.equal(result.episode.sfxTimings[effects[1].key].from, 3.9);
   await page.reload();
   await byKey(id).waitFor();
   assert.equal((await readDisk()).sfxTimings[key].from, 2.8);

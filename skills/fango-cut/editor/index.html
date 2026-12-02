@@ -52,7 +52,7 @@
         <section class="monitor panel" aria-label="视频预览">
           <div class="panel-head">
             <h2 id="monitorTitle"><i class="live-dot"></i>剪后预览</h2>
-            <div class="script-only preview-options">
+            <div class="preview-options">
               <span class="source-type" id="sourceType">原片原声</span>
             </div>
           </div>
@@ -67,13 +67,13 @@
               <iframe id="liveStage" title="实时合成画面" tabindex="-1" aria-hidden="true" hidden></iframe>
               <span id="caption" hidden></span>
             </div>
-            <button id="stagePlay" class="script-only" aria-label="在画面中播放" hidden>
+            <button id="stagePlay" aria-label="在画面中播放" hidden>
               <span aria-hidden="true">▶</span><b>播放成片</b>
             </button>
             <span id="videoHint" class="video-hint" hidden></span>
           </div>
           <div class="transport">
-            <button class="script-only" id="restart">从头播放</button>
+            <button id="restart">从头播放</button>
             <button id="play" aria-label="播放" title="播放或暂停（空格）">▶ 播放</button>
             <span class="time"
               ><b id="now">00:00.00</b> <span>/</span> <span id="duration">00:00.00</span></span
@@ -84,7 +84,7 @@
           </div>
         </section>
       </div>
-      <section id="layerTimeline" class="script-only" aria-labelledby="layerTimelineTitle">
+      <section id="layerTimeline" aria-labelledby="layerTimelineTitle">
         <div class="layers-timeline-head">
           <h2 id="layerTimelineTitle">元素时间线</h2>
           <span class="timeline-hint">拖动移位 · 两端调时长</span>

@@ -94,7 +94,7 @@ Hand off the editable episode with its source footage, image references, separat
 
 **片中元素** lists the project's images, captions and sound effects. Selecting a row or its track seeks the monitor to the element and highlights a visible image or caption. Use **改字** to edit a caption and **移除** or **恢复** to change an individual image or sound. The background music row stays visible even when silent. Audition a track, then apply it to hear it with the voice. A sound effect can be replaced at its existing time. The editor autosaves the episode and previews edits directly. Read the saved episode before making a further agent edit.
 
-Choose **导出 MP4** to render and download the movie, **下载 MP4** for a matching existing export, or **更多 → 下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. Open **更多 → 时间线** for waveform splits, scene layouts, frame checks and mix previews. Use the Gate 3 render command for the normal publishing-folder output.
+Choose **导出 MP4** to render and download the movie, **下载 MP4** for a matching existing export, or **下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. On the workbench timeline, drag music, sound effects or captions to move them, or drag the ends to adjust their duration. Adjacent captions keep their order. Extending a sound effect beyond its natural length loops it. Use the Gate 3 render command for the normal publishing-folder output.
 
 ### Gate 1: Transcribe & Plan Storyboard
 

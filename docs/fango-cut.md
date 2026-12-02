@@ -98,11 +98,11 @@ Open the local address printed in the terminal and press play to watch the edit 
 
 The background music row covers the entire cut. Audition a library track on its own, then apply it to hear the mix with the voice. The replace action beside a sound effect changes that occurrence. The picker uses the configured local audio catalog and identifies material synced with Eagle.
 
-The editor autosaves and previews edits directly. Choose **导出 MP4** when you need a video file. The editor renders and downloads the movie. For an existing export of the current cut, choose **下载 MP4**. The matching SRT is under **更多 → 下载字幕**. Both files also live in `editor-exports/` beside `episode.json`.
+The editor autosaves and previews edits directly. Choose **导出 MP4** when you need a video file. The editor renders and downloads the movie. For an existing export of the current cut, choose **下载 MP4**. The matching SRT is available from **下载字幕** in the header. Both files also live in `editor-exports/` beside `episode.json`.
 
 Keep the source footage and editable episode with the finished MP4. Images and sound already baked into a source video require the original layers. For precomposed sources, caption edits update the SRT sidecar.
 
-To cut a pause between lines, choose **更多 → 时间线** and split the scene using the waveform. To reopen an episode with a finished video of that revision, pass the MP4 to the editor.
+Drag a music, sound effect or caption clip to move it. Select the clip and drag either edge to adjust its duration. Extending a sound effect beyond its source loops the audio. When captions touch, dragging into a neighbor shortens it while preserving at least one frame. To reopen an episode with a finished video of that revision, pass the MP4 to the editor.
 
 ```sh
 node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" --preview "output/My episode/My episode.mp4"

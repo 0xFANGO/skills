@@ -58,10 +58,14 @@ export function buildLivePreview({ episode, theme, orientation, video, duration,
   });
   const bgmMix = {
     gain: 10 ** (config.bgmUnderVoiceDb / 20),
-    from: config.bgmEnterAt, fadeIn: config.bgmFadeInSec, fadeOut: config.bgmFadeOutSec,
+    baseFrom: config.bgmEnterAt, from: config.bgmEnterAt, to: duration, offset: config.bgmEnterAt,
+    fadeIn: config.bgmFadeInSec, fadeOut: config.bgmFadeOutSec,
     muteRanges: config.muteRanges,
   };
-  const bgm = bgmTrack ? { ...bgmMix, id: bgmTrack.id, title: bgmTrack.title, url: mediaUrl(bgmTrack.file, 'audio') } : null;
+  const bgm = bgmTrack ? {
+    ...bgmMix, ...episode.bgmTiming, id: bgmTrack.id, title: bgmTrack.title,
+    url: mediaUrl(bgmTrack.file, 'audio'), assetDuration: bgmTrack.assetDuration, loop: true,
+  } : null;
   const dryVoiceUrl = episode.videoPrecomposed && episode.dryVideo
     ? mediaUrl(resolve(dir, episode.dryVideo), 'voice') : null;
   return { canvas, layout, orientation, theme, themeAssets, sourceSize: { width: video.w, height: video.h },

@@ -29,9 +29,8 @@ test('the element list edits captions and preserves a legacy sentence cut on rel
   assert.equal(await page.getByRole('button', { name: '逐句剪辑' }).count(), 0);
   const row = page.locator('#layerList [data-layer="subtitle:0"]');
   await row.getByRole('button', { name: '改字', exact: true }).waitFor();
-  assert.equal(await page.locator('#scriptMode').getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('.inspector').isVisible(), false);
-  assert.equal(await page.locator('.timeline').isVisible(), false);
+  assert.equal(await page.getByText('更多', { exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: '时间线', exact: true }).count(), 0);
 
   async function saved(action) {
     const response = page.waitForResponse(r => r.url().endsWith('/api/project') && r.request().method() === 'PUT');
@@ -50,11 +49,6 @@ test('the element list edits captions and preserves a legacy sentence cut on rel
   await page.getByRole('heading', { name: '片中元素' }).waitFor();
   await row.getByText('重录一句', { exact: true }).waitFor();
   assert.equal(await page.locator('#duration').innerText(), '00:02.00');
-  await page.locator('#toolsMenu > summary').click();
-  await page.locator('#timelineMode').click();
-  assert.equal(await page.locator('.timeline').isVisible(), true);
-  await page.locator('#subsTab').click();
-  await page.locator('#items button').nth(1).click();
   const restored = await saved(() => page.getByRole('button', { name: '恢复这段' }).click());
   assert.ok(!restored.subtitleCues[1].omitted);
   assert.ok((await saved(() => page.locator('#undo').click())).subtitleCues[1].omitted);

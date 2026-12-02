@@ -1,3 +1,4 @@
+import { bindTimeline, placementAfterDrag, timelineDragging } from '/timeline-edit.js';
 import { drawLive, layerAtPoint, prepareLive, setLive, setLiveSelection } from '/live-monitor.js';
 import { draftEffects, draftMusic, openAudioPicker, rememberProjectAudio, setPickerLocked } from '/audio-picker.js';
 import { setEpisodeBgm } from '/editor-audio.mjs';
@@ -6,69 +7,20 @@ import { keptRanges } from '/edit-cuts.mjs';
 // renderer-specific fields survive operations which do not target them.
 const $ = (id) => document.getElementById(id);
 const video = $('video');
-const names = {
-  speaker: '主讲',
-  'chapter-lead': '章节导入',
-  'screen-focus': '录屏聚焦',
-  'broll-full': '全屏插画',
-  'broll-pip': '画中画',
-};
-const templates = {
-  '': '基础画框',
-  cornerNote: '角标注释',
-  cornerChars: '四角大字',
-  tiltAside: '侧身批注',
-  splitStage: '分屏展示',
-  splitWipe: '擦拭分屏',
-  frostedBeat: '毛玻璃转折',
-  circleAvatar: '圆形人像',
-  framePullback: '镜头拉远',
-  irisSignoff: '虹膜收尾',
-};
-const palettes = {
-  Y1: '奶油芥末黄',
-  Y2: '海盐冰川蓝',
-  Y3: '开心果奶绿',
-  Y4: '暖杏西柚粉',
-  Y5: '长春花紫',
-  Y6: '奶酪柠檬',
-  Y7: '燕麦鲜奶白',
-  Y8: '水洗丹宁蓝',
-  B1: '孔版群青蓝',
-  F4: '暖黄网格',
-};
-const taskName = {
-  check: '工程质检',
-  sheet: '构图样张',
-  audio: '混音试听',
-  render: '成片导出',
-  frame: '合成帧',
-};
 let project,
   doc,
   saved,
-  savedAudio,
-  tab = 'scenes',
-  inspector = 'scenes',
-  selected = { scenes: 0, subtitles: 0 };
+  savedAudio;
 let pos = 0,
-  job = null,
   saving = false,
-  frame = null,
-  conflict = false,
-  draftDirty = false;
+  conflict = false;
 let past = [],
   future = [],
-  historyStart = null,
   exportJob,
   latestResults = [];
 const scenes = () => doc.episode.scenes;
-const list = (kind) => (kind === 'scenes' ? scenes() : doc.subtitles);
-const start = (item, kind) => (kind === 'scenes' ? item.from : item.start);
-const end = (item, kind) => (kind === 'scenes' ? item.to : item.end);
-const round = (value) => Number(value.toFixed(4));
 const copy = structuredClone;
-const dirty = () => doc && (draftDirty || JSON.stringify(doc) !== saved);
+const dirty = () => doc && JSON.stringify(doc) !== saved;
 function clock(value) {
   const cs = Math.round(Math.max(0, value || 0) * 100);
   return (
@@ -77,12 +29,6 @@ function clock(value) {
     String(Math.floor(cs / 100) % 60).padStart(2, '0') +
     '.' +
     String(cs % 100).padStart(2, '0')
-  );
-}
-function label(item, kind) {
-  if (kind === 'subtitles') return item.text;
-  return (
-    item.title || item.note || templates[item.template] || item.template || names[item.mode] || item.mode
   );
 }
 function el(tag, cls, text) {
@@ -126,24 +72,15 @@ function accept(result) {
   doc = documentFrom(result);
   prepareLive(project, doc);
   saved = JSON.stringify(doc);
-  draftDirty = false;
   conflict = false;
   $('projectName').textContent = result.projectName || doc.episode.title || '未命名工程';
   $('baked').hidden = !doc.episode.videoPrecomposed;
-  $('format').textContent = project.fps ? Number(project.fps.toFixed(2)) + ' FPS' : '';
 }
 function checkpoint(snapshot) {
   if (snapshot === JSON.stringify(doc)) return;
   past.push(snapshot);
   if (past.length > 70) past.shift();
   future.length = 0;
-}
-function finishInput() {
-  if (historyStart != null) {
-    checkpoint(historyStart);
-    queueSave();
-  }
-  historyStart = null;
 }
 // The same frame-aligned ranges drive the browser clock and the export.
 let kept = [];
@@ -154,7 +91,6 @@ let editRow = null;
 let autoSaveTimer;
 let rendered = null;
 let lastVoicedRender = null;
-let preferSource = false;
 let pendingSeek = null;
 
 function currentRender() {
@@ -193,8 +129,8 @@ function previewState() {
   if (!doc) return;
   const artifact = currentRender();
   const inspectLive = !!(layerKey && project.livePreview && project.videoUrl);
-  const useRender = scriptView() && !inspectLive && artifact && !preferSource && !audition && (!live || video.paused);
-  const useLive = scriptView() && project.livePreview && project.videoUrl && !preferSource &&
+  const useRender = !inspectLive && artifact && !audition && (!live || video.paused);
+  const useLive = project.livePreview && project.videoUrl &&
     (!audition || audition.live) && !useRender && (!artifact || inspectLive || live || audition?.live);
   live = Boolean(useLive);
   const movie = audition ? audition.artifact : useRender ? artifact : null;
@@ -203,15 +139,10 @@ function previewState() {
   setLive(live, project, doc, guideVoice);
   if (live) drawLive(pos);
   const exporting = exportJob?.revision === project.revision && !dirty();
-  if (!frame)
-    $('monitorTitle').textContent = scriptView()
-      ? audition ? '音效试听' : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
-      : '原片监看';
+  $('monitorTitle').textContent = audition ? '音效试听' : live ? '实时预览' : rendered ? '成片预览' : '原片预览';
   $('sourceType').textContent = live ? '工程声音'
     : rendered ? rendered.hasAudio === false ? '无音轨' : '成片声音'
     : '原片原声';
-  $('mediaSwitch').hidden = !artifact || !project.videoUrl;
-  $('mediaSwitch').textContent = rendered ? '原片试剪' : '返回成片';
   $('downloadVideo').hidden = !artifact;
   $('downloadSubs').hidden = !artifact?.srtUrl;
   if (artifact) {
@@ -226,38 +157,11 @@ function previewState() {
   generate.hidden = !!artifact;
   generate.textContent = exporting ? '正在导出…' : '导出 MP4';
   generate.setAttribute('aria-busy', String(!!exporting));
-  generate.disabled = !!exporting || saving || !!job || conflict;
+  generate.disabled = !!exporting || saving || conflict;
   $('restart').disabled = $('play').disabled = !video.getAttribute('src');
-  $('seek').setAttribute('aria-label', scriptView() && !audition ? '剪后播放位置' : '原片播放位置');
+  $('seek').setAttribute('aria-label', !audition ? '剪后播放位置' : '原片播放位置');
   mediaState();
 }
-$('mediaSwitch').onclick = () => {
-  video.pause();
-  audition = null;
-  layerKey = null;
-  preferSource = !!rendered;
-  previewState();
-  updateTime(false);
-};
-
-const scriptView = () => document.body.dataset.view === 'script';
-
-function setView(mode) {
-  if (!doc) return;
-  document.activeElement?.blur();
-  video.pause();
-  audition = null;
-  preferSource = false;
-  $('toolsMenu').open = false;
-  document.body.dataset.view = mode;
-  $('scriptMode').setAttribute('aria-pressed', String(scriptView()));
-  $('timelineMode').setAttribute('aria-pressed', String(!scriptView()));
-  setSource();
-  paint();
-}
-$('scriptMode').onclick = () => setView('script');
-$('timelineMode').onclick = () => setView('timeline');
-
 function refreshRanges() {
   kept = keptRanges(scenes(), project.duration, project.fps, doc.subtitles);
   outputDuration = kept.reduce((total, range) => total + range.end - range.start, 0);
@@ -281,43 +185,17 @@ function outputToSource(time) {
   }
   return kept.at(-1)?.end ?? 0;
 }
-function canCut(item) {
-  const previous = item.omitted;
-  item.omitted = true;
-  try {
-    return keptRanges(scenes(), project.duration, project.fps, doc.subtitles).length > 0;
-  } catch {
-    return false;
-  } finally {
-    if (previous === undefined) delete item.omitted;
-    else item.omitted = previous;
-  }
-}
-
 function queueSave() {
   clearTimeout(autoSaveTimer);
-  if (dirty() && !job && !conflict && !saving)
+  if (dirty() && !conflict && !saving)
     autoSaveTimer = setTimeout(() => {
-      if (!editRow && !document.activeElement.closest('#fields')) void save();
+      if (!editRow && !timelineDragging) void save();
     }, 450);
-}
-
-function changeCut(item) {
-  if (!item.omitted && !canCut(item)) {
-    notice('请至少保留一段画面。');
-    return;
-  }
-  video.pause();
-  audition = null;
-  change(() => {
-    if (item.omitted) delete item.omitted;
-    else item.omitted = true;
-  });
 }
 
 function openTextEditor(row, layer) {
   const cue = layer.cue;
-  if (saving || job || editRow) return;
+  if (saving || editRow) return;
   video.pause();
   const original = cue.text;
   const textButton = row.querySelector('.sentence-text');
@@ -354,7 +232,6 @@ function openTextEditor(row, layer) {
     if (bar) setTrackLabel(bar, layer);
     updateTime(false);
     controls();
-    renderResults();
     queueSave();
   }
   editRow = { finish };
@@ -410,6 +287,8 @@ function projectLayers() {
     kind: 'sfx',
     title: sound.label,
     assetId: sound.assetId,
+    assetDuration: sound.assetDuration,
+    offset: sound.offset ?? 0,
     sourceId: sound.sourceId,
     unavailable: sound.unavailable || !sound.url,
     from: sound.from,
@@ -426,6 +305,7 @@ function projectLayers() {
     from: cue.start,
     to: cue.end,
     cue,
+    omitted: !!cue.omitted,
   }));
   return [...images, ...effects, ...captions].sort((a, b) => a.from - b.from);
 }
@@ -438,13 +318,8 @@ function layerTime(layer) {
 
 function locateLayer(layer, reveal = false, atTime) {
   layerKey = layer.id;
-  if (layer.kind === 'subtitle') {
-    selected.subtitles = doc.subtitles.indexOf(layer.cue);
-    tab = inspector = 'subtitles';
-  }
   video.pause();
   audition = null;
-  preferSource = false;
   previewState();
   // Pick a retained frame when an element extends across a cut.
   const visible = kept.find((range) => range.end > layer.from && range.start < layer.to);
@@ -497,7 +372,7 @@ async function auditionEffect(layer) {
 }
 
 function toggleLayer(layer) {
-  if (saving || job || conflict) return;
+  if (saving || conflict) return;
   if (video.paused) locateLayer(layer);
   else layerKey = layer.id;
   change(() => {
@@ -511,17 +386,16 @@ function toggleLayer(layer) {
 }
 
 function editAudio(layer = null) {
-  if (saving || job || conflict) return;
+  if (saving || conflict) return;
   video.pause();
   audition = null;
   if (layer) locateLayer(layer);
   const current = layer ? layer.assetId : draftMusic(project, doc.episode)?.id;
   openAudioPicker(layer ? 'sfx' : 'bgm', current, (asset) => {
-    if (saving || job || conflict) {
+    if (saving || conflict) {
       notice('工程正在保存或处理，请稍后再选。');
       return;
     }
-    preferSource = false;
     change(() => {
       if (!layer) {
         setEpisodeBgm(doc.episode, asset.id, savedAudio);
@@ -562,20 +436,20 @@ $('musicBed').onclick = event => {
 function renderMusic() {
   const music = draftMusic(project, doc.episode);
   const from = music ? sourceToOutput(music.from || 0) : 0;
-  $('musicSpan').textContent = from > 0 ? clock(from) + ' – ' + clock(outputDuration) : '全片 ' + clock(outputDuration);
+  const to = music ? sourceToOutput(music.to ?? project.duration) : outputDuration;
+  $('musicSpan').textContent = from > 0 || to < outputDuration ? clock(from) + ' – ' + clock(to) : '全片 ' + clock(outputDuration);
   $('musicTitle').textContent = music ? (music.title || music.id || '工程配乐') + (music.unavailable ? '（素材不可用）' : '') : '未添加';
   $('musicBed').classList.toggle('has-music', !!music);
   $('musicTitle').setAttribute('aria-label', music ? '定位背景音乐：' + $('musicTitle').textContent : '选择背景音乐');
   $('pickBgm').textContent = music ? '更换' : '选择音乐';
   $('pickBgm').setAttribute('aria-label', music ? '更换背景音乐' : '选择背景音乐');
-  $('pickBgm').disabled = $('removeBgm').disabled = saving || !!job || conflict;
+  $('pickBgm').disabled = $('removeBgm').disabled = saving || conflict;
   $('removeBgm').hidden = !music;
 }
 $('pickBgm').onclick = () => editAudio();
 $('removeBgm').setAttribute('aria-label', '移除背景音乐');
 $('removeBgm').onclick = () => {
-  if (saving || job || conflict) return;
-  preferSource = false;
+  if (saving || conflict) return;
   change(() => setEpisodeBgm(doc.episode, false, savedAudio));
 };
 
@@ -661,8 +535,13 @@ function renderLayerList() {
       edit.title =
         (layer.removed ? '恢复' : '从成片移除') + '这' + (layer.kind === 'image' ? '张图片' : '条音效');
     }
-    edit.disabled = saving || !!job || conflict;
+    edit.disabled = saving || conflict;
     const buttons = el('div', 'layer-actions');
+    if (layer.cue?.omitted) {
+      const restore = action('恢复这段', () => change(() => { delete layer.cue.omitted; }), 'remove-layer');
+      restore.disabled = edit.disabled;
+      buttons.append(restore);
+    }
     if (layer.kind === 'sfx') {
       const replace = action('更换', () => editAudio(layer), 'pick-sound');
       replace.disabled = edit.disabled;
@@ -687,7 +566,96 @@ function setTrackLabel(bar, layer) {
   bar.title = layerNames[layer.kind] + ' · ' + layer.title + ' · ' + layerTime(layer);
   bar.setAttribute('aria-label', bar.title);
 }
+function musicClip() {
+  const music = draftMusic(project, doc.episode);
+  return music?.url && { ...music, id: 'bgm', kind: 'bgm', from: music.from ?? 0,
+    to: music.to ?? project.duration, offset: music.offset ?? music.from ?? 0 };
+}
+
+function trimHandles(track, layer) {
+  for (const part of ['start', 'end']) {
+    const handle = el('button', 'trim-handle');
+    handle.dataset.timing = layer.id;
+    handle.dataset.trim = part;
+    const name = part === 'start' ? '起点' : '终点';
+    handle.setAttribute('aria-label', '调整' + name + '：' + layer.title);
+    handle.title = '拖动' + name + ' · 方向键微调';
+    const time = part === 'start' ? layer.from : layer.to;
+    handle.style.setProperty('--edge', 100 * sourceToOutput(time) / outputDuration + '%');
+    handle.hidden = layerKey !== layer.id;
+    track.append(handle);
+  }
+}
+
+function sourceAtEnd(output) {
+  let rest = output;
+  for (const range of kept) {
+    if (rest <= range.end - range.start + 1e-8) return Math.min(range.end, range.start + rest);
+    rest -= range.end - range.start;
+  }
+  return kept.at(-1)?.end ?? 0;
+}
+
+function beginTiming(key, part) {
+  if (saving || conflict || editRow) return;
+  const clip = key === 'bgm' ? musicClip() : projectLayers().find(item => item.id === key);
+  if (!clip || clip.omitted || clip.removed || clip.unavailable) return;
+  const before = JSON.stringify(doc);
+  const fps = project.fps || 30;
+  const index = clip.cue ? doc.subtitles.indexOf(clip.cue) : -1;
+  const prev = index > 0 ? doc.subtitles[index - 1] : null;
+  const next = index >= 0 ? doc.subtitles[index + 1] : null;
+  const prevEnd = prev?.end, nextStart = next?.start;
+  const min = prev ? (prev.omitted ? prev.end : Math.min(prev.end, prev.start + 1 / fps)) : 0;
+  const max = next ? (next.omitted ? next.start : Math.max(next.start, next.end - 1 / fps)) : project.duration;
+  clearTimeout(autoSaveTimer);
+  layerKey = key;
+  audition = null;
+  video.pause();
+  let previous;
+  return {
+    update(delta) {
+      const range = placementAfterDrag(clip, part, delta, { fps, min, max,
+        fromOutput: outputToSource, toOutput: sourceToOutput, endAt: sourceAtEnd });
+      if (previous?.from === range.from && previous.to === range.to) return;
+      previous = range;
+      if (clip.cue) {
+        clip.cue.start = range.from;
+        clip.cue.end = range.to;
+        if (prev && !prev.omitted) prev.end = Math.min(prevEnd, range.from);
+        if (next && !next.omitted) next.start = Math.max(nextStart, range.to);
+      } else {
+        let offset = clip.offset;
+        if (part === 'start') {
+          offset += range.from - clip.from;
+          const length = clip.assetDuration;
+          if (length > 0 && offset < 0) offset = ((offset % length) + length) % length;
+        }
+        const timing = { ...range, offset: Number(Math.max(0, offset).toFixed(6)) };
+        if (key === 'bgm') doc.episode.bgmTiming = timing;
+        else (doc.episode.sfxTimings ??= {})[clip.key] = timing;
+      }
+      renderLayers();
+      previewState();
+      seek(part === 'end' ? Math.max(range.from, range.to - 1 / fps) : range.from, { sync: false });
+      $('layerTimelineClock').textContent = clock(sourceToOutput(range.from)) + ' – ' + clock(sourceToOutput(range.to));
+    },
+    finish(cancelled) {
+      // A blocked nudge or a drag back to the original position must not turn
+      // unedited default audio into an explicit timing override.
+      if (cancelled || !previous || (previous.from === clip.from && previous.to === clip.to))
+        doc = JSON.parse(before);
+      else checkpoint(before);
+      paint(false);
+      queueSave();
+    },
+  };
+}
+bindTimeline($('layerTimeline'), { begin: beginTiming, duration: () => outputDuration, fps: () => project.fps || 30 });
+
 function renderLayerTracks() {
+  const focused = document.activeElement;
+  const focusKey = focused?.dataset.timing, focusTrim = focused?.dataset.trim;
   const tracks = document.createDocumentFragment();
   const duration = outputDuration || 1;
   for (const [kind, name] of Object.entries(layerNames)) {
@@ -713,14 +681,18 @@ function renderLayerTracks() {
       levels[level] = Math.max(to, from + 0.001);
       const bar = action(layer.title, () => locateLayer(layer, true), 'layer-clip');
       bar.dataset.layer = layer.id;
+      if (kind !== 'image' && !layer.omitted && !layer.removed && !layer.unavailable) {
+        bar.dataset.timing = layer.id;
+        trimHandles(track, layer);
+      }
       setTrackLabel(bar, layer);
       bar.classList.toggle('removed', !!layer.removed);
       bar.style.left = Math.min(99.65, (from / duration) * 100) + '%';
       bar.style.width = Math.min(100, ((to - from) / duration) * 100) + '%';
-      bar.style.top = level * 20 + 3 + 'px';
+      bar.style.top = level * 25 + 3 + 'px';
       track.append(bar);
     }
-    track.style.height = Math.max(1, levels.length) * 20 + 6 + 'px';
+    track.style.setProperty('--lane-height', Math.max(1, levels.length) * 25 + 6 + 'px');
     track.onclick = (event) => {
       if (event.target !== track) return;
       const rect = track.getBoundingClientRect();
@@ -729,19 +701,26 @@ function renderLayerTracks() {
     };
     tracks.append(label, track);
   }
-  const music = draftMusic(project, doc.episode);
-  if (music?.url) {
-    const label = action('配乐', () => editAudio(), 'layer-lane-name');
-    label.setAttribute('aria-label', '更换时间线上的背景音乐');
-    const track = el('div', 'layer-lane music-lane');
-    label.dataset.kind = track.dataset.kind = 'bgm';
-    let start = music.from || 0;
-    const addSpan = (end) => {
-      const left = sourceToOutput(start), right = sourceToOutput(end);
+  const music = musicClip();
+  const label = action('配乐', () => editAudio(), 'layer-lane-name');
+  label.setAttribute('aria-label', music ? '更换时间线上的背景音乐' : '选择背景音乐');
+  const track = el('div', 'layer-lane music-lane');
+  label.dataset.kind = track.dataset.kind = 'bgm';
+  if (music) {
+    trimHandles(track, music);
+    let start = music.from;
+    const addSpan = (end, muted = false) => {
+      const left = sourceToOutput(start), right = sourceToOutput(Math.min(end, music.to));
       if (right <= left) return;
       const source = outputToSource(left);
       const bar = action(music.title || music.id || '背景音乐', () => locateMusic(source), 'layer-clip');
-      bar.dataset.layer = 'bgm';
+      bar.dataset.layer = bar.dataset.timing = 'bgm';
+      if (muted) {
+        bar.classList.add('music-muted');
+        bar.textContent += ' · 静音';
+      }
+      bar.dataset.leftEdge = String(start === music.from);
+      bar.dataset.rightEdge = String(end >= music.to);
       bar.dataset.start = source;
       bar.title = '配乐 · ' + bar.textContent + ' · ' + clock(left) + ' – ' + clock(right);
       bar.style.left = left / duration * 100 + '%';
@@ -752,16 +731,31 @@ function renderLayerTracks() {
       addSpan(range.from);
       start = Math.max(start, range.to);
     }
-    addSpan(project.duration);
-    tracks.append(label, track);
+    addSpan(music.to);
+    // A short selection can sit entirely inside an authored music pause.
+    // Keep that interval editable so the user can move it back into the mix.
+    if (!track.querySelector('.layer-clip')) {
+      start = music.from;
+      addSpan(music.to, true);
+    }
+  } else {
+    const add = action(draftMusic(project, doc.episode) ? '更换配乐' : '＋ 添加配乐', () => editAudio(), 'empty-music');
+    add.disabled = saving || conflict;
+    track.append(add);
   }
+  tracks.append(label, track);
   $('layerTracks').replaceChildren(tracks);
+  delete $('layerTracks').dataset.trimFor;
+  if (focusKey) {
+    const selector = '[data-timing="' + CSS.escape(focusKey) + '"]' + (focusTrim ? '[data-trim="' + focusTrim + '"]' : ':not([data-trim])');
+    $('layerTracks').querySelector(selector)?.focus({ preventScroll: true });
+  }
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => el('span', '', clock(duration * f)));
   $('layerRuler').replaceChildren(...ticks);
 }
 
 function updateLayerTime() {
-  if (!doc || !scriptView()) return;
+  if (!doc) return;
   $('layerTimelineClock').textContent = clock(sourceToOutput(pos)) + ' / ' + clock(outputDuration);
   $('layerTracks').style.setProperty(
     '--playhead',
@@ -782,6 +776,14 @@ function updateLayerTime() {
   }
   $('musicBed').classList.toggle('selected', layerKey === 'bgm');
   $('musicTitle').setAttribute('aria-pressed', String(layerKey === 'bgm'));
+  const trackRoot = $('layerTracks');
+  if (trackRoot.dataset.trimFor !== (layerKey ?? '')) {
+    trackRoot.dataset.trimFor = layerKey ?? '';
+    for (const track of trackRoot.querySelectorAll('.layer-lane')) {
+      for (const handle of track.querySelectorAll('.trim-handle')) handle.hidden = handle.dataset.timing !== layerKey;
+      track.classList.toggle('trimming', !!track.querySelector('.trim-handle:not([hidden])'));
+    }
+  }
   const active = $('layerTracks').querySelector('.selected');
   if ((active?.dataset.layer ?? null) !== layerKey) {
     for (const bar of $('layerTracks').querySelectorAll('.selected')) {
@@ -804,8 +806,7 @@ function renderLayers() {
 }
 
 function change(edit) {
-  if (saving || job) return;
-  finishInput();
+  if (saving || conflict) return;
   const before = JSON.stringify(doc);
   if (audition?.artifact) audition = null;
   edit();
@@ -814,69 +815,29 @@ function change(edit) {
   queueSave();
 }
 function undo(redo = false) {
-  if (saving || job || !doc) return;
-  finishInput();
+  if (saving || conflict || !doc) return;
   const stack = redo ? future : past;
   if (!stack.length) return;
   (redo ? past : future).push(JSON.stringify(doc));
   audition = null;
   doc = JSON.parse(stack.pop());
-  draftDirty = false;
   notice('');
   paint();
   queueSave();
 }
-function setSource() {
-  frame = null;
-  $('composition').hidden = true;
-  $('frameInfo').hidden = true;
-  $('picture').hidden = false;
-}
-function showFrame(result) {
-  video.pause();
-  frame = result;
-  $('picture').hidden = true;
-  $('composition').src = result.url;
-  $('composition').hidden = false;
-  $('frameInfo').hidden = false;
-  $('monitorTitle').textContent = '合成帧预览';
-  updateFrameStatus();
-}
-function updateFrameStatus() {
-  if (!frame) return;
-  const stale = frame.revision !== project.revision || dirty();
-  $('frameInfo').querySelector('span').textContent = clock(frame.at) + (stale ? ' · 修改前' : ' · 已合成');
-}
 function seek(time, { sync = true } = {}) {
   if (!project) return;
-  setSource();
   pos = Math.max(0, Math.min(project.duration, Number(time) || 0));
   const t = rendered ? sourceToOutput(pos) : pos;
   if (!video.readyState) pendingSeek = t;
   else if (Math.abs(video.currentTime - t) > 0.001) video.currentTime = t;
   updateTime(sync);
 }
-function selectItem(kind, index, jump = true, time) {
-  const item = list(kind)[index];
-  if (!item) return;
-  finishInput();
-  if (jump) {
-    video.pause();
-    seek(time ?? start(item, kind), { sync: false });
-  }
-  tab = inspector = kind;
-  selected[kind] = index;
-  layerKey = kind === 'subtitles' ? 'subtitle:' + index : null;
-  paint(false);
-}
-function atIndex(kind) {
-  return list(kind).findIndex((item) => start(item, kind) <= pos && pos < end(item, kind));
-}
 function updateTime(sync = true) {
   if (!doc) return;
   setLiveSelection(layerKey);
   if (live) drawLive(pos);
-  const outputClock = scriptView() && (!audition || rendered);
+  const outputClock = (!audition || rendered);
   const clockTime = outputClock ? sourceToOutput(pos) : pos;
   const total = outputClock ? outputDuration : project.duration;
   $('duration').textContent = clock(total);
@@ -884,31 +845,12 @@ function updateTime(sync = true) {
   $('seek').max = total;
   $('seek').value = clockTime;
   updateLayerTime();
-  $('playhead').style.left = (100 * pos) / project.duration + '%';
-  const subIndex = atIndex('subtitles');
+  const subIndex = doc.subtitles.findIndex(cue => cue.start <= pos && pos < cue.end);
   const caption = $('caption');
   const cue = doc.subtitles[subIndex];
   caption.textContent = cue && (!cue.omitted || audition) ? cue.text : '';
   caption.hidden = live || !!rendered || !caption.textContent || $('cc').getAttribute('aria-pressed') !== 'true';
-  if (
-    !scriptView() &&
-    sync &&
-    inspector !== 'project' &&
-    !document.activeElement.closest('#fields') &&
-    !draftDirty
-  ) {
-    const index = tab === 'subtitles' ? subIndex : atIndex('scenes');
-    if (index >= 0 && index !== selected[tab]) {
-      selected[tab] = index;
-      if (tab === 'subtitles' && layerKey?.startsWith('subtitle:')) layerKey = 'subtitle:' + index;
-      renderItems();
-      renderTracks();
-      renderFields();
-      controls();
-    }
-  }
   caption.toggleAttribute('data-selected-layer', !!cue && layerKey === 'subtitle:' + subIndex);
-  updateEditButtons();
 }
 function skipOmitted() {
   if (!video.readyState || pendingSeek !== null || video.seeking) return false;
@@ -965,7 +907,7 @@ video.addEventListener('loadedmetadata', () => {
   }
 });
 video.addEventListener('error', () => {
-  $('videoHint').textContent = '浏览器未能播放原片。可生成合成帧或构图样张检查画面。';
+  $('videoHint').textContent = '浏览器未能播放原片。';
   $('videoHint').hidden = false;
 });
 function mediaState() {
@@ -975,13 +917,11 @@ function mediaState() {
       : live ? '播放预览'
       : audition
         ? '试听'
-        : scriptView()
-          ? '播放试剪'
-          : '播放'
+        : '播放预览'
     : '暂停';
   $('play').textContent = (video.paused ? '▶ ' : 'Ⅱ ') + label;
   $('play').setAttribute('aria-label', label);
-  $('stagePlay').hidden = (live && (layerKey || dirty() || past.length > 0)) || !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
+  $('stagePlay').hidden = (live && (layerKey || dirty() || past.length > 0)) || !video.paused || !doc || !video.getAttribute('src');
   $('stagePlay').querySelector('b').textContent = video.ended ? '重新播放' : label;
   $('stagePlay').setAttribute('aria-label', '在画面中' + label);
   $('mute').textContent = video.muted ? '已静音' : '声音开';
@@ -1006,10 +946,9 @@ async function togglePlay() {
   }
   audition = null;
   previewState();
-  setSource();
   try {
     if (video.ended || pos >= (kept.at(-1)?.end || project.duration) - 0.01)
-      seek(scriptView() ? kept[0]?.start || 0 : 0);
+      seek(kept[0]?.start || 0);
     skipOmitted();
     await video.play();
   } catch (error) {
@@ -1019,19 +958,14 @@ async function togglePlay() {
 $('play').onclick = togglePlay;
 $('stagePlay').onclick = togglePlay;
 $('picture').onclick = event => {
-  if (!scriptView()) {
-    if (event.target === $('caption')) selectItem('subtitles', atIndex('subtitles'), true, pos);
-    return;
-  }
   const key = (live || rendered) && layerAtPoint(event.clientX, event.clientY, pos);
   const hit = key && layers.find(layer => layer.id === key);
   if (hit) locateLayer(hit, true, pos);
   else togglePlay();
 };
-$('source').onclick = setSource;
 $('seek').oninput = () => {
   const time = Number($('seek').value);
-  const useSource = (!!audition && !rendered) || !scriptView();
+  const useSource = (!!audition && !rendered);
   audition = null;
   seek(useSource ? time : outputToSource(time));
 };
@@ -1056,426 +990,13 @@ $('mute').onclick = () => {
   if (live) drawLive(pos);
   mediaState();
 };
-function renderItems() {
-  const isScene = tab === 'scenes',
-    items = list(tab),
-    search = $('search').value.trim().toLowerCase();
-  $('itemCount').textContent = items.length;
-  $('scenesTab').setAttribute('aria-pressed', String(isScene));
-  $('subsTab').setAttribute('aria-pressed', String(!isScene));
-  $('search').placeholder = isScene ? '搜索镜头或文案' : '搜索字幕';
-  $('addItem').textContent = isScene ? '＋ 在播放头添加镜头' : '＋ 在播放头添加字幕';
-  const fragment = document.createDocumentFragment();
-  items.forEach((item, i) => {
-    const id = isScene ? item.id || '#' + (i + 1) : String(i + 1).padStart(2, '0');
-    const title = label(item, tab);
-    if (!(id + ' ' + title + ' ' + (item.note || '')).toLowerCase().includes(search)) return;
-    const b = action('', () => selectItem(tab, i), 'item' + (item.omitted ? ' omitted' : ''));
-    b.setAttribute('aria-current', String(i === selected[tab] && inspector === tab));
-    const small = el('small');
-    small.append(el('span', '', id), el('span', '', clock(start(item, tab))));
-    b.append(small, el('strong', '', (item.omitted ? '剪掉 · ' : '') + title));
-    b.title = title;
-    fragment.append(b);
-  });
-  if (!fragment.childNodes.length)
-    fragment.append(
-      el(
-        'p',
-        'empty',
-        search ? '没有匹配的条目' : isScene ? '当前工程没有镜头' : '尚无字幕，可在播放头处添加'
-      )
-    );
-  $('items').replaceChildren(fragment);
-}
-let peaks = [];
-function drawWaveform() {
-  const canvas = $('wave');
-  const width = Math.max(1, Math.min(8192, Math.round(canvas.clientWidth)));
-  canvas.width = width;
-  canvas.height = 48;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#7893ba';
-  for (let x = 0; x < width && peaks.length; x++) {
-    const begin = Math.floor((x * peaks.length) / width);
-    const end = Math.min(peaks.length, Math.max(begin + 1, Math.ceil(((x + 1) * peaks.length) / width)));
-    let peak = 0;
-    for (let i = begin; i < end; i++) peak = Math.max(peak, peaks[i]);
-    const height = Math.max(1, Math.round(23 * Math.sqrt(peak / 255)));
-    ctx.fillRect(x, 24 - height, 1, height * 2);
-  }
-}
-new ResizeObserver(drawWaveform).observe($('wave'));
-function renderTracks() {
-  const width = Number($('zoom').value),
-    duration = project.duration || 1;
-  $('trackArea').style.width = width * 100 + '%';
-  const labels = document.createDocumentFragment();
-  const count = Math.min(100, Math.max(2, Math.floor(($('timelineScroll').clientWidth * width) / 95)));
-  for (let i = 0; i < count; i++) {
-    const time = clock((duration * i) / count);
-    const tick = el('span', 'tick', duration / count < 1 ? time : time.slice(0, 5));
-    tick.style.left = (i / count) * 100 + '%';
-    labels.append(tick);
-  }
-  $('ruler').replaceChildren(labels);
-  for (const [kind, container] of [
-    ['scenes', 'sceneTrack'],
-    ['subtitles', 'subTrack'],
-  ]) {
-    const fragment = document.createDocumentFragment();
-    for (const [i, item] of list(kind).entries()) {
-      const from = start(item, kind),
-        to = end(item, kind);
-      const name = kind === 'scenes' ? (item.id || i + 1) + '  ' + label(item, kind) : item.text;
-      const b = action(
-        name,
-        (event) => {
-          event.stopPropagation();
-          const box = $('trackArea').getBoundingClientRect();
-          const clicked = event.detail ? ((event.clientX - box.left) / box.width) * duration : from;
-          selectItem(kind, i, true, Math.min(Math.max(from, clicked), Math.max(from, to - 0.001)));
-        },
-        'clip'
-      );
-      b.classList.toggle('selected', inspector === kind && i === selected[kind]);
-      b.classList.toggle('sub', kind === 'subtitles');
-      b.classList.toggle('omitted', !!item.omitted);
-      b.title = clock(from) + ' — ' + clock(to) + ' · ' + name;
-      b.style.left = (100 * from) / duration + '%';
-      b.style.width = (100 * (to - from)) / duration + '%';
-      fragment.append(b);
-    }
-    $(container).replaceChildren(fragment);
-  }
-  $('timelineStats').textContent = scenes().length + ' 镜 · 成片 ' + clock(outputDuration);
-}
-for (const id of ['ruler', 'sceneTrack', 'subTrack', 'wave']) {
-  $(id).onclick = (event) => {
-    const box = $('trackArea').getBoundingClientRect();
-    seek(((event.clientX - box.left) / box.width) * project.duration);
-  };
-}
-$('zoom').oninput = () => doc && renderTracks();
-new ResizeObserver(() => {
-  if (doc) renderTracks();
-}).observe($('timelineScroll'));
-function switchTab(kind) {
-  tab = inspector = kind;
-  $('search').value = '';
-  paint(false);
-}
-$('scenesTab').onclick = () => switchTab('scenes');
-$('subsTab').onclick = () => switchTab('subtitles');
-$('projectTab').onclick = () => {
-  if (doc) {
-    inspector = inspector === 'project' ? tab : 'project';
-    paint(false);
-  }
-};
-$('search').oninput = () => doc && renderItems();
-function inputField(container, text, value, options, onEdit) {
-  const wrap = el('label', '', text),
-    type = options.type || 'text';
-  let input;
-  if (options.choices) {
-    input = el('select');
-    const choices = new Map(Object.entries(options.choices));
-    if (!choices.has(String(value ?? ''))) choices.set(String(value ?? ''), String(value ?? ''));
-    for (const [key, caption] of choices) {
-      const option = el('option', '', caption);
-      option.value = key;
-      input.append(option);
-    }
-  } else if (type === 'textarea') input = el('textarea');
-  else {
-    input = el('input');
-    input.type = type;
-    if (type === 'number') {
-      input.step = 'any';
-      input.min = '0';
-      input.max = project.duration;
-    }
-  }
-  input.value = value ?? '';
-  input.disabled = !!job || saving;
-  wrap.append(input);
-  container.append(wrap);
-  input.onfocus = () => {
-    finishInput();
-    historyStart = JSON.stringify(doc);
-  };
-  const edit = () => {
-    if (historyStart === null) historyStart = JSON.stringify(doc);
-    onEdit(type === 'number' ? input.valueAsNumber : input.value, input);
-    try {
-      refreshRanges();
-    } catch {
-      /* An invalid draft stays editable until saved. */
-    }
-    renderItems();
-    renderTracks();
-    controls();
-    updateTime(false);
-    renderResults();
-  };
-  if (type === 'number') {
-    input.oninput = () => {
-      draftDirty = true;
-      controls();
-    };
-    input.onchange = () => {
-      draftDirty = false;
-      edit();
-    };
-  } else input.oninput = edit;
-  input.onblur = () => {
-    finishInput();
-    controls();
-  };
-  return input;
-}
-function timeFields(container, item, kind, index) {
-  const pair = el('div', 'pair');
-  container.append(pair);
-  const isScene = kind === 'scenes',
-    first = isScene ? 'from' : 'start',
-    last = isScene ? 'to' : 'end';
-  for (const key of [first, last]) {
-    inputField(
-      pair,
-      (key === first ? '开始' : '结束') + '（秒）',
-      item[key],
-      { type: 'number' },
-      (value, input) => {
-        const items = list(kind),
-          prev = items[index - 1],
-          next = items[index + 1];
-        const linksPrev = key === first && isScene && prev && Math.abs(prev.to - item.from) < 0.0001;
-        const linksNext = key === last && isScene && next && Math.abs(next.from - item.to) < 0.0001;
-        const lo =
-          key === last ? item[first] + 0.0001 : linksPrev ? prev[first] + 0.0001 : prev?.[last] || 0;
-        const hi =
-          key === first
-            ? item[last] - 0.0001
-            : linksNext
-              ? next[last] - 0.0001
-              : (next?.[first] ?? project.duration);
-        if (!Number.isFinite(value) || value < lo || value > hi) {
-          input.value = item[key];
-          notice('切点超出可用范围（' + round(lo) + ' 至 ' + round(hi) + ' 秒），已还原。');
-          return;
-        }
-        item[key] = round(value);
-        if (linksPrev) prev.to = item.from;
-        if (linksNext) next.from = item.to;
-      }
-    );
-  }
-}
-const captionFields = {
-  topText: '上方文案',
-  bottomText: '下方文案',
-  caption: '图注',
-  badge: '徽标',
-  arcText: '弧线文字',
-  chars: '角字',
-  handle: '账号落款',
-  cta: '收尾文案',
-  subnote: '小注',
-  pill: '标签',
-};
-function renderFields() {
-  const box = $('fields'),
-    fragment = document.createDocumentFragment();
-  $('projectTab').setAttribute('aria-pressed', String(inspector === 'project'));
-  if (inspector === 'project') {
-    const ep = doc.episode;
-    fragment.append(el('h3', '', '工程设置'), el('p', 'detail-tag', project.projectName));
-    inputField(fragment, '工程标题', ep.title, {}, (v) => (ep.title = v));
-    if (!ep.videoPrecomposed && typeof ep.coverTitle === 'string')
-      inputField(fragment, '封面标题', ep.coverTitle, {}, (v) => (ep.coverTitle = v));
-    if (!ep.videoPrecomposed && (!ep.theme || ep.theme === 'framed-ip') && typeof ep.palette !== 'object') {
-      inputField(
-        fragment,
-        '主题配色',
-        ep.palette || '',
-        {
-          choices: {
-            '': '主题默认',
-            ...Object.fromEntries(Object.entries(palettes).map(([k, v]) => [k, k + ' · ' + v])),
-          },
-        },
-        (v) => {
-          if (v) ep.palette = v;
-          else delete ep.palette;
-        }
-      );
-    }
-  } else {
-    const kind = inspector,
-      index = selected[kind],
-      item = list(kind)[index];
-    if (!item)
-      fragment.append(el('p', 'empty', kind === 'scenes' ? '请选择一个镜头' : '请选择或添加一条字幕'));
-    else if (kind === 'scenes') {
-      fragment.append(
-        el('h3', '', item.id || '镜头 ' + (index + 1)),
-        el(
-          'p',
-          'detail-tag',
-          (names[item.mode] || item.mode) + (item.template ? ' / ' + item.template : '')
-        )
-      );
-      timeFields(fragment, item, kind, index);
-      const portrait = !['landscape', '16:9', '4:3', 'standard'].includes(
-        doc.episode.orientation || doc.episode.aspect
-      );
-      if (
-        !doc.episode.videoPrecomposed &&
-        item.mode === 'speaker' &&
-        portrait &&
-        (!doc.episode.theme || doc.episode.theme === 'framed-ip')
-      ) {
-        inputField(fragment, '镜头版式', item.template || '', { choices: templates }, (v) => {
-          if (v) item.template = v;
-          else delete item.template;
-        });
-      }
-      inputField(fragment, '镜头标题', item.title, {}, (v) => (item.title = v));
-      for (const [k, name] of Object.entries(captionFields)) {
-        if (typeof item[k] === 'string') inputField(fragment, name, item[k], {}, (v) => (item[k] = v));
-      }
-      inputField(fragment, '分镜备注', item.note, { type: 'textarea' }, (v) => (item.note = v));
-      const cutButton = action(
-        item.omitted ? '恢复这段' : '剪掉这段',
-        () => {
-          changeCut(item);
-        },
-        'danger'
-      );
-      cutButton.disabled = saving || !!job;
-      fragment.append(cutButton);
-    } else {
-      fragment.append(
-        el('h3', '', '字幕 ' + String(index + 1).padStart(2, '0')),
-        el('p', 'detail-tag', clock(item.start) + ' — ' + clock(item.end))
-      );
-      timeFields(fragment, item, kind, index);
-      inputField(fragment, '字幕文案', item.text, { type: 'textarea' }, (v) => (item.text = v));
-      if (item.omitted) {
-        const restore = action('恢复这段', () => changeCut(item));
-        restore.disabled = saving || !!job;
-        fragment.append(restore);
-      }
-      const del = action('删除此字幕', () => change(() => doc.subtitles.splice(index, 1)), 'danger');
-      del.disabled = saving || !!job;
-      fragment.append(del);
-    }
-  }
-  box.replaceChildren(fragment);
-}
-function newId() {
-  const ids = new Set(scenes().map((s) => s.id));
-  let n = 1;
-  while (ids.has('S' + String(n).padStart(2, '0'))) n++;
-  return 'S' + String(n).padStart(2, '0');
-}
-function splitAt(index, time, plain = false) {
-  const scene = scenes()[index];
-  const t = round(Math.round(time * project.fps) / project.fps);
-  if (!scene || !(t > scene.from && t < scene.to)) {
-    notice('请把播放头移到镜头内部，切点两侧各保留一帧。');
-    return;
-  }
-  // Embedded clips and opening cards carry offsets relative to their scene.
-  // The editor keeps these in the first half; show the replacement before editing.
-  if (scene.opening?.card && scene.opening.card.to > t) {
-    notice('开场浮卡跨过切点，请将播放头移到浮卡结束后再分割。');
-    return;
-  }
-  const basic = plain || scene.clip || scene.clipAnnotations || scene.opening;
-  if (
-    basic &&
-    (scene.template || scene.mode !== 'speaker' || scene.opening || scene.clip || scene.clipAnnotations) &&
-    !confirm('前半段保留当前版式及素材，后半段使用基础画框。继续分割吗？')
-  )
-    return;
-  change(() => {
-    const next = basic ? { mode: 'speaker', ...(scene.omitted ? { omitted: true } : {}) } : copy(scene);
-    Object.assign(next, { id: newId(), from: t, to: scene.to });
-    scene.to = t;
-    scenes().splice(index + 1, 0, next);
-    selected.scenes = index + 1;
-    inspector = tab = 'scenes';
-  });
-}
-function addItem() {
-  const isScene = tab === 'scenes',
-    items = list(tab),
-    t = round(pos);
-  if (t >= project.duration) {
-    notice('请把播放头移到原片结束之前。');
-    return;
-  }
-  const i = atIndex(tab);
-  if (i !== -1 && isScene) {
-    splitAt(i, t, true);
-    return;
-  }
-  if (i !== -1) {
-    notice('当前位置已有字幕，请在字幕间隙添加。');
-    return;
-  }
-  const after = items.findIndex((it) => start(it, tab) > t);
-  const stop = after === -1 ? project.duration : start(items[after], tab);
-  const insert = after === -1 ? items.length : after;
-  change(() => {
-    const item = isScene
-      ? { id: newId(), mode: 'speaker', from: t, to: stop }
-      : { text: '新字幕', start: t, end: round(Math.min(t + 2, stop)) };
-    items.splice(insert, 0, item);
-    selected[tab] = insert;
-    inspector = tab;
-  });
-}
-function merge() {
-  const index = selected.scenes,
-    left = scenes()[index],
-    right = scenes()[index + 1];
-  if (!left || !right || inspector !== 'scenes') return;
-  if (
-    !confirm('合并将采用 ' + (left.id || '当前镜头') + ' 的版式、文案和剪除状态，覆盖后一镜设置。继续吗？')
-  )
-    return;
-  change(() => {
-    left.to = right.to;
-    scenes().splice(index + 1, 1);
-  });
-}
-$('addItem').onclick = addItem;
-$('split').onclick = () => splitAt(selected.scenes, pos);
-$('merge').onclick = merge;
-function updateEditButtons() {
-  if (!doc) return;
-  const s = scenes()[selected.scenes],
-    locked = job || saving || inspector !== 'scenes';
-  $('split').disabled = !!locked || !s || round(pos) <= s.from || round(pos) >= s.to;
-  $('merge').disabled =
-    !!locked ||
-    !s ||
-    selected.scenes >= scenes().length - 1 ||
-    (s.omitted && scenes().filter((scene, i) => i !== selected.scenes + 1 && !scene.omitted).length === 0);
-}
 function controls() {
   const loaded = !!doc,
-    locked = !loaded || saving || !!job;
+    locked = !loaded || saving;
   const changed = loaded && dirty();
   setPickerLocked(!!locked || conflict);
-  $('save').disabled = locked || !changed || conflict;
-  $('undo').disabled = locked || (!past.length && historyStart === null);
+  $('undo').disabled = locked || !past.length;
   $('redo').disabled = locked || !future.length;
-  $('addItem').disabled = !!locked;
   $('saveStatus').textContent = !loaded
     ? '等待工程'
     : saving
@@ -1487,35 +1008,24 @@ function controls() {
           : '已保存';
   $('saveStatus').classList.toggle('dirty', !!(changed || conflict));
   for (const btn of document.querySelectorAll('[data-action]')) btn.disabled = !!locked || conflict;
-  updateEditButtons();
-  updateFrameStatus();
   previewState();
 }
-function paint(resetInputs = true) {
+function paint() {
   if (!doc) return;
-  for (const key of ['scenes', 'subtitles'])
-    selected[key] = Math.min(Math.max(0, selected[key]), Math.max(0, list(key).length - 1));
-  if (resetInputs) finishInput();
   try {
     refreshRanges();
   } catch (error) {
     notice(error.message);
   }
-  if (!scriptView()) {
-    renderItems();
-    renderFields();
-    renderTracks();
-  } else renderLayers();
+  renderLayers();
   updateTime(false);
   controls();
-  renderResults();
 }
 async function save() {
   clearTimeout(autoSaveTimer);
-  if (!doc || saving || job || conflict) return false;
+  if (!doc || saving || conflict || timelineDragging) return false;
   editRow?.finish();
-  document.activeElement?.blur();
-  finishInput();
+  if (!document.activeElement?.closest('#layerTracks')) document.activeElement?.blur();
   if (!dirty()) return true;
   if (doc.subtitles.some((cue) => !cue.text || !cue.text.trim())) {
     notice('字幕文案不能为空。');
@@ -1524,7 +1034,6 @@ async function save() {
   saving = true;
   notice('');
   controls();
-  renderFields();
   try {
     const result = await api('project', {
       method: 'PUT',
@@ -1545,7 +1054,6 @@ async function save() {
     paint();
   }
 }
-$('save').onclick = save;
 $('undo').onclick = () => undo();
 $('redo').onclick = () => undo(true);
 $('dismiss').onclick = () => {
@@ -1562,139 +1070,59 @@ $('draftCopy').onclick = () => {
 $('reload').onclick = () => {
   if (!dirty() || confirm('重新加载磁盘工程会丢弃未保存的修改。继续吗？')) load();
 };
-function renderResults() {
-  const fragment = document.createDocumentFragment();
-  for (const result of latestResults) {
-    const old = result.revision !== project.revision || dirty();
-    if (scriptView()) continue;
-    const label =
-      (result.action === 'render' ? '成片' : taskName[result.action]) + (old ? '（修改前）' : '');
-    if (result.url) {
-      fragment.append(
-        action(
-          (result.action === 'render' ? '播放' : '查看') + label,
-          () => review(result, label),
-          'artifact'
-        )
-      );
-      const a = el('a', 'artifact', '下载' + label);
-      a.href = result.url;
-      a.download = '';
-      fragment.append(a);
-    }
-    if (result.srtUrl) {
-      const a = el('a', 'artifact', '下载 SRT' + (old ? '（修改前）' : ''));
-      a.href = result.srtUrl;
-      a.download = '';
-      fragment.append(a);
-    }
-  }
-  $('results').replaceChildren(fragment);
-}
-function review(result, title) {
-  video.pause();
-  const kind =
-    result.action === 'sheet' || result.action === 'frame'
-      ? 'img'
-      : result.action === 'audio'
-        ? 'audio'
-        : 'video';
-  const media = el(kind);
-  media.src = result.url;
-  if (kind === 'img') media.alt = title;
-  else media.controls = true;
-  $('reviewTitle').textContent = title;
-  $('reviewMedia').replaceChildren(media);
-  $('review').showModal();
-}
-$('closeReview').onclick = () => $('review').close();
-$('review').onclose = () => $('reviewMedia').replaceChildren();
-function finishJob(active) {
-  if (exportJob === active) exportJob = null;
-  if (job === active) job = null;
-  controls();
-  renderFields();
-}
-async function pollJob(active) {
-  if (active !== job && active !== exportJob) return;
+async function pollExport(active) {
+  if (active !== exportJob) return;
   try {
     const state = await api('jobs/' + encodeURIComponent(active.id));
-    if (active !== job && active !== exportJob) return;
-    $('log').textContent = Array.isArray(state.log) ? state.log.join('\n') : String(state.log || '');
-    $('logPanel').hidden = !$('log').textContent || (scriptView() && state.state !== 'error');
+    if (active !== exportJob) return;
     if (state.state === 'running') {
-      setTimeout(() => pollJob(active), 750);
+      setTimeout(() => pollExport(active), 750);
       return;
     }
+    exportJob = null;
     if (state.state === 'error') {
-      finishJob(active);
-      $('jobStatus').textContent = taskName[active.action] + '失败';
-      $('logPanel').open = true;
-      notice(active.action === 'render' ? '导出失败，请重试。' : '任务失败，请查看任务日志并修正后重试。');
-      return;
-    }
-    $('jobStatus').textContent = active.action === 'render' ? '视频已导出' : taskName[active.action] + '完成';
-    if (state.url || state.srtUrl) {
-      latestResults = latestResults.filter(result =>
-        result.action === 'render' ? result.id !== state.id : result.action !== state.action);
+      $('log').textContent = state.log;
+      $('logPanel').hidden = !state.log;
+      notice('导出失败，请重试。');
+    } else if (state.url) {
+      latestResults = latestResults.filter(result => result.id !== state.id);
       latestResults.push(state);
-      renderResults();
-      if (active.action === 'frame') showFrame(state);
-      if (active.action === 'sheet' || active.action === 'audio') review(state, taskName[active.action]);
     }
-    finishJob(active);
-    if (active.download && state.url && active.revision === project.revision && !dirty())
-      $('downloadVideo').click();
+    controls();
+    if (active.download && state.url && active.revision === project.revision && !dirty()) $('downloadVideo').click();
   } catch (error) {
-    if (active !== job && active !== exportJob) return;
-    if (error.status === 404) {
-      finishJob(active);
-      notice('任务记录不存在，请重新运行。');
+    if (active !== exportJob) return;
+    if (error.status !== 404) {
+      setTimeout(() => pollExport(active), 1800);
       return;
     }
-    $('jobStatus').textContent = '读取任务状态失败，正在重连…';
-    setTimeout(() => pollJob(active), 1800);
+    exportJob = null;
+    controls();
+    notice('找不到这次导出，请重试。');
   }
 }
-async function runJob(which) {
-  if (job || saving || !doc) return;
-  const at = Math.min(round(pos), Math.max(0, project.duration - 1 / (project.fps || 30)));
-  const exporting = which === 'render';
-  if (!exporting) video.pause();
-  if (!(await save()) || job || saving) return;
-  if (exporting && exportJob?.revision === project.revision) return;
+async function exportMovie() {
+  if (!doc || saving || !(await save()) || exportJob?.revision === project.revision) return;
+  const active = { revision: project.revision, download: true };
+  exportJob = active;
   notice('');
-  const active = { action: which, at, revision: project.revision, download: exporting };
-  if (exporting) exportJob = active;
-  else job = active;
-  controls();
-  renderFields();
-  $('jobStatus').textContent = taskName[which] + '进行中…';
-  $('log').textContent = '';
   $('logPanel').hidden = true;
+  controls();
   try {
-    const reply = await api('jobs', {
-      method: 'POST',
-      body: JSON.stringify({
-        action: which,
-        revision: active.revision,
-        ...(which === 'frame' ? { at } : {}),
-      }),
-    });
+    const reply = await api('jobs', { method: 'POST', body: JSON.stringify({ action: 'render', revision: active.revision }) });
     active.id = reply.id;
-    pollJob(active);
+    pollExport(active);
   } catch (error) {
-    if (active !== job && active !== exportJob) return;
-    finishJob(active);
-    $('jobStatus').textContent = '任务未启动';
-    notice(error.message, error.status === 409);
+    if (active !== exportJob) return;
+    exportJob = null;
+    controls();
+    notice(error.message);
   }
 }
-for (const button of document.querySelectorAll('[data-action]'))
-  button.onclick = () => runJob(button.dataset.action);
+document.querySelector('[data-action="render"]').onclick = exportMovie;
 document.addEventListener('keydown', (event) => {
   const editing = event.target.closest('input,textarea,select,[contenteditable=true]');
-  if ($('review').open || $('audioPicker').open || !doc || event.isComposing) return;
+  if ($('audioPicker').open || !doc || event.isComposing) return;
   if (event.metaKey || event.ctrlKey) {
     if (event.key.toLowerCase() === 's') {
       event.preventDefault();
@@ -1708,10 +1136,6 @@ document.addEventListener('keydown', (event) => {
     if (event.code === 'Space' && !event.target.closest('button,a,summary')) {
       event.preventDefault();
       togglePlay();
-    }
-    if (!scriptView() && event.key.toLowerCase() === 's' && !$('split').disabled) {
-      event.preventDefault();
-      splitAt(selected.scenes, pos);
     }
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
@@ -1730,49 +1154,25 @@ async function load() {
   try {
     const [result, history] = await Promise.all([api('project'), api('jobs')]);
     video.pause();
-    setSource();
     lastVoicedRender = null;
     layerKey = null;
     past = [];
     future = [];
     latestResults = [];
-    historyStart = null;
     latestResults = history.artifacts || [];
     if (history.preview && !latestResults.some((a) => a.id === history.preview.id))
       latestResults.push(history.preview);
-    job = null;
     exportJob = null;
-    preferSource = false;
     audition = null;
     accept(result);
     notice('');
     paint();
     seek(0);
-    renderResults();
     const last = history.latest;
-    if (last?.state === 'running' && last.revision === project.revision) {
-      if (last.action === 'render') exportJob = last;
-      else job = last;
-      $('jobStatus').textContent = taskName[last.action] + '进行中…';
+    if (last?.action === 'render' && last.state === 'running' && last.revision === project.revision) {
+      exportJob = last;
       controls();
-      renderFields();
-      pollJob(last);
-    } else if (last?.revision === project.revision) {
-      $('jobStatus').textContent = taskName[last.action] + (last.state === 'error' ? '失败' : '完成');
-      $('log').textContent = last.log;
-      $('logPanel').hidden = !last.log || (scriptView() && last.state !== 'error');
-    }
-    peaks = [];
-    drawWaveform();
-    if (result.hasAudio) {
-      api('waveform')
-        .then((data) => {
-          peaks = data;
-          drawWaveform();
-        })
-        .catch((error) => {
-          $('wave').title = error.message;
-        });
+      pollExport(last);
     }
   } catch (error) {
     notice('打开工程失败。' + error.message);

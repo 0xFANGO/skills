@@ -804,6 +804,19 @@ test('music choices preserve project settings and explicitly disabled effects', 
   assert.deepEqual(episode.audio, { ...saved, bgm: false });
 });
 
+// A short Fourier projection isolates each fixture tone in the final soundtrack.
+function toneLevel(samples, from, frequency) {
+  const length = 1600, offset = Math.round(from * 16000);
+  let real = 0, imaginary = 0;
+  for (let n = 0; n < length; n++) {
+    const angle = 2 * Math.PI * frequency * n / 16000;
+    const sample = samples[offset + n] * (1 - Math.cos(2 * Math.PI * n / (length - 1)));
+    real += sample * Math.cos(angle);
+    imaginary += sample * Math.sin(angle);
+  }
+  return 2 * Math.hypot(real, imaginary) / length;
+}
+
 test('removing and replacing one use of a sound preserves the other use and speech in the exported AAC', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'fango-single-sfx-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -838,31 +851,19 @@ test('removing and replacing one use of a sound preserves the other use and spee
       '-f', 'f32le', '-ac', '1', '-ar', '16000', '-']);
     return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   }
-  // A short Fourier projection isolates each fixture tone in the final soundtrack.
-  function level(samples, from, frequency) {
-    const length = 1600, offset = Math.round(from * 16000);
-    let real = 0, imaginary = 0;
-    for (let n = 0; n < length; n++) {
-      const angle = 2 * Math.PI * frequency * n / 16000;
-      const sample = samples[offset + n] * (1 - Math.cos(2 * Math.PI * n / (length - 1)));
-      real += sample * Math.cos(angle);
-      imaginary += sample * Math.sin(angle);
-    }
-    return 2 * Math.hypot(real, imaginary) / length;
-  }
   const original = await render('original');
   episode.omittedSfx = [automatic.key];
   assert.deepEqual(layers(), [{ ...automatic, removed: true }, authored]);
   const edited = await render('edited');
-  assert.ok(level(original, 1.11, 580) > level(edited, 1.11, 580) * 8, 'selected 580 Hz sound removed');
-  assert.ok(level(edited, 2.11, 580) > 0.003, 'second use of the same sound retained');
-  assert.ok(level(edited, 1.11, 300) > 0.01, 'voice retained');
-  assert.ok(level(edited, 1.11, 220) > 0.003, 'music retained');
+  assert.ok(toneLevel(original, 1.11, 580) > toneLevel(edited, 1.11, 580) * 8, 'selected 580 Hz sound removed');
+  assert.ok(toneLevel(edited, 2.11, 580) > 0.003, 'second use of the same sound retained');
+  assert.ok(toneLevel(edited, 1.11, 300) > 0.01, 'voice retained');
+  assert.ok(toneLevel(edited, 1.11, 220) > 0.003, 'music retained');
   delete episode.omittedSfx;
   assert.deepEqual(layers(), [automatic, authored]);
   const restored = await render('restored');
-  const before = level(original, 1.11, 580), after = level(edited, 1.11, 580);
-  const restoredLevel = level(restored, 1.11, 580);
+  const before = toneLevel(original, 1.11, 580), after = toneLevel(edited, 1.11, 580);
+  const restoredLevel = toneLevel(restored, 1.11, 580);
   assert.ok(Math.abs(restoredLevel - before) < before * 0.02, 'restored cue matches the original level');
   episode.sfxReplacements = { [automatic.key]: 'paper-desk/paper-slide-in' };
   setEpisodeBgm(episode, 'focus-tech/lofi-rhodes-boombap-86bpm');
@@ -874,18 +875,76 @@ test('removing and replacing one use of a sound preserves the other use and spee
   assert.equal(changed.sourceId, 'paper-desk/marker-highlight');
   assert.deepEqual(untouched, authored);
   const replacement = await render('replacement');
-  assert.ok(level(replacement, 1.11, 440) > level(original, 1.11, 440) * 8, 'replacement effect plays');
-  assert.ok(level(replacement, 1.11, 580) < before / 8, 'original effect removed at that occurrence');
-  assert.ok(level(replacement, 2.11, 580) > 0.003, 'other occurrence retains original effect');
-  assert.ok(level(replacement, 2.45, 300) > 0.01, 'voice retained');
-  assert.ok(level(replacement, 2.45, 174) > level(original, 2.45, 174) * 5, 'selected music plays');
+  assert.ok(toneLevel(replacement, 1.11, 440) > toneLevel(original, 1.11, 440) * 8, 'replacement effect plays');
+  assert.ok(toneLevel(replacement, 1.11, 580) < before / 8, 'original effect removed at that occurrence');
+  assert.ok(toneLevel(replacement, 2.11, 580) > 0.003, 'other occurrence retains original effect');
+  assert.ok(toneLevel(replacement, 2.45, 300) > 0.01, 'voice retained');
+  assert.ok(toneLevel(replacement, 2.45, 174) > toneLevel(original, 2.45, 174) * 5, 'selected music plays');
 
   episode.omittedSfx = [automatic.key];
   setEpisodeBgm(episode, false);
   const muted = await render('muted');
-  assert.ok(level(muted, 1.11, 440) < level(replacement, 1.11, 440) / 8, 'removed replacement stays muted');
-  assert.ok(level(muted, 2.45, 174) < level(replacement, 2.45, 174) / 5, 'music mute is independent');
-  assert.ok(level(muted, 2.11, 580) > 0.003 && level(muted, 2.45, 300) > 0.01);
-  t.diagnostic(`Replaced cue (440 Hz) ${level(replacement, 1.11, 440).toFixed(4)}, muted ${level(muted, 1.11, 440).toFixed(4)}. New music (174 Hz) ${level(replacement, 2.45, 174).toFixed(4)}, muted ${level(muted, 2.45, 174).toFixed(4)}.`);
-  t.diagnostic(`580 Hz amplitude: selected ${before.toFixed(4)} → ${after.toFixed(4)} → ${restoredLevel.toFixed(4)}; other use ${level(edited, 2.11, 580).toFixed(4)}`);
+  assert.ok(toneLevel(muted, 1.11, 440) < toneLevel(replacement, 1.11, 440) / 8, 'removed replacement stays muted');
+  assert.ok(toneLevel(muted, 2.45, 174) < toneLevel(replacement, 2.45, 174) / 5, 'music mute is independent');
+  assert.ok(toneLevel(muted, 2.11, 580) > 0.003 && toneLevel(muted, 2.45, 300) > 0.01);
+  t.diagnostic(`Replaced cue (440 Hz) ${toneLevel(replacement, 1.11, 440).toFixed(4)}, muted ${toneLevel(muted, 1.11, 440).toFixed(4)}. New music (174 Hz) ${toneLevel(replacement, 2.45, 174).toFixed(4)}, muted ${toneLevel(muted, 2.45, 174).toFixed(4)}.`);
+  t.diagnostic(`580 Hz amplitude: selected ${before.toFixed(4)} → ${after.toFixed(4)} → ${restoredLevel.toFixed(4)}; other use ${toneLevel(edited, 2.11, 580).toFixed(4)}`);
+});
+
+test('edited music and effect intervals move, trim and loop from the selected source offsets in an AAC export', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-audio-intervals-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // Two distinct tones per sample make the clip's source phase audible.
+  function tones(id, first, second) {
+    const path = id + '.wav';
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=f=' + first + ':d=0.25:r=48000',
+      '-f', 'lavfi', '-i', 'sine=f=' + second + ':d=0.25:r=48000', '-filter_complex',
+      '[0:a][1:a]concat=n=2:v=0:a=1', '-c:a', 'pcm_s16le', join(dir, path)]);
+    return { id, path, sha256: sha256File(join(dir, path)), license: 'CC0-1.0' };
+  }
+  writeFileSync(join(dir, 'catalog.json'), JSON.stringify({ bgm: [tones('music', 220, 330)], sfx: [tones('effect', 550, 770)] }));
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=64x96:r=20:d=4',
+    '-f', 'lavfi', '-i', 'sine=f=110:r=48000:d=4', '-c:v', 'libx264', '-c:a', 'aac', join(dir, 'source.mp4')]);
+  const episode = { video: 'source.mp4', videoPrecomposed: true, duration: 4, fps: 20,
+    audio: { libraryDir: dir, bgm: 'music', useBedStem: false, bgmEnterAt: 0.6, bgmFadeInSec: 0, bgmFadeOutSec: 0 },
+    scenes: [{ id: 'A', from: 0, to: 4, mode: 'speaker', sfxReplace: true,
+      sfx: [{ id: 'effect', at: 0.15 }, { id: 'effect', at: 2.8 }] }],
+  };
+  const inherited = { bgmTiming: { from: 0.2, to: 0.8, offset: 0 }, scenes: episode.scenes };
+  const missing = { audio: { bgm: 'music', libraryDir: join(dir, 'missing') } };
+  assert.ok(shouldMixEpisodeAudio(inherited, missing, 'portrait', dir));
+  assert.match(validateEpisodeAudio(inherited, { themeJson: missing, duration: 4 }).errors.join(' '), /audio catalog not found/);
+  const { config } = resolveAudioConfig(episode);
+  const [first, second] = listSfxLayers(episode, config, { duration: 4 });
+  episode.bgmTiming = { from: 0.8, to: 2.1, offset: 0.75 };
+  episode.sfxTimings = { [first.key]: { from: 1.6, to: 2.3, offset: 0.25 } };
+  const [moved, untouched] = listSfxLayers(episode, config, { duration: 4 });
+  assert.deepEqual([moved.key, moved.baseFrom, moved.from, moved.to, moved.offset, moved.loop, moved.assetDuration],
+    [first.key, 0.15, 1.6, 2.3, 0.25, true, 0.5]);
+  assert.deepEqual(untouched, second);
+  assert.equal(validateEpisodeAudio({ ...episode, bgmTiming: { ...episode.bgmTiming, to: 4.1 } }, { duration: 4 }).errors.length, 1);
+  assert.equal(validateEpisodeAudio({ ...episode, sfxTimings: { [first.key]: { ...episode.sfxTimings[first.key], offset: -1 } } }, { duration: 4 }).errors.length, 1);
+
+  const ep = join(dir, 'episode.json'), out = join(dir, 'timed.mp4');
+  writeFileSync(ep, JSON.stringify(episode));
+  await renderEpisode(ep, out, { skipCheck: true });
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', out, '-map', '0:a:0', '-f', 'f32le', '-ac', '1', '-ar', '16000', '-']);
+  const samples = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+  function signal(time, frequency, audible) {
+    const amplitude = toneLevel(samples, time, frequency);
+    assert.ok(audible ? amplitude > 0.002 : amplitude < 0.001, time + 's, ' + frequency + ' Hz: ' + amplitude);
+  }
+  signal(0.25, 550, false);
+  signal(0.55, 330, false);
+  signal(0.85, 330, true);
+  signal(1.1, 220, true);
+  signal(1.36, 330, true);
+  signal(2.2, 220, false);
+  signal(1.65, 770, true);
+  signal(1.92, 550, true);
+  signal(2.16, 770, true);
+  signal(2.45, 770, false);
+  signal(2.85, 550, true);
+  signal(3.15, 770, true);
+  signal(2.5, 110, true);
 });

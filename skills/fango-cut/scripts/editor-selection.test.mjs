@@ -102,14 +102,6 @@ test('list, track and picture select the same painted occurrence across cuts', a
   assert.ok(await input.evaluate(node => node === document.activeElement));
   await row('subtitle:0').locator('time').click();
   await selected('subtitle:0');
-  await page.locator('#toolsMenu > summary').click();
-  await page.locator('#timelineMode').click();
-  await page.locator('#items button').first().click();
-  assert.equal(await page.locator('#caption[data-selected-layer]').innerText(), 'First');
-  await page.locator('#subTrack button').last().click();
-  assert.equal(await page.locator('#caption[data-selected-layer]').innerText(), 'Second');
-  await page.locator('#scriptMode').click();
-  await selected('subtitle:2');
   await page.locator('#musicSpan').click();
   assert.equal(await page.locator('#musicTitle').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#now').innerText(), '00:00.25');

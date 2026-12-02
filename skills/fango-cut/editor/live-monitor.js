@@ -85,7 +85,7 @@ function updateDraft() {
   soundEvents = draftEffects(project, src).filter((s) => s.url && !omitted.has(s.key));
   audioBeds = [];
   const bgm = draftMusic(project, src);
-  if (bgm?.url) audioBeds.push({ ...bgm, key: 'bgm', loop: true, outputTime: time => time });
+  if (bgm?.url) audioBeds.push({ ...bgm, key: 'bgm' });
   if (options.dryVoiceUrl) audioBeds.push({ key: 'voice', url: options.dryVoiceUrl, from: 0, gain: 1 });
   else if (!project.hasAudio && priorMix) {
     audioBeds.push({ key: 'prepared-voice', url: priorMix.url, from: 0, to: options.duration, gain: 1, outputTime: priorMix.outputTime });
@@ -225,10 +225,14 @@ function syncAudio(time) {
     // Preload nearby cues while paused or before their attack, including very short transients.
     if (time <= to && time >= from - 1) trackFor(s.key, s.url);
     if (!playing || time < from || time >= to) continue;
-    sounding.add(s.key);
     const audio = trackFor(s.key, s.url);
-    let offset = s.outputTime ? s.outputTime(time) : time - from;
-    if (s.loop && Number.isFinite(audio.duration) && audio.duration > 0) offset %= audio.duration;
+    let offset = s.outputTime ? s.outputTime(time) : (s.offset ?? 0) + time - from;
+    const sourceLength = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : s.assetDuration;
+    if (sourceLength > 0) {
+      if (s.loop) offset %= sourceLength;
+      else if (offset >= sourceLength) continue;
+    }
+    sounding.add(s.key);
     if (audio.paused || Math.abs(audio.currentTime - offset) > 0.13) audio.currentTime = offset;
     let gain = s.gain ?? 1;
     if (s.fadeIn > 0) gain *= Math.min(1, (time - from) / s.fadeIn);

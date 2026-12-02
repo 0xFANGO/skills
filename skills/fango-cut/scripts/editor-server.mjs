@@ -16,7 +16,7 @@ import { waveform } from './editor-waveform.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const uiDir = join(scriptDir, '../editor');
-const staticFiles = new Set(['index.html', 'editor.js', 'editor.css', 'live-monitor.js', 'audio-picker.js']);
+const staticFiles = new Set(['index.html', 'editor.js', 'editor.css', 'live-monitor.js', 'audio-picker.js', 'timeline-edit.js']);
 const jobsConfig = new Map([
   ['check', ['--check']],
   ['frame', ['--frame', 'frame.png']],

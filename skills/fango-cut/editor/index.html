@@ -8,29 +8,21 @@
     <link href="/editor.css" rel="stylesheet" />
     <script type="module" src="/editor.js"></script>
   </head>
-  <body data-view="script">
+  <body class="workbench">
     <header class="masthead">
       <div class="brand"><i class="mark" aria-hidden="true"></i>Fango Cut</div>
       <div class="project">
         <span class="slash">/</span>
         <h1 id="projectName">剪辑工作台</h1>
       </div>
-      <button id="scriptMode" class="advanced-only" aria-pressed="true">返回工作台</button>
-      <details class="tools-menu" id="toolsMenu">
-        <summary>更多</summary>
-        <div>
-          <button id="timelineMode" aria-pressed="false">时间线</button>
-          <a id="downloadSubs" hidden download>下载字幕</a>
-        </div>
-      </details>
       <div class="actions">
         <span class="status" id="saveStatus" role="status">正在打开</span>
         <button id="undo" class="icon" title="撤销 (⌘/Ctrl Z)" aria-label="撤销">
           ↶ <span class="undo-word">撤销</span>
         </button>
         <button id="redo" class="icon" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做">↷</button>
-        <button id="save" class="advanced-only">保存工程</button
-        ><button class="accent" data-action="render">导出 MP4</button
+        <a id="downloadSubs" class="subtitle-download" hidden download>下载字幕</a>
+        <button class="accent" data-action="render">导出 MP4</button
         ><a class="accent" id="downloadVideo" download hidden>下载 MP4</a>
       </div>
     </header>
@@ -57,29 +49,11 @@
             <p class="layer-empty" id="layerEmpty" hidden></p>
           </div>
         </section>
-        <aside class="library panel">
-          <div class="panel-head">
-            <h2>剪辑清单</h2>
-            <span id="itemCount" class="count"></span>
-          </div>
-          <div class="tabs" aria-label="清单类型">
-            <button id="scenesTab" aria-pressed="true">分镜</button
-            ><button id="subsTab" aria-pressed="false">字幕</button>
-          </div>
-          <input type="search" id="search" aria-label="搜索清单" placeholder="搜索镜头或文案" />
-          <div id="items" class="items"></div>
-          <button id="addItem" class="add">＋ 添加镜头</button>
-        </aside>
         <section class="monitor panel" aria-label="视频预览">
           <div class="panel-head">
             <h2 id="monitorTitle"><i class="live-dot"></i>剪后预览</h2>
             <div class="script-only preview-options">
-              <span class="source-type" id="sourceType">原片原声</span
-              ><button id="mediaSwitch" hidden>原片试剪</button>
-            </div>
-            <div class="monitor-tools advanced-only">
-              <span id="format" class="mono muted"></span
-              ><button id="frame" data-action="frame">预览当前合成帧</button>
+              <span class="source-type" id="sourceType">原片原声</span>
             </div>
           </div>
           <div class="precomposed" id="baked" hidden>
@@ -93,8 +67,6 @@
               <iframe id="liveStage" title="实时合成画面" tabindex="-1" aria-hidden="true" hidden></iframe>
               <span id="caption" hidden></span>
             </div>
-            <img id="composition" alt="当前工程合成帧" hidden />
-            <div id="frameInfo" hidden><span></span><button id="source">返回原片</button></div>
             <button id="stagePlay" class="script-only" aria-label="在画面中播放" hidden>
               <span aria-hidden="true">▶</span><b>播放成片</b>
             </button>
@@ -111,17 +83,11 @@
             <button id="mute" title="静音" aria-label="静音" aria-pressed="false">声音开</button>
           </div>
         </section>
-        <aside class="inspector panel">
-          <div class="panel-head">
-            <h2>检查器</h2>
-            <button id="projectTab" aria-pressed="false">工程设置</button>
-          </div>
-          <div id="fields" class="fields"></div>
-        </aside>
       </div>
       <section id="layerTimeline" class="script-only" aria-labelledby="layerTimelineTitle">
         <div class="layers-timeline-head">
           <h2 id="layerTimelineTitle">元素时间线</h2>
+          <span class="timeline-hint">拖动移位 · 两端调时长</span>
           <span id="layerTimelineClock" class="mono"></span>
         </div>
         <div class="layer-track-grid">
@@ -130,46 +96,7 @@
           <div id="layerTracks"></div>
         </div>
       </section>
-      <section class="timeline panel">
-        <div class="panel-head">
-          <h2>时间线 <span id="timelineStats" class="muted"></span></h2>
-          <div class="timeline-tools">
-            <button id="split" title="在播放头处分割选中镜头 (S)">分割镜头</button
-            ><button id="merge" title="延长选中镜头，采用其设置合并后一镜">合并后一镜</button>
-            <label>缩放 <input type="range" id="zoom" min="1" max="10" value="1" step="0.5" /></label>
-          </div>
-        </div>
-        <div class="tracks">
-          <div class="track-labels">
-            <span></span><strong>分镜</strong><strong>字幕</strong><strong>原声</strong>
-          </div>
-          <div class="timeline-scroll" id="timelineScroll">
-            <div id="trackArea">
-              <div id="ruler" title="点击定位播放头"></div>
-              <div id="sceneTrack" class="lane"></div>
-              <div id="subTrack" class="lane"></div>
-              <canvas id="wave" aria-label="原声音量波形，点击定位"></canvas>
-              <div id="playhead" aria-hidden="true"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="delivery panel">
-        <div class="panel-head advanced-only">
-          <h2>质检与交付</h2>
-          <span class="muted">使用已保存的工程</span>
-        </div>
-        <div class="job-tools advanced-only">
-          <button data-action="check">运行质检</button><button data-action="sheet">生成构图样张</button
-          ><button data-action="audio">混音试听</button>
-        </div>
-        <div id="jobStatus" role="status"></div>
-        <div id="results" aria-live="polite"></div>
-        <details id="logPanel" hidden>
-          <summary>任务日志</summary>
-          <pre id="log"></pre>
-        </details>
-      </section>
+      <details id="logPanel" hidden><summary>导出日志</summary><pre id="log"></pre></details>
     </main>
     <dialog id="audioPicker" aria-labelledby="audioPickerTitle">
       <div class="picker-header">
@@ -183,13 +110,6 @@
         <div id="audioSelection" aria-live="polite">尚未选择</div>
         <button id="applyAudio" class="accent" disabled>应用并播放</button>
       </div>
-    </dialog>
-    <dialog id="review">
-      <div class="panel-head">
-        <h2 id="reviewTitle"></h2>
-        <button id="closeReview">关闭</button>
-      </div>
-      <div id="reviewMedia"></div>
     </dialog>
   </body>
 </html>

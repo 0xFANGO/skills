@@ -265,6 +265,12 @@ test('saving library selections changes the music and one effect, with protected
     ep => { setEpisodeBgm(ep, 'bed'); ep.audio.libraryDir = '/'; },
     ep => { ep.sfxReplacements = { [first.key]: 'bed' }; },
     ep => { ep.sfxReplacements = { missing: 'ding' }; },
+    ep => { ep.bgmTiming = { from: -0.1, to: 1, offset: 0 }; },
+    ep => { ep.bgmTiming = { from: 0, to: 2.1, offset: 0 }; },
+    ep => { ep.sfxTimings = { missing: { from: 0, to: 1, offset: 0 } }; },
+    ep => { ep.sfxTimings = { [first.key]: { from: 0.4, to: 0.4, offset: 0 } }; },
+    ep => { ep.sfxTimings = { [first.key]: { from: 0.4, to: 1, offset: -0.2 } }; },
+    ep => { ep.sfxTimings = { [first.key]: { from: 0.4, to: 1, offset: 0, url: '/any.wav' } }; },
   ]) {
     const request = structuredClone(before);
     edit(request.episode);
@@ -273,8 +279,15 @@ test('saving library selections changes the music and one effect, with protected
   const request = structuredClone(before);
   setEpisodeBgm(request.episode, 'bed');
   request.episode.sfxReplacements = { [first.key]: 'ding' };
+  request.episode.bgmTiming = { from: 0.2, to: 1.5, offset: 0.4 };
+  request.episode.sfxTimings = { [first.key]: { from: 0.7, to: 1.2, offset: 0.1 } };
   const saved = await saveProject(f.path, request);
   assert.equal(saved.livePreview.bgm.title, 'BED');
+  assert.equal(saved.livePreview.bgm.from, 0.2);
+  assert.equal(saved.livePreview.bgm.to, 1.5);
+  assert.equal(saved.livePreview.bgm.offset, 0.4);
+  const moved = saved.sfxLayers.find(layer => layer.key === first.key);
+  assert.deepEqual([moved.from, moved.to, moved.offset], [0.7, 1.2, 0.1]);
   assert.equal(saved.livePreview.bgm.id, 'bed');
   assert.deepEqual(saved.sfxLayers.map(layer => [layer.key, layer.sourceId, layer.assetId]),
     [[first.key, 'tap', 'ding'], [second.key, 'tap', 'tap']]);

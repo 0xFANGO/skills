@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { listTemplates } from '../themes/framed-ip/scenes.js';
 import { loadOrBuildSubtitles, loadTheme, resolveDefaultThemeId, resolveOrientation, resolveThemeLayout } from './compose.mjs';
-import { listSfxLayers, loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
+import { isAudioTiming, sfxDuration, listSfxLayers, loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
 import { readProjectAudioLibrary, resolvePickerAudioConfig } from './editor-audio-library.mjs';
 import { setEpisodeBgm } from './editor-audio.mjs';
 import { buildLivePreview } from './editor-live-preview.mjs';
@@ -34,7 +34,7 @@ const rendererVersion = (() => {
 })();
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const templates = new Set(listTemplates());
-const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes', 'hiddenImages', 'omittedSfx', 'audio', 'sfxReplacements']);
+const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes', 'hiddenImages', 'omittedSfx', 'audio', 'sfxReplacements', 'bgmTiming', 'sfxTimings']);
 const sceneText = ['title', 'note', 'topText', 'bottomText', 'caption', 'badge', 'arcText', 'chars', 'handle', 'cta', 'subnote', 'pill'];
 const sceneFields = new Set([...sceneText, 'id', 'from', 'to', 'template', 'omitted', 'hiddenImages']);
 const cueFields = new Set(['start', 'end', 'text', 'omitted']);
@@ -96,7 +96,7 @@ function audioVersions(episode, dir, config, duration) {
       if (bgmPath) files.add(bgmPath);
       if (bgmPath && !bgm.error) {
         const { id, title } = bgm.entry;
-        bgmTrack = { file: bgmPath, id, title: title && title !== config.bgm ? title : basename(title || id) };
+        bgmTrack = { file: bgmPath, id, assetDuration: sfxDuration(bgmPath, {}, statSync(bgmPath)), title: title && title !== config.bgm ? title : basename(title || id) };
       }
       for (const id of ids) {
         const file = catalog?.sfxById.get(id)?.path;
@@ -234,8 +234,9 @@ function snapshot(path, mediaFiles) {
   });
   let bgm = livePreview?.bgm ?? null;
   if (!bgm && audio.bgmTrack) {
-    const { id, title, file } = audio.bgmTrack;
-    bgm = { id, title, url: mediaUrl(file) };
+    const { id, title, file, assetDuration } = audio.bgmTrack;
+    const baseFrom = previewConfig.bgmEnterAt;
+    bgm = { id, title, url: mediaUrl(file), assetDuration, baseFrom, from: baseFrom, to: duration, offset: baseFrom, ...episode.bgmTiming };
   } else if (!bgm && config.bgm && config.explicitBgm) {
     bgm = { id: config.bgm, title: basename(config.bgm), unavailable: true };
   }
@@ -328,7 +329,11 @@ function checkLayerSelection(selection, previous, available) {
 function checkAudioEdits(ep, old, history, path, duration) {
   const changedBgm = !equal(ep.audio, old.audio) && !history.some(entry => equal(entry.audio, ep.audio));
   const changedEffects = !equal(ep.sfxReplacements, old.sfxReplacements);
-  if (!changedBgm && !changedEffects) return;
+  const changedTimes = !equal(ep.sfxTimings, old.sfxTimings);
+  if (!equal(ep.bgmTiming, old.bgmTiming) && ep.bgmTiming !== undefined && !isAudioTiming(ep.bgmTiming, duration)) {
+    throw failure('背景音乐需要有效的起止时间与素材起点。');
+  }
+  if (!changedBgm && !changedEffects && !changedTimes) return;
   let catalog;
   const choices = kind => (catalog ??= readProjectAudioLibrary(path).listing)[kind];
   if (changedBgm) {
@@ -340,13 +345,18 @@ function checkAudioEdits(ep, old, history, path, duration) {
     setEpisodeBgm(expected, selection);
     if (!equal(expected.audio, ep.audio)) throw failure('仅可在工作台选择背景音乐。');
   }
-  if (!changedEffects || ep.sfxReplacements === undefined) return;
-  if (!record(ep.sfxReplacements)) throw failure('音效选择需要对应到片中的音效。');
+  if (changedTimes && ep.sfxTimings !== undefined && !record(ep.sfxTimings)) throw failure('音效时间需要对应到片中的音效。');
+  if (changedEffects && ep.sfxReplacements !== undefined && !record(ep.sfxReplacements)) throw failure('音效选择需要对应到片中的音效。');
+  if (!(changedEffects && ep.sfxReplacements) && !(changedTimes && ep.sfxTimings)) return;
   const orientation = resolveOrientation(ep) || 'portrait';
   const { theme } = loadTheme(resolveDefaultThemeId(ep, orientation));
   const { config } = resolveAudioConfig(ep, theme, orientation, { epDir: dirname(path) });
-  const occurrences = new Set(planSceneSfxEvents({ ...ep, omittedSfx: [] }, config, { duration }).events.map(event => event.key));
-  for (const [key, id] of Object.entries(ep.sfxReplacements)) {
+  const occurrences = new Set(planSceneSfxEvents({ ...ep, omittedSfx: [], sfxTimings: undefined }, config, { duration }).events.map(event => event.key));
+  for (const [key, timing] of Object.entries(ep.sfxTimings ?? {})) {
+    if (Object.hasOwn(old.sfxTimings ?? {}, key) && equal(old.sfxTimings[key], timing)) continue;
+    if (!occurrences.has(key) || !isAudioTiming(timing, duration)) throw failure('所选音效或起止时间无效。');
+  }
+  for (const [key, id] of Object.entries(ep.sfxReplacements ?? {})) {
     if (Object.hasOwn(old.sfxReplacements ?? {}, key) && old.sfxReplacements[key] === id) continue;
     if (!occurrences.has(key) || !choices('sfx').some(item => item.id === id)) throw failure('请选择片中的音效和素材库中的替换声音。');
   }

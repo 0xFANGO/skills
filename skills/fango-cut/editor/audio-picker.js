@@ -25,9 +25,17 @@ export function draftMusic(project, episode) {
   if (id === false) return null;
   const known = musicBySetting.get(id);
   const asset = library.bgm.find(item => item.id === (known?.id || id));
-  if (known && !known.unavailable) return asset ? { ...known, url: asset.url } : known;
-  if (!asset) return known || null;
-  return { ...project.livePreview?.bgmMix, id, url: asset.url, title: asset.title, gain: asset.gain ?? project.livePreview?.bgmMix?.gain };
+  if (!known && !asset) return null;
+  const mix = project.livePreview?.bgmMix || {};
+  const baseFrom = mix.baseFrom ?? known?.baseFrom ?? mix.from ?? known?.from ?? 0;
+  const track = asset ? {
+    ...known, id: asset.id, url: asset.url, title: asset.title, unavailable: false,
+    assetDuration: asset.duration ?? known?.assetDuration, gain: asset.gain ?? mix.gain,
+  } : known;
+  return {
+    ...track, ...mix, baseFrom, from: baseFrom, to: project.duration, offset: baseFrom,
+    ...episode.bgmTiming, loop: true,
+  };
 }
 
 export function draftEffects(project, episode) {
@@ -35,12 +43,19 @@ export function draftEffects(project, episode) {
     const id = episode.sfxReplacements?.[sound.key] || sound.sourceId;
     const known = soundsByCue.get(sound.key)?.get(id);
     const asset = library.sfx.find(item => item.id === id);
-    if (known && !known.unavailable) return asset ? { ...known, url: asset.url } : known;
-    if (!asset) return sound;
+    const source = known || sound;
+    const track = asset ? {
+      ...source, assetId: id, label: asset.title, url: asset.url, unavailable: false,
+      gain: asset.gain == null ? source.gain : asset.gain * 10 ** ((sound.gainOffsetDb || 0) / 20),
+    } : source;
+    // A saved span may already be trimmed or moved. Undo and asset replacement
+    // always start from the event's original time and the chosen file's length.
+    const baseFrom = sound.baseFrom ?? sound.from;
+    const assetDuration = asset?.duration ?? track.assetDuration ?? (track.to - track.from);
+    const timing = episode.sfxTimings?.[sound.key];
     return {
-      ...sound, assetId: id, label: asset.title, url: asset.url, unavailable: false,
-      to: Math.min(project.duration, sound.from + (asset.duration ?? (sound.to - sound.from))),
-      gain: asset.gain == null ? sound.gain : asset.gain * 10 ** ((sound.gainOffsetDb || 0) / 20),
+      ...track, baseFrom, assetDuration, from: baseFrom, to: Math.min(project.duration, baseFrom + assetDuration),
+      offset: 0, ...timing, loop: !!timing,
     };
   });
 }

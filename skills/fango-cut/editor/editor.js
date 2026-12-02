@@ -1,4 +1,4 @@
-import { drawLive, prepareLive, setLive } from '/live-monitor.js';
+import { drawLive, layerAtPoint, prepareLive, setLive, setLiveSelection } from '/live-monitor.js';
 import { draftEffects, draftMusic, openAudioPicker, rememberProjectAudio, setPickerLocked } from '/audio-picker.js';
 import { setEpisodeBgm } from '/editor-audio.mjs';
 import { keptRanges } from '/edit-cuts.mjs';
@@ -60,7 +60,7 @@ let pos = 0,
 let past = [],
   future = [],
   historyStart = null,
-  jobTimer,
+  exportJob,
   latestResults = [];
 const scenes = () => doc.episode.scenes;
 const list = (kind) => (kind === 'scenes' ? scenes() : doc.subtitles);
@@ -156,9 +156,6 @@ let rendered = null;
 let lastVoicedRender = null;
 let preferSource = false;
 let pendingSeek = null;
-let backgroundRender = null;
-let previewTimer;
-let previewGeneration = 0;
 
 function currentRender() {
   return (
@@ -195,26 +192,24 @@ function setMedia(artifact = null, keepPlaying = false) {
 function previewState() {
   if (!doc) return;
   const artifact = currentRender();
-  const useRender = scriptView() && artifact && !preferSource && !audition && (!live || video.paused);
+  const inspectLive = !!(layerKey && project.livePreview && project.videoUrl);
+  const useRender = scriptView() && !inspectLive && artifact && !preferSource && !audition && (!live || video.paused);
   const useLive = scriptView() && project.livePreview && project.videoUrl && !preferSource &&
-    (!audition || audition.live) && !useRender && (!artifact || live || audition?.live);
+    (!audition || audition.live) && !useRender && (!artifact || inspectLive || live || audition?.live);
   live = Boolean(useLive);
   const movie = audition ? audition.artifact : useRender ? artifact : null;
   setMedia(movie, true);
   const guideVoice = live && !project.hasAudio && lastVoicedRender?.ranges === JSON.stringify(kept) ? lastVoicedRender : null;
   setLive(live, project, doc, guideVoice);
   if (live) drawLive(pos);
-  const current = backgroundRender?.revision === project.revision ? backgroundRender : null;
-  const working = current?.state === 'running' || job?.action === 'render';
-  const failed = current?.state === 'error';
+  const exporting = exportJob?.revision === project.revision && !dirty();
   if (!frame)
     $('monitorTitle').textContent = scriptView()
-      ? audition ? (audition.layerId ? '音效试听' : '单句试听') : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
+      ? audition ? '音效试听' : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
       : '原片监看';
   $('sourceType').textContent = live ? '工程声音'
     : rendered ? rendered.hasAudio === false ? '无音轨' : '成片声音'
     : '原片原声';
-  $('sourceType').setAttribute('aria-busy', String(!!working && !rendered));
   $('mediaSwitch').hidden = !artifact || !project.videoUrl;
   $('mediaSwitch').textContent = rendered ? '原片试剪' : '返回成片';
   $('downloadVideo').hidden = !artifact;
@@ -229,46 +224,23 @@ function previewState() {
   }
   const generate = document.querySelector('[data-action="render"]');
   generate.hidden = !!artifact;
-  generate.textContent =
-    working || (live && !artifact && !failed) ? '正在更新成片…' : failed ? '重新生成成片' : '生成成片';
-  generate.disabled = !!working || !!(live && !artifact && !failed) || saving || !!job || conflict;
+  generate.textContent = exporting ? '正在导出…' : '导出 MP4';
+  generate.setAttribute('aria-busy', String(!!exporting));
+  generate.disabled = !!exporting || saving || !!job || conflict;
   $('restart').disabled = $('play').disabled = !video.getAttribute('src');
   $('seek').setAttribute('aria-label', scriptView() && !audition ? '剪后播放位置' : '原片播放位置');
   mediaState();
 }
-function watchPreview(delay = 800) {
-  clearTimeout(previewTimer);
-  const generation = ++previewGeneration;
-  previewTimer = setTimeout(async () => {
-    try {
-      const history = await api('jobs');
-      if (generation !== previewGeneration || !project) return;
-      latestResults = history.artifacts || [];
-      if (history.preview && !latestResults.some((a) => a.id === history.preview.id))
-        latestResults.push(history.preview);
-      backgroundRender = history.latest?.action === 'render' ? history.latest : null;
-      renderResults();
-      previewState();
-      updateTime(false);
-      if (!project.hasAudio && scriptView()) renderScript();
-      const failedHere =
-        backgroundRender?.revision === project.revision && backgroundRender.state === 'error';
-      if (!currentRender() && !failedHere) watchPreview(1400);
-    } catch {
-      if (generation === previewGeneration) watchPreview(2200);
-    }
-  }, delay);
-}
 $('mediaSwitch').onclick = () => {
   video.pause();
   audition = null;
+  layerKey = null;
   preferSource = !!rendered;
   previewState();
   updateTime(false);
 };
 
 const scriptView = () => document.body.dataset.view === 'script';
-const scriptKind = () => (doc.subtitles.length ? 'subtitles' : 'scenes');
 
 function setView(mode) {
   if (!doc) return;
@@ -343,40 +315,35 @@ function changeCut(item) {
   });
 }
 
-function openTextEditor(row, item, kind) {
+function openTextEditor(row, cue) {
   if (saving || job || editRow) return;
   video.pause();
-  const original = kind === 'subtitles' ? item.text : item.title || '';
+  const original = cue.text;
   const textButton = row.querySelector('.sentence-text');
   const editButton = row.querySelector('.edit-word');
   const input = el('textarea', 'sentence-input');
-  input.setAttribute('aria-label', kind === 'subtitles' ? '修改字幕文字' : '修改镜头标题');
+  input.setAttribute('aria-label', '修改字幕文字');
   input.rows = 2;
   input.value = original;
   textButton.hidden = true;
   textButton.after(input);
   editButton.textContent = '完成';
   const initial = JSON.stringify(doc);
-  const field = kind === 'subtitles' ? 'text' : 'title';
   let finished = false;
   function finish(cancel = false) {
     if (finished) return;
     finished = true;
     const value = input.value.trim();
-    if (cancel || (!value && kind === 'subtitles')) {
-      if (!cancel && !value) notice('已保留原字幕。');
-      if (original || kind === 'subtitles') item[field] = original;
-      else delete item[field];
-    } else item[field] = value;
+    if (!cancel && !value) notice('已保留原字幕。');
+    cue.text = !cancel && value ? value : original;
     editRow = null;
     checkpoint(initial);
     textButton.hidden = false;
     input.remove();
     editButton.textContent = '改字';
     row.classList.remove('editing');
-    textButton.textContent = label(item, kind);
-    editButton.onclick = () => openTextEditor(row, item, kind);
-    if (row.closest('#layerList')) renderLayers();
+    textButton.textContent = cue.text;
+    renderLayers();
     updateTime(false);
     controls();
     renderResults();
@@ -387,7 +354,7 @@ function openTextEditor(row, item, kind) {
   editButton.onpointerdown = (event) => event.preventDefault();
   editButton.onclick = () => finish();
   input.oninput = () => {
-    item[field] = input.value;
+    cue.text = input.value;
     controls();
     updateTime(false);
   };
@@ -404,48 +371,11 @@ function openTextEditor(row, item, kind) {
   input.select();
 }
 
-async function listenTo(item, index, kind) {
-  if (audition?.index === index && !video.paused) {
-    video.pause();
-    return;
-  }
-  video.pause();
-  const from = start(item, kind),
-    to = end(item, kind);
-  const artifact = project.hasAudio && project.videoUrl ? null : currentRender();
-  if (!artifact && !project.hasAudio) return;
-  audition = { index, start: from, end: to, artifact };
-  setMedia(artifact);
-  seek(from, { sync: false });
-  previewState();
-
-  try {
-    await video.play();
-  } catch (error) {
-    audition = null;
-    notice(error.message);
-  }
-  markSentence();
-}
-
 const layerNames = { image: '图片', subtitle: '字幕', sfx: '音效' };
 let layerFilter = 'all';
 let layerKey = null;
 let layerRows = [];
 let layers = [];
-
-function setPanel(panel) {
-  editRow?.finish();
-  document.body.dataset.panel = panel;
-  $('elementsPane').hidden = panel !== 'layers';
-  $('transcriptPane').hidden = panel !== 'transcript';
-  $('layerTimeline').hidden = panel !== 'layers';
-  $('layerMode').setAttribute('aria-pressed', String(panel === 'layers'));
-  $('transcriptMode').setAttribute('aria-pressed', String(panel === 'transcript'));
-  if (doc) paint();
-}
-$('layerMode').onclick = () => setPanel('layers');
-$('transcriptMode').onclick = () => setPanel('transcript');
 
 function projectLayers() {
   const images = (project.imageLayers || []).flatMap((image) => {
@@ -498,19 +428,23 @@ function layerTime(layer) {
   return clock(from) + (to - from >= 1 / project.fps ? ' – ' + clock(to) : '');
 }
 
-function locateLayer(layer, reveal = false) {
+function locateLayer(layer, reveal = false, atTime) {
+  layerKey = layer.id;
+  if (layer.kind === 'subtitle') {
+    selected.subtitles = doc.subtitles.indexOf(layer.cue);
+    tab = inspector = 'subtitles';
+  }
   video.pause();
   audition = null;
   preferSource = false;
   previewState();
-  layerKey = layer.id;
   // Pick a retained frame when an element extends across a cut.
   const visible = kept.find((range) => range.end > layer.from && range.start < layer.to);
   const from = visible ? Math.max(layer.from, visible.start) : layer.from;
   const to = visible ? Math.min(layer.to, visible.end) : layer.to;
   // Image entrances often start transparent; land where the image can be inspected.
   const inside = layer.kind === 'image' ? Math.min(0.6, (to - from) / 2) : 0;
-  const target = visible && pos >= from + inside && pos < to ? pos : from + inside;
+  const target = atTime ?? (visible ? from + inside : outputToSource(sourceToOutput(from)));
   seek(target, { sync: false });
   if (reveal) {
     if (layerFilter !== 'all' && layerFilter !== layer.kind) layerFilter = layer.kind;
@@ -518,7 +452,9 @@ function locateLayer(layer, reveal = false) {
     const selectedRow = layerRows.find((entry) => entry.layer.id === layer.id)?.row;
     if (selectedRow) {
       const list = $('layerList');
-      list.scrollTop += selectedRow.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      const bounds = list.getBoundingClientRect(), item = selectedRow.getBoundingClientRect();
+      if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+      else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
       selectedRow.querySelector('.locate-layer').focus({ preventScroll: true });
     }
   }
@@ -541,7 +477,7 @@ async function auditionEffect(layer) {
   const from = Math.max(0, layer.from - 0.08);
   const to = Math.min(project.duration, Math.max(layer.from + 0.25, layer.to) + 0.12);
   if (sourceToOutput(to) <= sourceToOutput(from)) return;
-  audition = { index: -1, layerId: layer.id, start: from, end: to, artifact, live: useLiveSound };
+  audition = { layerId: layer.id, start: from, end: to, artifact, live: useLiveSound };
   previewState();
   seek(from, { sync: false });
   try {
@@ -570,6 +506,7 @@ function editAudio(layer = null) {
   if (saving || job || conflict) return;
   video.pause();
   audition = null;
+  if (layer) locateLayer(layer);
   const current = layer ? layer.assetId : draftMusic(project, doc.episode)?.id;
   openAudioPicker(layer ? 'sfx' : 'bgm', current, (asset) => {
     if (saving || job || conflict) {
@@ -604,12 +541,23 @@ function editAudio(layer = null) {
     }
   });
 }
+function locateMusic(time) {
+  const music = draftMusic(project, doc.episode);
+  if (!music) return editAudio();
+  const from = time ?? Number($('layerTracks').querySelector('[data-layer="bgm"]')?.dataset.start ?? music.from ?? 0);
+  locateLayer({ id: 'bgm', kind: 'bgm', from, to: project.duration });
+}
+$('musicTitle').onclick = () => locateMusic();
+$('musicBed').onclick = event => {
+  if (!event.target.closest('button')) locateMusic();
+};
 function renderMusic() {
   const music = draftMusic(project, doc.episode);
   const from = music ? sourceToOutput(music.from || 0) : 0;
   $('musicSpan').textContent = from > 0 ? clock(from) + ' – ' + clock(outputDuration) : '全片 ' + clock(outputDuration);
   $('musicTitle').textContent = music ? (music.title || music.id || '工程配乐') + (music.unavailable ? '（素材不可用）' : '') : '未添加';
   $('musicBed').classList.toggle('has-music', !!music);
+  $('musicTitle').setAttribute('aria-label', music ? '定位背景音乐：' + $('musicTitle').textContent : '选择背景音乐');
   $('pickBgm').textContent = music ? '更换' : '选择音乐';
   $('pickBgm').setAttribute('aria-label', music ? '更换背景音乐' : '选择背景音乐');
   $('pickBgm').disabled = $('removeBgm').disabled = saving || !!job || conflict;
@@ -645,6 +593,9 @@ function renderLayerList() {
     row.dataset.kind = layer.kind;
     row.dataset.layer = layer.id;
     row.classList.toggle('removed', !!layer.removed);
+    row.onclick = event => {
+      if (!event.target.closest('button, textarea, input, select, a')) locateLayer(layer);
+    };
     const auditionable =
       layer.kind === 'sfx' && !layer.unavailable && !layer.removed && sourceToOutput(layer.to) > sourceToOutput(layer.from);
     const locate = action(
@@ -692,7 +643,7 @@ function renderLayerList() {
         '改字',
         () => {
           locateLayer(layer);
-          openTextEditor(row, layer.cue, 'subtitles');
+          openTextEditor(row, layer.cue);
         },
         'edit-word'
       );
@@ -776,7 +727,10 @@ function renderLayerTracks() {
     const addSpan = (end) => {
       const left = sourceToOutput(start), right = sourceToOutput(end);
       if (right <= left) return;
-      const bar = action(music.title || music.id || '背景音乐', () => { video.pause(); seek(outputToSource(left)); }, 'layer-clip');
+      const source = outputToSource(left);
+      const bar = action(music.title || music.id || '背景音乐', () => locateMusic(source), 'layer-clip');
+      bar.dataset.layer = 'bgm';
+      bar.dataset.start = source;
       bar.title = '配乐 · ' + bar.textContent + ' · ' + clock(left) + ' – ' + clock(right);
       bar.style.left = left / duration * 100 + '%';
       bar.style.width = (right - left) / duration * 100 + '%';
@@ -795,7 +749,7 @@ function renderLayerTracks() {
 }
 
 function updateLayerTime() {
-  if (!doc || !scriptView() || document.body.dataset.panel !== 'layers') return;
+  if (!doc || !scriptView()) return;
   $('layerTimelineClock').textContent = clock(sourceToOutput(pos)) + ' / ' + clock(outputDuration);
   $('layerTracks').style.setProperty(
     '--playhead',
@@ -803,6 +757,7 @@ function updateLayerTime() {
   );
   for (const { layer, row } of layerRows) {
     row.classList.toggle('selected', layer.id === layerKey);
+    row.querySelector('.sentence-text').setAttribute('aria-pressed', String(layer.id === layerKey));
     if (layer.kind === 'sfx' && !layer.removed) {
       const icon = row.querySelector('.layer-icon');
       if (icon && row.querySelector('.locate-layer').title) {
@@ -813,113 +768,29 @@ function updateLayerTime() {
     }
     row.classList.toggle('at-playhead', !layer.removed && pos >= layer.from && pos < layer.to);
   }
+  $('musicBed').classList.toggle('selected', layerKey === 'bgm');
+  $('musicTitle').setAttribute('aria-pressed', String(layerKey === 'bgm'));
   const active = $('layerTracks').querySelector('.selected');
-  if (active?.dataset.layer !== layerKey) {
-    active?.classList.remove('selected');
-    if (layerKey)
-      $('layerTracks')
-        .querySelector('[data-layer="' + CSS.escape(layerKey) + '"]')
-        ?.classList.add('selected');
+  if ((active?.dataset.layer ?? null) !== layerKey) {
+    for (const bar of $('layerTracks').querySelectorAll('.selected')) {
+      bar.classList.remove('selected');
+      bar.setAttribute('aria-pressed', 'false');
+    }
+    if (layerKey) for (const bar of $('layerTracks').querySelectorAll('[data-layer="' + CSS.escape(layerKey) + '"]')) {
+      bar.classList.add('selected');
+      bar.setAttribute('aria-pressed', 'true');
+    }
   }
 }
 
 function renderLayers() {
-  if (editRow || document.body.dataset.panel !== 'layers') return;
+  if (editRow) return;
   layers = projectLayers();
   renderMusic();
   renderLayerList();
   renderLayerTracks();
 }
 
-function renderScript() {
-  if (!scriptView() || editRow || document.body.dataset.panel !== 'transcript') return;
-  const kind = scriptKind(),
-    items = list(kind),
-    fragment = document.createDocumentFragment();
-  $('scriptTitle').textContent = kind === 'subtitles' ? '口播稿' : '镜头清单';
-  const shorten = (t) => (t < 60 ? Number(t.toFixed(2)) + ' 秒' : clock(t));
-  $('scriptStats').textContent =
-    outputDuration < project.duration - 0.001
-      ? '原片 ' + shorten(project.duration) + ' → 剪后 ' + shorten(outputDuration)
-      : items.length + (kind === 'subtitles' ? ' 句' : ' 镜') + ' · ' + shorten(project.duration);
-  const artifact = currentRender();
-  items.forEach((item, i) => {
-    const from = start(item, kind),
-      to = end(item, kind);
-    const keptSeconds = sourceToOutput(to) - sourceToOutput(from);
-    const inherited = kind === 'subtitles' && !item.omitted && keptSeconds < 0.5 / project.fps;
-    const cut = item.omitted || inherited;
-    const row = el('article', 'sentence');
-    row.classList.toggle('is-cut', !!cut);
-    row.dataset.index = i;
-    const head = el('div', 'sentence-meta');
-    const time = el('time', '', clock(from));
-    const hear = action('▶ 试听', () => listenTo(item, i, kind), 'listen');
-    hear.setAttribute(
-      'aria-label',
-      '试听' + (kind === 'subtitles' ? '第 ' + (i + 1) + ' 句' : '镜头 ' + (i + 1))
-    );
-    head.append(hear, time);
-    const body = el('div', 'sentence-body');
-    const textButton = action(label(item, kind), () => listenTo(item, i, kind), 'sentence-text');
-    if (!(project.videoUrl && project.hasAudio) && !(artifact && artifact.hasAudio !== false && !cut)) {
-      hear.disabled = true;
-      textButton.disabled = true;
-    }
-    const actions = el('div', 'sentence-actions');
-    const edit = action('改字', () => openTextEditor(row, item, kind), 'edit-word');
-    const toggle = action(
-      inherited ? '查看已剪镜头' : cut ? '恢复' : '剪掉',
-      () => {
-        if (inherited) {
-          const s = scenes().findIndex((scene) => scene.omitted && scene.from < to && from < scene.to);
-          if (s >= 0) {
-            setView('timeline');
-            selectItem('scenes', s);
-          }
-        } else changeCut(item);
-      },
-      'cut-toggle'
-    );
-    edit.disabled = toggle.disabled = saving || !!job || conflict;
-    actions.append(edit, toggle);
-    body.append(textButton, actions);
-    row.append(head, body);
-    fragment.append(row);
-  });
-  $('sentenceList').replaceChildren(fragment);
-  markSentence();
-}
-let activeRow = null;
-function markSentence() {
-  if (!doc || !scriptView() || document.body.dataset.panel !== 'transcript') return;
-  const index = audition && !video.paused ? audition.index : atIndex(scriptKind());
-  const row = index < 0 ? null : $('sentenceList').children[index];
-  if (activeRow !== row) {
-    activeRow?.classList.remove('is-active');
-    row?.classList.add('is-active');
-    if (row && !video.paused && !audition && !editRow && !document.activeElement.closest('#sentenceList')) {
-      const list = $('sentenceList');
-      const r = row.getBoundingClientRect(),
-        box = list.getBoundingClientRect();
-      if (r.bottom > box.bottom || r.top < box.top)
-        list.scrollTop += r.top - box.top - list.clientHeight / 3;
-    }
-    activeRow = row;
-  }
-  const playing = $('sentenceList').querySelector('.is-listening');
-  const next = audition && !video.paused ? row : null;
-  if (playing !== next) {
-    if (playing) {
-      playing.classList.remove('is-listening');
-      playing.querySelector('.listen').textContent = '▶ 试听';
-    }
-    if (next) {
-      next.classList.add('is-listening');
-      next.querySelector('.listen').textContent = 'Ⅱ 暂停';
-    }
-  }
-}
 function change(edit) {
   if (saving || job) return;
   finishInput();
@@ -983,6 +854,7 @@ function selectItem(kind, index, jump = true, time) {
   }
   tab = inspector = kind;
   selected[kind] = index;
+  layerKey = kind === 'subtitles' ? 'subtitle:' + index : null;
   paint(false);
 }
 function atIndex(kind) {
@@ -990,6 +862,7 @@ function atIndex(kind) {
 }
 function updateTime(sync = true) {
   if (!doc) return;
+  setLiveSelection(layerKey);
   if (live) drawLive(pos);
   const outputClock = scriptView() && (!audition || rendered);
   const clockTime = outputClock ? sourceToOutput(pos) : pos;
@@ -998,7 +871,6 @@ function updateTime(sync = true) {
   $('now').textContent = clock(clockTime);
   $('seek').max = total;
   $('seek').value = clockTime;
-  markSentence();
   updateLayerTime();
   $('playhead').style.left = (100 * pos) / project.duration + '%';
   const subIndex = atIndex('subtitles');
@@ -1016,12 +888,14 @@ function updateTime(sync = true) {
     const index = tab === 'subtitles' ? subIndex : atIndex('scenes');
     if (index >= 0 && index !== selected[tab]) {
       selected[tab] = index;
+      if (tab === 'subtitles' && layerKey?.startsWith('subtitle:')) layerKey = 'subtitle:' + index;
       renderItems();
       renderTracks();
       renderFields();
       controls();
     }
   }
+  caption.toggleAttribute('data-selected-layer', !!cue && layerKey === 'subtitle:' + subIndex);
   updateEditButtons();
 }
 function skipOmitted() {
@@ -1095,7 +969,7 @@ function mediaState() {
     : '暂停';
   $('play').textContent = (video.paused ? '▶ ' : 'Ⅱ ') + label;
   $('play').setAttribute('aria-label', label);
-  $('stagePlay').hidden = (live && (dirty() || past.length > 0)) || !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
+  $('stagePlay').hidden = (live && (layerKey || dirty() || past.length > 0)) || !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
   $('stagePlay').querySelector('b').textContent = video.ended ? '重新播放' : label;
   $('stagePlay').setAttribute('aria-label', '在画面中' + label);
   $('mute').textContent = video.muted ? '已静音' : '声音开';
@@ -1132,8 +1006,15 @@ async function togglePlay() {
 }
 $('play').onclick = togglePlay;
 $('stagePlay').onclick = togglePlay;
-$('picture').onclick = () => {
-  if (scriptView()) togglePlay();
+$('picture').onclick = event => {
+  if (!scriptView()) {
+    if (event.target === $('caption')) selectItem('subtitles', atIndex('subtitles'), true, pos);
+    return;
+  }
+  const key = (live || rendered) && layerAtPoint(event.clientX, event.clientY, pos);
+  const hit = key && layers.find(layer => layer.id === key);
+  if (hit) locateLayer(hit, true, pos);
+  else togglePlay();
 };
 $('source').onclick = setSource;
 $('seek').oninput = () => {
@@ -1470,6 +1351,11 @@ function renderFields() {
       );
       timeFields(fragment, item, kind, index);
       inputField(fragment, '字幕文案', item.text, { type: 'textarea' }, (v) => (item.text = v));
+      if (item.omitted) {
+        const restore = action('恢复这段', () => changeCut(item));
+        restore.disabled = saving || !!job;
+        fragment.append(restore);
+      }
       const del = action('删除此字幕', () => change(() => doc.subtitles.splice(index, 1)), 'danger');
       del.disabled = saving || !!job;
       fragment.append(del);
@@ -1607,8 +1493,7 @@ function paint(resetInputs = true) {
     renderItems();
     renderFields();
     renderTracks();
-  } else if (document.body.dataset.panel === 'layers') renderLayers();
-  else renderScript();
+  } else renderLayers();
   updateTime(false);
   controls();
   renderResults();
@@ -1634,7 +1519,7 @@ async function save() {
       body: JSON.stringify({ revision: project.revision, ...doc }),
     });
     accept(result);
-    watchPreview(150);
+    if (exportJob && exportJob.revision !== result.revision) exportJob = null;
     return true;
   } catch (error) {
     conflict = error.status === 409;
@@ -1712,76 +1597,64 @@ function review(result, title) {
 }
 $('closeReview').onclick = () => $('review').close();
 $('review').onclose = () => $('reviewMedia').replaceChildren();
-async function pollJob() {
-  const active = job;
-  if (!active) return;
+function finishJob(active) {
+  if (exportJob === active) exportJob = null;
+  if (job === active) job = null;
+  controls();
+  renderFields();
+}
+async function pollJob(active) {
+  if (active !== job && active !== exportJob) return;
   try {
     const state = await api('jobs/' + encodeURIComponent(active.id));
-    if (job !== active) return;
+    if (active !== job && active !== exportJob) return;
     $('log').textContent = Array.isArray(state.log) ? state.log.join('\n') : String(state.log || '');
     $('logPanel').hidden = !$('log').textContent || (scriptView() && state.state !== 'error');
     if (state.state === 'running') {
-      jobTimer = setTimeout(pollJob, 750);
+      setTimeout(() => pollJob(active), 750);
       return;
     }
-    job = null;
-    controls();
-    renderFields();
     if (state.state === 'error') {
+      finishJob(active);
       $('jobStatus').textContent = taskName[active.action] + '失败';
       $('logPanel').open = true;
-      notice('任务失败，请查看任务日志并修正后重试。');
+      notice(active.action === 'render' ? '导出失败，请重试。' : '任务失败，请查看任务日志并修正后重试。');
       return;
     }
-    $('jobStatus').textContent =
-      active.action === 'render' ? '视频已导出' : taskName[active.action] + '完成';
+    $('jobStatus').textContent = active.action === 'render' ? '视频已导出' : taskName[active.action] + '完成';
     if (state.url || state.srtUrl) {
-      const artifact = { ...active, ...state };
-      latestResults = latestResults.filter((r) => r.action !== artifact.action);
-      latestResults.push(artifact);
+      latestResults = latestResults.filter(result =>
+        result.action === 'render' ? result.id !== state.id : result.action !== state.action);
+      latestResults.push(state);
       renderResults();
-      if (active.action === 'frame' && state.url) showFrame(artifact);
-      if (active.action === 'sheet' || active.action === 'audio') review(artifact, taskName[active.action]);
+      if (active.action === 'frame') showFrame(state);
+      if (active.action === 'sheet' || active.action === 'audio') review(state, taskName[active.action]);
     }
+    finishJob(active);
+    if (active.download && state.url && active.revision === project.revision && !dirty())
+      $('downloadVideo').click();
   } catch (error) {
-    if (job !== active) return;
+    if (active !== job && active !== exportJob) return;
     if (error.status === 404) {
-      job = null;
-      controls();
-      renderFields();
+      finishJob(active);
       notice('任务记录不存在，请重新运行。');
       return;
     }
     $('jobStatus').textContent = '读取任务状态失败，正在重连…';
-    jobTimer = setTimeout(pollJob, 1800);
+    setTimeout(() => pollJob(active), 1800);
   }
 }
 async function runJob(which) {
   if (job || saving || !doc) return;
-  if (which === 'render') {
-    if (!(await save())) return;
-    try {
-      const revision = project.revision;
-      const reply = await api('jobs', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'render', revision }),
-      });
-      backgroundRender = { id: reply.id, action: 'render', state: 'running', revision };
-      preferSource = false;
-      previewState();
-      watchPreview(200);
-    } catch (error) {
-      notice(error.message);
-    }
-    return;
-  }
   const at = Math.min(round(pos), Math.max(0, project.duration - 1 / (project.fps || 30)));
-  video.pause();
-  if (!(await save())) return;
-  if (job || saving) return;
+  const exporting = which === 'render';
+  if (!exporting) video.pause();
+  if (!(await save()) || job || saving) return;
+  if (exporting && exportJob?.revision === project.revision) return;
   notice('');
-  const active = { action: which, at, revision: project.revision };
-  job = active;
+  const active = { action: which, at, revision: project.revision, download: exporting };
+  if (exporting) exportJob = active;
+  else job = active;
   controls();
   renderFields();
   $('jobStatus').textContent = taskName[which] + '进行中…';
@@ -1797,11 +1670,10 @@ async function runJob(which) {
       }),
     });
     active.id = reply.id;
-    pollJob();
+    pollJob(active);
   } catch (error) {
-    job = null;
-    controls();
-    renderFields();
+    if (active !== job && active !== exportJob) return;
+    finishJob(active);
     $('jobStatus').textContent = '任务未启动';
     notice(error.message, error.status === 409);
   }
@@ -1848,6 +1720,7 @@ async function load() {
     video.pause();
     setSource();
     lastVoicedRender = null;
+    layerKey = null;
     past = [];
     future = [];
     latestResults = [];
@@ -1855,7 +1728,8 @@ async function load() {
     latestResults = history.artifacts || [];
     if (history.preview && !latestResults.some((a) => a.id === history.preview.id))
       latestResults.push(history.preview);
-    backgroundRender = history.latest?.action === 'render' ? history.latest : null;
+    job = null;
+    exportJob = null;
     preferSource = false;
     audition = null;
     accept(result);
@@ -1864,21 +1738,17 @@ async function load() {
     seek(0);
     renderResults();
     const last = history.latest;
-    if (!currentRender()) watchPreview();
-    if (last && last.action !== 'render') {
-      job = last;
-      $('jobStatus').textContent = taskName[last.action] + (last.state === 'running' ? '进行中…' : '');
+    if (last?.state === 'running' && last.revision === project.revision) {
+      if (last.action === 'render') exportJob = last;
+      else job = last;
+      $('jobStatus').textContent = taskName[last.action] + '进行中…';
       controls();
       renderFields();
-      if (last.state === 'running') pollJob();
-      else {
-        job = null;
-        $('jobStatus').textContent = taskName[last.action] + (last.state === 'error' ? '失败' : '完成');
-        $('log').textContent = last.log;
-        $('logPanel').hidden = !last.log || (scriptView() && last.state !== 'error');
-        controls();
-        renderFields();
-      }
+      pollJob(last);
+    } else if (last?.revision === project.revision) {
+      $('jobStatus').textContent = taskName[last.action] + (last.state === 'error' ? '失败' : '完成');
+      $('log').textContent = last.log;
+      $('logPanel').hidden = !last.log || (scriptView() && last.state !== 'error');
     }
     peaks = [];
     drawWaveform();

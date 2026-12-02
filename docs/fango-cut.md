@@ -94,13 +94,13 @@ SKILL=.agents/skills/fango-cut
 node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
 ```
 
-Open the local address printed in the terminal. Click **播放成片** to watch the finished cut with sound. On a new project the editor prepares the cut automatically.
+Open the local address printed in the terminal and press play to watch the edit with sound. Select a row under **片中元素** or a clip on its track to seek to that moment. The preview highlights the selected image or caption. Choose **改字** to edit a caption or **移除** to remove one occurrence of an image or sound. Use **恢复** or undo to bring it back.
 
-Choose a thumbnail, caption or sound effect under **片中元素** or on its track to seek to that point. **移除** removes that occurrence of an image or sound, **恢复** brings it back, and **改字** edits a caption. The monitor redraws the editable layers as you change them, including while paused. The background music row stays visible when the episode has no music. Audition a library track on its own, apply it, then play the mix with the voice. Use the replace action beside a sound effect to change just that occurrence. The picker uses the configured local audio catalog and identifies material synced with Eagle. Changes save automatically while the downloadable movie renders in the background.
+The background music row covers the entire cut. Audition a library track on its own, then apply it to hear the mix with the voice. The replace action beside a sound effect changes that occurrence. The picker uses the configured local audio catalog and identifies material synced with Eagle.
 
-For retakes, open **逐句剪辑** to audition a line and cut it with **剪掉**. Keep the original footage and editable episode with the finished MP4. Images and sound already baked into a source video require the original layers. For precomposed sources, caption edits update the SRT sidecar.
+The editor autosaves and previews edits directly. Choose **导出 MP4** when you need a video file. The editor renders and downloads the movie. For an existing export of the current cut, choose **下载 MP4**. The matching SRT is under **更多 → 下载字幕**. Both files also live in `editor-exports/` beside `episode.json`.
 
-Choose **下载视频** to save the MP4. The matching SRT is under **更多 → 下载字幕**. Both files also live in `editor-exports/` beside `episode.json`.
+Keep the source footage and editable episode with the finished MP4. Images and sound already baked into a source video require the original layers. For precomposed sources, caption edits update the SRT sidecar.
 
 To cut a pause between lines, choose **更多 → 时间线** and split the scene using the waveform. To reopen an episode with a finished video of that revision, pass the MP4 to the editor.
 

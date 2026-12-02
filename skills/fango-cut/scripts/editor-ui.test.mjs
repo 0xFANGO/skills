@@ -8,14 +8,14 @@ import test from 'node:test';
 import { chromium } from 'playwright-chromium';
 import { startEditor } from './editor-server.mjs';
 
-test('default view edits one sentence, saves the cut, and reopens it without changing scene timing', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'fango-sentence-view-'));
+test('the element list edits captions and preserves a legacy sentence cut on reload', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'fango-caption-list-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'episode.json');
   const scenes = [{ id: 'A', from: 0, to: 4, mode: 'speaker' }];
   await writeFile(path, JSON.stringify({
     title: 'Voice edit', duration: 4, fps: 25, audio: false, scenes,
-    subtitleCues: [{ start: 0, end: 2, text: '开头' }, { start: 2, end: 4, text: '重说一句' }],
+    subtitleCues: [{ start: 0, end: 2, text: '开头' }, { start: 2, end: 4, text: '重说一句', omitted: true }],
   }));
   const editor = await startEditor(path);
   t.after(() => editor.close());
@@ -25,8 +25,9 @@ test('default view edits one sentence, saves the cut, and reopens it without cha
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(editor.url);
-  await page.locator('#transcriptMode').click();
-  const row = page.locator('#sentenceList article').nth(1);
+  await page.getByRole('heading', { name: '片中元素' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: '逐句剪辑' }).count(), 0);
+  const row = page.locator('#layerList [data-layer="subtitle:0"]');
   await row.getByRole('button', { name: '改字', exact: true }).waitFor();
   assert.equal(await page.locator('#scriptMode').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('.inspector').isVisible(), false);
@@ -41,19 +42,22 @@ test('default view edits one sentence, saves the cut, and reopens it without cha
   await row.getByRole('button', { name: '改字', exact: true }).click();
   await row.locator('textarea').fill('重录一句');
   const edited = await saved(() => row.locator('textarea').press('Enter'));
-  assert.equal(edited.subtitleCues[1].text, '重录一句');
-  const cut = await saved(() => row.getByRole('button', { name: '剪掉', exact: true }).click());
-  assert.equal(cut.subtitleCues[1].omitted, true);
-  assert.deepEqual(cut.scenes, scenes);
+  assert.equal(edited.subtitleCues[0].text, '重录一句');
+  assert.ok(edited.subtitleCues[1].omitted);
+  assert.deepEqual(edited.scenes, scenes);
 
   await page.reload();
-  await page.locator('#transcriptMode').click();
-  const restored = await saved(() => row.getByRole('button', { name: '恢复', exact: true }).click());
-  assert.ok(!restored.subtitleCues[1].omitted);
-  assert.equal((await saved(() => page.locator('#undo').click())).subtitleCues[1].omitted, true);
+  await page.getByRole('heading', { name: '片中元素' }).waitFor();
+  await row.getByText('重录一句', { exact: true }).waitFor();
+  assert.equal(await page.locator('#duration').innerText(), '00:02.00');
   await page.locator('#toolsMenu > summary').click();
   await page.locator('#timelineMode').click();
   assert.equal(await page.locator('.timeline').isVisible(), true);
+  await page.locator('#subsTab').click();
+  await page.locator('#items button').nth(1).click();
+  const restored = await saved(() => page.getByRole('button', { name: '恢复这段' }).click());
+  assert.ok(!restored.subtitleCues[1].omitted);
+  assert.ok((await saved(() => page.locator('#undo').click())).subtitleCues[1].omitted);
   assert.deepEqual(errors, []);
 });
 
@@ -134,7 +138,7 @@ test('layer tracks open the matching reference and edits keep the other uses and
   }
   await page.locator('#layerFilters button[data-kind="subtitle"]').click();
   await tracks.locator('button[data-layer="image:1:image"]').click();
-  assert.equal(await page.locator('#layerMode').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('heading', { name: '片中元素' }).isVisible(), true);
   const image = list.locator('[data-layer="image:1:image"]');
   assert.equal(await image.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), true);
   const edited = await save(() => image.getByRole('button', { name: '移除', exact: true }).click());
@@ -322,4 +326,61 @@ test('library picks play in the draft before saving; a single cue can be replace
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('pickBgm').disabled);
   assert.equal(await page.locator('#musicTitle').textContent(), '未添加');
+});
+
+test('the workbench stays idle after editing until Export MP4 is pressed, then downloads once', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'fango-explicit-export-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const episode = join(dir, 'episode.json');
+  await writeFile(episode, JSON.stringify({
+    title: 'Example', video: 'source.mp4', audio: false, fps: 12, duration: 2,
+    scenes: [{ id: 'A', from: 0, to: 2, mode: 'speaker' }],
+    subtitleCues: [{ start: 0.1, end: 1.8, text: 'Before' }],
+  }));
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=s=96x160:r=12',
+    '-f', 'lavfi', '-i', 'sine=frequency=300', '-t', '2', '-c:v', 'libx264', '-c:a', 'aac', join(dir, 'source.mp4')]);
+  const worker = join(dir, 'compose.mjs');
+  await writeFile(worker, `
+    import { copyFileSync } from 'node:fs';
+    import { dirname, join } from 'node:path';
+    const [ep, action, out] = process.argv.slice(2);
+    if (action !== '--render') process.exit(1);
+    copyFileSync(join(dirname(ep), 'source.mp4'), out);
+  `);
+  const server = await startEditor(episode, { composeScript: worker });
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const calls = [];
+  page.on('request', req => {
+    if (new URL(req.url()).pathname === '/api/jobs') calls.push(req.method());
+  });
+  await page.goto(server.url);
+  const row = page.locator('#layerList [data-kind="subtitle"]');
+  await row.getByRole('button', { name: '改字' }).click();
+  await row.locator('textarea').fill('After');
+  const saving = page.waitForResponse(r => r.request().method() === 'PUT');
+  await row.locator('textarea').press('Enter');
+  assert.ok((await saving).ok());
+  const exportButton = page.getByRole('button', { name: '导出 MP4' });
+  await exportButton.waitFor();
+  assert.ok(await exportButton.isEnabled());
+  // An idle editor previously scheduled a compositor after 750 ms and kept polling jobs.
+  await page.waitForTimeout(1700);
+  assert.deepEqual(calls, ['GET']);
+  const idle = await (await page.request.get(server.url + '/api/jobs')).json();
+  assert.equal(idle.latest, undefined);
+  const newDownload = page.waitForEvent('download');
+  await exportButton.click();
+  const download = await newDownload;
+  assert.equal(download.suggestedFilename(), 'Example.mp4');
+  assert.equal(await download.failure(), null);
+  await page.reload();
+  const cached = page.getByRole('link', { name: '下载 MP4' });
+  await cached.waitFor();
+  const repeat = page.waitForEvent('download');
+  await cached.click();
+  assert.equal((await repeat).url(), download.url());
+  assert.deepEqual(calls, ['GET', 'POST', 'GET']);
 });

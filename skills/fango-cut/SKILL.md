@@ -88,13 +88,13 @@ When the user wants to review or adjust a cut, open the episode with the finishe
 node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" --preview "output/My episode/My episode.mp4"
 ```
 
-If you only have the episode, omit `--preview`. The editor reuses a matching local render or prepares one automatically. For a new talking-head project, add `--edit` to the scaffold command. Repeating it with the same source and output directory reopens the saved cut.
+If you only have the episode, omit `--preview`. The editor previews the source and editable layers and can reuse a matching local export. For a new talking-head project, add `--edit` to the scaffold command. Repeating it with the same source and output directory reopens the saved cut.
 
 Hand off the editable episode with its source footage, image references, separate sound effects and subtitle cues alongside the corresponding finished MP4. Open that episode with `--preview` so the user can play the cut with sound and change its elements. Opening a flattened MP4 as source cannot recover artwork, captions or sounds baked into it.
 
-**片中元素** lists the project's images, captions and sound effects with their positions. Choose an element in the list or on the tracks, then **移除**, **恢复**, or **改字**. Removing an image or sound changes only that occurrence. The monitor previews edits immediately from the source and project layers. The background music row stays visible even when silent. Audition music from the configured audio library, apply a track to the episode or replace one sound effect at its existing time. The editor autosaves and renders the downloadable movie in the background. **逐句剪辑** remains available to audition and cut lines. A sentence cut marks `episode.subtitleCues[].omitted`, and a scene cut marks the scene. Both use source time. Read the saved episode before making a further agent edit.
+**片中元素** lists the project's images, captions and sound effects. Selecting a row or its track seeks the monitor to the element and highlights a visible image or caption. Use **改字** to edit a caption and **移除** or **恢复** to change an individual image or sound. The background music row stays visible even when silent. Audition a track, then apply it to hear it with the voice. A sound effect can be replaced at its existing time. The editor autosaves the episode and previews edits directly. Read the saved episode before making a further agent edit.
 
-Choose **下载视频** for the current MP4 or **更多 → 下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. Open **更多 → 时间线** for waveform splits, scene layouts, frame checks and mix previews. Use the Gate 3 render command for the normal publishing-folder output.
+Choose **导出 MP4** to render and download the movie, **下载 MP4** for a matching existing export, or **更多 → 下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. Open **更多 → 时间线** for waveform splits, scene layouts, frame checks and mix previews. Use the Gate 3 render command for the normal publishing-folder output.
 
 ### Gate 1: Transcribe & Plan Storyboard
 

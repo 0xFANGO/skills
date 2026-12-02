@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -45,7 +45,7 @@ function client(editor) {
   return { get, send, json, startJob, finish };
 }
 
-test('the editor prepares a playable movie automatically, keeps it across restarts and serves seekable outputs', async t => {
+test('only explicit exports run, repeated requests share a movie, and completed downloads survive restart', async t => {
   const { dir, episode, media } = await fixture(t);
   // Exercise real process, status and download boundaries without running HyperFrames for each failure case.
   const worker = join(dir, 'compose-double.mjs');
@@ -87,10 +87,12 @@ test('the editor prepares a playable movie automatically, keeps it across restar
   assert.equal((await send('/api/jobs', { action: 'frame', revision: project.revision, at: 1 })).status, 400);
   assert.equal((await send('/api/jobs', { action: 'check', revision: 'old' })).status, 409);
   const body = { revision: project.revision, action: 'render' };
-  const route = await startJob(body);
+  assert.deepEqual(await json('/api/jobs'), { artifacts: [], preview: null });
+  await assert.rejects(readdir(join(dir, 'editor-exports')), { code: 'ENOENT' });
+  const [route, duplicate] = await Promise.all([startJob(body), startJob(body)]);
+  assert.equal(duplicate, route);
   const status = await json('/api/jobs');
   assert.equal(status.latest.state, 'running');
-  assert.equal(status.latest.background, true);
   assert.equal(status.preview, null);
   assert.equal(route, '/api/jobs/' + status.latest.id);
   assert.equal(await startJob(body), route);
@@ -108,6 +110,8 @@ test('the editor prepares a playable movie automatically, keeps it across restar
   assert.deepEqual(Buffer.from(await (await get(job.url)).arrayBuffer()), await readFile(media));
   assert.equal(await (await get(job.srtUrl)).text(), 'current cues');
   assert.equal((await get(route + '/episode.json')).status, 404);
+  assert.equal(await startJob(body), route);
+  assert.equal((await readdir(join(dir, 'editor-exports'))).length, 1);
   const frame = await finish(await startJob({ ...body, action: 'frame', at: 0.4 }));
   assert.equal(frame.state, 'done', frame.log);
   assert.equal(await (await get(frame.url)).text(), 'current frame');
@@ -132,13 +136,30 @@ test('the editor prepares a playable movie automatically, keeps it across restar
   assert.notEqual(revised.revision, project.revision);
   assert.equal((await next.json('/api/jobs')).preview, null);
   assert.equal((await next.get(job.url, { method: 'HEAD' })).status, 200);
-  const staleRoute = await next.startJob({ action: 'render', revision: revised.revision });
-  await writeFile(episode, JSON.stringify({ ...revised.episode, title: 'external edit' }));
+  assert.equal((await next.json('/api/jobs')).latest.id, job.id);
+  const canceledRoute = await next.startJob({ action: 'render', revision: revised.revision });
+  revised.episode.title = '改在导出过程中';
+  const newer = await (await next.send('/api/project', revised, 'PUT')).json();
+  assert.equal((await next.finish(canceledRoute)).state, 'error');
+  assert.equal((await next.json('/api/jobs')).latest.id, canceledRoute.split('/').pop());
+  const staleRoute = await next.startJob({ action: 'render', revision: newer.revision });
+  await writeFile(episode, JSON.stringify({ ...newer.episode, title: 'external edit' }));
   await writeFile(join(dir, 'release'), '');
   const stale = await next.finish(staleRoute);
   assert.equal(stale.state, 'error');
   assert.equal(stale.url, undefined);
   assert.equal((await next.json('/api/jobs')).preview, null);
+  // Another session starts on a different revision. Exporting the original
+  // revision later reuses its saved file.
+  await reopened.close();
+  const third = await startEditor(episode, { composeScript: worker });
+  t.after(() => third.close());
+  const later = client(third);
+  const current = await later.json('/api/project');
+  current.episode.title = '测试';
+  const undo = await (await later.send('/api/project', current, 'PUT')).json();
+  assert.equal(undo.revision, body.revision);
+  assert.equal(await later.startJob(body), route);
 });
 
 test('supplied movies require sound and the edited duration; the CLI immediately serves the copied movie', async t => {
@@ -183,7 +204,7 @@ test('supplied movies require sound and the edited duration; the CLI immediately
   assert.doesNotMatch(srt, /剪掉/);
 });
 
-test('successive saves while a preview is pending publish only the last revision with real picture, sound and captions', async t => {
+test('successive edits and playback create no jobs until one export produces the final picture, sound and captions', async t => {
   const { dir, episode, initial } = await fixture(t);
   const cues = [
     { start: 0, end: 0.3, text: '前' },
@@ -196,24 +217,25 @@ test('successive saves while a preview is pending publish only the last revision
   t.after(() => editor.close());
   const api = client(editor);
   let draft = await api.json('/api/project');
-  const first = (await api.json('/api/jobs')).latest;
-  assert.equal(first.state, 'running');
+  assert.equal((await api.json('/api/jobs')).latest, undefined);
 
   draft.episode.title = '第一版';
   let response = await api.send('/api/project', draft, 'PUT');
   assert.equal(response.status, 200);
   draft = await response.json();
-  const middle = (await api.json('/api/jobs')).latest;
-  assert.equal(middle.revision, draft.revision);
+  assert.equal((await api.json('/api/jobs')).latest, undefined);
   draft.subtitles[1].omitted = true;
   response = await api.send('/api/project', draft, 'PUT');
   assert.equal(response.status, 200);
   const saved = await response.json();
-  assert.equal((await api.json('/api/jobs')).preview, null);
+  assert.equal((await api.get('/media/source', { headers: { Range: 'bytes=0-127' } })).status, 206);
+  assert.equal((await api.get('/preview/stage.html')).status, 200);
+  assert.deepEqual(await api.json('/api/jobs'), { artifacts: [], preview: null });
+  await assert.rejects(readdir(join(dir, 'editor-exports')), { code: 'ENOENT' });
   const route = await api.startJob({ action: 'render', revision: saved.revision });
   const done = await api.finish(route);
   assert.equal(done.state, 'done', done.log);
-  for (const id of [first.id, middle.id]) assert.equal((await api.json('/api/jobs/' + id)).state, 'error');
+  assert.equal((await readdir(join(dir, 'editor-exports'))).length, 1);
   assert.equal(done.revision, saved.revision);
   assert.equal(done.hasAudio, true);
   assert.equal(done.duration, 0.6);
@@ -319,6 +341,13 @@ test('audition verified Eagle and local catalog tracks with the project mix vari
   assert.equal(head.status, 200);
   assert.equal(Number(head.headers.get('Content-Length')), hit.length);
   assert.equal((await get('/media/library/not-a-track')).status, 404);
+
+  const draft = await json('/api/project');
+  draft.episode.audio = { ...draft.episode.audio, enabled: true, sfx: false, bgm: music.id };
+  const saved = await client(editor).send('/api/project', draft, 'PUT');
+  assert.equal(saved.status, 200, await saved.text());
+  assert.deepEqual(await json('/api/jobs'), { artifacts: [], preview: null });
+  await assert.rejects(readdir(join(dir, 'editor-exports')), { code: 'ENOENT' });
 
   await episodeWith(false);
   const fullTrack = (await json('/api/audio-library')).bgm[0];

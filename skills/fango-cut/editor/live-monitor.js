@@ -21,6 +21,7 @@ let ready = false;
 let stageFailed = false;
 const status = document.getElementById('previewStatus');
 let lastTime = 0;
+let selectedLayer = null;
 let sourceSize;
 let pictureKey;
 let episode = {};
@@ -41,6 +42,7 @@ function resize() {
   frame.style.width = width + 'px';
   frame.style.height = height + 'px';
   frame.style.transform = 'scale(' + scale + ')';
+  frame.contentDocument?.documentElement?.style.setProperty('--selection-width', 2 / scale + 'px');
 }
 new ResizeObserver(resize).observe(stage);
 
@@ -109,6 +111,16 @@ export function prepareLive(p, d) {
     if (request !== generation) return;
     await win.initStage({ ...options, themeJson: options.theme, episode, scenesJs, openingScenesJs });
     if (request !== generation) return;
+    const css = win.document.createElement('style');
+    css.textContent = `
+      [data-image-slot], #preview-sub [data-layer] { pointer-events: auto; }
+      [data-selected-layer] { outline: var(--selection-width, 6px) solid #326ac7 !important;
+        outline-offset: calc(-1 * var(--selection-width, 6px)); }
+      #preview-sub [data-selected-layer] { outline-offset: var(--selection-width, 6px); }
+    `;
+    win.document.getElementById('editor-selection-style')?.remove();
+    css.id = 'editor-selection-style';
+    win.document.head.append(css);
     ready = true;
     if (active) drawLive(lastTime);
   }).catch(error => {
@@ -298,14 +310,64 @@ export function drawLive(time) {
   status.hidden = ready || !!episode.videoPrecomposed;
   if (!status.hidden) status.textContent = stageFailed ? '实时画面载入失败，请刷新重试' : '正在载入实时画面…';
   if (frame.hidden) return;
-  const cue = draft.subtitles.find(c => !c.omitted && t >= c.start && t < c.end);
+  paintStage(t, index, place);
+  drawCameraPip();
+}
+
+export function setLiveSelection(key) {
+  selectedLayer = key;
+}
+
+// The template identifies each painted image slot. This keeps repeated uses of
+// the same file distinct and uses the browser's actual animated and clipped hit areas.
+function paintStage(t, index, place) {
+  const cueIndex = draft.subtitles.findIndex(c => !c.omitted && t >= c.start && t < c.end);
   const sub = place?.subtitle;
-  const html = (cue?.text || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const text = draft.subtitles[cueIndex]?.text || '';
+  const html = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   frame.contentWindow.seek(t, {
-    subtitleHtml: html,
+    subtitleHtml: html && '<span data-layer="subtitle:' + cueIndex + '">' + html + '</span>',
     hideSubtitle: sub?.hidden || captionButton.getAttribute('aria-pressed') !== 'true',
     subtitleTopPx: sub?.yRatio != null ? sub.yRatio * options.canvas.height : undefined,
     isLight: sub?.light,
   });
-  drawCameraPip();
+  const stageDoc = frame.contentDocument;
+  for (const img of stageDoc.querySelectorAll('#layer [data-image-slot]')) {
+    const slot = img.dataset.imageSlot;
+    const global = slot === 'sticker' || (slot === 'avatar' && !episode.scenes[index]?.avatar);
+    img.dataset.layer = 'image:' + (global ? -1 : index) + ':' + slot;
+  }
+  if (selectedLayer) {
+    stageDoc.querySelector('[data-layer="' + CSS.escape(selectedLayer) + '"]')?.setAttribute('data-selected-layer', '');
+  }
+}
+
+export function layerAtPoint(clientX, clientY, time) {
+  if (!ready || !options || episode.videoPrecomposed) return null;
+  const { width, height } = options.canvas;
+  const bounds = (active ? frame : video).getBoundingClientRect();
+  const scale = Math.min(bounds.width / width, bounds.height / height);
+  if (!scale) return null;
+  const x = (clientX - bounds.left - (bounds.width - width * scale) / 2) / scale;
+  const y = (clientY - bounds.top - (bounds.height - height * scale) / 2) / scale;
+  if (x < 0 || y < 0 || x >= width || y >= height) return null;
+  const wasHidden = frame.hidden;
+  try {
+    if (wasHidden) {
+      // Hit-test the editable stage even when the visible video is a saved export.
+      updateDraft();
+      frame.style.width = width + 'px';
+      frame.style.height = height + 'px';
+      frame.hidden = false;
+      const t = Math.min(time, Math.max(0, options.duration - 0.001));
+      const i = episode.scenes.findIndex(scene => t >= scene.from && t < scene.to);
+      const placement = options.placements?.[i];
+      const normal = episode.scenes[i]?.template === draft.episode.scenes[i]?.template;
+      paintStage(t, i, normal ? placement?.normal : placement?.withoutImage);
+    }
+    return frame.contentDocument.elementsFromPoint(x, y)
+      .find(node => node.dataset?.layer && node.checkVisibility?.({ opacityProperty: true }) !== false)?.dataset.layer || null;
+  } finally {
+    frame.hidden = wasHidden;
+  }
 }

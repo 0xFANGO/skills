@@ -135,7 +135,6 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
   const jobs = new Map();
   let active = null;
   let waiting = null;
-  let timer;
   let worker = null;
   let running;
   let superseded = false;
@@ -209,31 +208,41 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
     return [...jobs.values()].reverse().find(j => j.action === 'render' && j.revision === revision && j.state === 'done');
   }
 
-  function previewFor(project, delay = 0) {
-    const done = available(project.revision);
-    if (waiting && waiting.project.revision !== project.revision) {
+  function cancelStaleJobs(revision) {
+    if (waiting && waiting.project.revision !== revision) {
       waiting.job.state = 'error';
       waiting.job.log = '此版修改已由更新的工程取代。';
-      clearTimeout(timer);
       waiting = null;
     }
-    if (active && active.revision !== project.revision) {
+    if (active && active.revision !== revision && !superseded) {
       superseded = true;
-      if (active.background) stopWorker();
+      stopWorker();
     }
+  }
+
+  async function requestExport(project) {
+    let done = available(project.revision);
+    if (!done) {
+      // Undo may return to a revision that was exported in a previous session.
+      await restoreMovie(project);
+      if ((await loadProject(episode)).revision !== project.revision || closing) {
+        throw httpError(409, '工程版本已更新。请重新载入。');
+      }
+      done = available(project.revision);
+    }
+    cancelStaleJobs(project.revision);
     if (done) return done;
     if (!superseded && active?.action === 'render' && active.revision === project.revision) return active;
     if (waiting) return waiting.job;
-    const job = { id: randomUUID(), revision: project.revision, action: 'render', background: true, queued: true, state: 'running', log: '' };
+    const job = { id: randomUUID(), revision: project.revision, action: 'render', queued: true, state: 'running', log: '' };
     jobs.set(job.id, job);
-    waiting = { job, project, ready: !delay };
-    if (delay) timer = setTimeout(() => { if (waiting?.job === job) { waiting.ready = true; pump(); } }, delay);
+    waiting = { job, project };
     pump();
     return job;
   }
 
   function pump() {
-    if (closing || active || !waiting?.ready) return;
+    if (closing || active || !waiting) return;
     const next = waiting;
     waiting = null;
     launch(next.job, next.project);
@@ -392,7 +401,7 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
       if (req.method === 'PUT' && pathname === '/api/project') {
         const body = await readJson(req);
         const saved = await saveProject(episode, body);
-        if (saved.revision !== body.revision) previewFor(saved, 750);
+        if (saved.revision !== body.revision) cancelStaleJobs(saved.revision);
         return sendJson(res, 200, saved);
       }
       if (req.method === 'POST' && pathname === '/api/jobs') {
@@ -400,7 +409,7 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
         if (!jobsConfig.has(action)) throw httpError(400, '未知任务。');
         const current = await loadProject(episode);
         if (revision !== current.revision) throw httpError(409, '工程版本已更新。请重新载入。');
-        if (action === 'render') return sendJson(res, 202, { id: previewFor(current).id });
+        if (action === 'render') return sendJson(res, 202, { id: (await requestExport(current)).id });
         if (action === 'frame' && (!Number.isFinite(at) || at < 0 || at >= current.duration)) {
           throw httpError(400, '预览时间超出工程时长。');
         }
@@ -433,10 +442,8 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
     server.listen(port, '127.0.0.1', done);
   });
   url = 'http://127.0.0.1:' + server.address().port;
-  if (!available(initial.revision)) previewFor(initial);
   async function close() {
     closing = true;
-    clearTimeout(timer);
     controller.abort();
     stopWorker();
     await Promise.all([running, new Promise(done => { server.close(done); server.closeAllConnections(); })]);

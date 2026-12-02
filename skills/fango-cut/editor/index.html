@@ -8,7 +8,7 @@
     <link href="/editor.css" rel="stylesheet" />
     <script type="module" src="/editor.js"></script>
   </head>
-  <body data-view="script" data-panel="layers">
+  <body data-view="script">
     <header class="masthead">
       <div class="brand"><i class="mark" aria-hidden="true"></i>Fango Cut</div>
       <div class="project">
@@ -30,8 +30,8 @@
         </button>
         <button id="redo" class="icon" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做">↷</button>
         <button id="save" class="advanced-only">保存工程</button
-        ><button class="accent" data-action="render">生成成片</button
-        ><a class="accent" id="downloadVideo" download hidden>下载视频</a>
+        ><button class="accent" data-action="render">导出 MP4</button
+        ><a class="accent" id="downloadVideo" download hidden>下载 MP4</a>
       </div>
     </header>
     <div id="notice" role="alert" hidden>
@@ -41,15 +41,12 @@
     </div>
     <main>
       <div class="workspace">
-        <section class="script-pane" aria-label="编辑面板">
-          <nav class="panel-tabs" aria-label="编辑方式">
-            <button id="layerMode" aria-pressed="true">片中元素</button>
-            <button id="transcriptMode" aria-pressed="false">逐句剪辑</button>
-          </nav>
+        <section class="script-pane" aria-labelledby="elementsTitle">
+          <h2 id="elementsTitle">片中元素</h2>
           <div id="elementsPane">
             <section id="musicBed" aria-label="背景音乐" class="music-bed">
               <span class="music-note" aria-hidden="true">♫</span>
-              <div class="music-caption"><div><b>背景音乐</b><span id="musicSpan"></span></div><span id="musicTitle">未添加</span></div>
+              <div class="music-caption"><div><b>背景音乐</b><span id="musicSpan"></span></div><button id="musicTitle" type="button">未添加</button></div>
               <div class="music-actions">
                 <button id="pickBgm" class="pick-sound" disabled>选择音乐</button>
                 <button id="removeBgm" class="remove-music" hidden>移除</button>
@@ -58,13 +55,6 @@
             <div class="layer-filters" id="layerFilters" aria-label="筛选元素"></div>
             <div id="layerList" aria-label="可编辑元素"></div>
             <p class="layer-empty" id="layerEmpty" hidden></p>
-          </div>
-          <div id="transcriptPane" hidden>
-            <div class="script-heading">
-              <h2 id="scriptTitle">口播稿</h2>
-              <span id="scriptStats"></span>
-            </div>
-            <div id="sentenceList" class="sentence-list"></div>
           </div>
         </section>
         <aside class="library panel">

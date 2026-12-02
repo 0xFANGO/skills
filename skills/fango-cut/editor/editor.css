@@ -1835,3 +1835,77 @@ body[data-view='script'][data-panel='layers'] .workspace {
 #liveStage { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: top left; pointer-events: none; background: transparent; }
 #liveClipBox { pointer-events: none; }
 #liveClip { object-fit: cover; }
+
+.music-bed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  background: #f8f7fb;
+  border-bottom: 1px solid #e3dfeb;
+}
+.music-note {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 40px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid #dfd6ea;
+  background: #ede7f4;
+  color: #71518f;
+  font: 23px Georgia, serif;
+}
+.music-bed.has-music .music-note { background: #70528a; border-color: #70528a; color: white; }
+.music-caption { min-width: 0; flex: 1; }
+.music-caption > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.music-caption b { font-size: 13px; color: #453a50; }
+#musicSpan { font: 10px var(--mono); color: #696575; }
+#musicTitle {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #696172;
+}
+.has-music #musicTitle { color: #302838; }
+.music-actions, .layer-actions { display: flex; align-items: center; gap: 4px; }
+.pick-sound, .remove-music { padding: 5px 9px; font-size: 12px; white-space: nowrap; }
+.pick-sound { color: #4d3c68; border-color: #d4c9df; background: #fff; }
+.remove-music { color: #65606a; border-color: transparent; background: transparent; }
+#audioPicker {
+  width: 430px; max-width: calc(100vw - 24px); max-height: min(680px, 86svh);
+  border-color: #d5d1db; border-radius: 12px; overflow: hidden; box-shadow: 0 18px 65px #1d172d3d;
+}
+#audioPicker[open] { display: flex; flex-direction: column; }
+#audioPicker::backdrop { background: #191c264f; }
+.picker-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 12px; }
+.picker-header p { margin: 0 0 2px; color: #6b6177; font-size: 12px; }
+.picker-header h2 { margin: 0; color: #292531; font-size: 21px; line-height: 1.4; }
+#closePicker { border: 0; background: transparent; color: #615a69; font-size: 23px; line-height: 1; width: 38px; height: 38px; }
+#audioSearch { display: block; margin: 0 18px 11px; width: calc(100% - 36px); flex: none; padding: 8px 12px; }
+#audioList { overflow-y: auto; overscroll-behavior: contain; padding: 0 10px; }
+.audio-option { display: flex; align-items: center; border: 1px solid transparent; border-radius: 7px; }
+.audio-option.chosen { background: #f1edf7; border-color: #d9cde7; }
+.choose-audio { flex: 1; min-width: 0; text-align: left; padding: 8px 6px; background: transparent; border: 0; }
+.choose-audio:hover:enabled { background: transparent; }
+.choose-audio strong, .choose-audio small { display: block; overflow-wrap: anywhere; }
+.choose-audio strong { font-size: 14px; font-weight: 600; }
+.choose-audio small { color: #6b6574; font-size: 12px; }
+.sample-audio { color: #665277; background: #f5f1f8; border-color: #e3dce9; width: 36px; height: 36px; padding: 0; margin: 0 7px; }
+.sample-audio[aria-pressed='true'] { color: #fff; border-color: #604779; background: #604779; }
+#audioListStatus { margin: 0; padding: 14px 20px; font-size: 13px; color: #686273; }
+#audioListStatus:empty { display: none; }
+.picker-footer { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-top: 1px solid #e2dfe6; padding: 12px 18px; margin-top: 8px; }
+#audioSelection { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #56505e; }
+#applyAudio { flex: none; }
+@media (max-width: 760px) {
+  .music-bed { padding: 7px 9px; gap: 8px; }
+  .music-note { width: 35px; height: 35px; }
+  .pick-sound, .remove-music { min-height: 44px; min-width: 44px; padding-inline: 5px; }
+  .layer-actions, .music-actions { gap: 2px; }
+  .sample-audio, #closePicker { width: 44px; height: 44px; }
+  #applyAudio { min-height: 44px; }
+}
+.layer-lane[data-kind='bgm'], .layer-lane-name[data-kind='bgm'] {
+  --layer-color: #685276;
+  --layer-tint: #e7e0ee;
+}
+.music-lane { height: 26px; }
+.music-lane .layer-clip { top: 3px; }

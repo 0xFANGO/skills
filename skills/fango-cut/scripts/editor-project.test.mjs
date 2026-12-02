@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { setEpisodeBgm } from './editor-audio.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadProject, saveProject, resolveVideoPath, resolveProjectImage } from './editor-project.mjs';
+import { loadProject, saveProject, resolveVideoPath, resolveProjectImage, resolvePreviewMedia } from './editor-project.mjs';
 import { loadOrBuildSubtitles } from './compose.mjs';
 import { formatSrt } from './subtitles.mjs';
 
@@ -239,4 +241,74 @@ test('image selections persist per use and can only address layers carried by th
   const restored = await saveProject(f.path, saved);
   assert.deepEqual(restored.episode.scenes, scenes);
   assert.deepEqual(restored.imageLayers, original.imageLayers);
+});
+
+test('saving library selections changes the music and one effect, with protected paths and undo', async t => {
+  const f = fixture(t, {
+    audio: { libraryDir: '.', bgm: false },
+    scenes: [{ id: 'A', mode: 'speaker', from: 0, to: 2, sfx: [{ id: 'tap', at: 0.3 }, { id: 'tap', at: 1.3 }] }],
+  }, { video: true });
+  function asset(id) {
+    const bytes = Buffer.from(id);
+    writeFileSync(join(f.dir, id + '.wav'), bytes);
+    return { id, title: id.toUpperCase(), path: id + '.wav', license: 'CC0-1.0',
+      duration: 0.2, sha256: createHash('sha256').update(bytes).digest('hex') };
+  }
+  f.write('catalog.json', { bgm: [asset('bed')], sfx: [asset('tap'), asset('ding')] });
+  const before = await loadProject(f.path);
+  assert.equal(before.livePreview.bgm, null);
+  assert.ok(before.livePreview.bgmMix.gain > 0);
+  const [first, second] = before.sfxLayers;
+  assert.equal(second.assetId, 'tap');
+  for (const edit of [
+    ep => setEpisodeBgm(ep, 'tap'),
+    ep => { setEpisodeBgm(ep, 'bed'); ep.audio.libraryDir = '/'; },
+    ep => { ep.sfxReplacements = { [first.key]: 'bed' }; },
+    ep => { ep.sfxReplacements = { missing: 'ding' }; },
+  ]) {
+    const request = structuredClone(before);
+    edit(request.episode);
+    await assert.rejects(saveProject(f.path, request), { statusCode: 422 });
+  }
+  const request = structuredClone(before);
+  setEpisodeBgm(request.episode, 'bed');
+  request.episode.sfxReplacements = { [first.key]: 'ding' };
+  const saved = await saveProject(f.path, request);
+  assert.equal(saved.livePreview.bgm.title, 'BED');
+  assert.equal(saved.livePreview.bgm.id, 'bed');
+  assert.deepEqual(saved.sfxLayers.map(layer => [layer.key, layer.sourceId, layer.assetId]),
+    [[first.key, 'tap', 'ding'], [second.key, 'tap', 'tap']]);
+  assert.deepEqual(await loadProject(f.path), saved);
+  assert.deepEqual(await saveProject(f.path, { ...before, revision: saved.revision }), before);
+
+  f.episode.audio = { enabled: false, libraryDir: '.' };
+  f.write('episode.json', f.episode);
+  const disabled = await loadProject(f.path);
+  const choose = structuredClone(disabled);
+  setEpisodeBgm(choose.episode, 'bed');
+  const musicOnly = await saveProject(f.path, choose);
+  assert.equal(musicOnly.livePreview.bgm.id, 'bed');
+  assert.deepEqual(musicOnly.sfxLayers, []);
+  assert.deepEqual(await saveProject(f.path, { ...disabled, revision: musicOnly.revision }), disabled);
+});
+
+test('undo can preview the original custom score, and replacing its bytes revokes the old URL', async t => {
+  const bytes = Buffer.from('custom score fixture');
+  const f = fixture(t, { audio: { bgm: './custom.wav', bgmLicense: 'CC0-1.0',
+    bgmSha256: createHash('sha256').update(bytes).digest('hex') } }, { video: true });
+  const file = join(f.dir, 'custom.wav');
+  writeFileSync(file, bytes);
+  const before = await loadProject(f.path);
+  const url = before.bgm.url;
+  assert.equal(before.bgm.title, 'custom.wav');
+  const removed = structuredClone(before);
+  setEpisodeBgm(removed.episode, false);
+  const saved = await saveProject(f.path, removed);
+  assert.equal(saved.bgm, null);
+  assert.equal(resolvePreviewMedia(f.path, url), file);
+  writeFileSync(file, 'replacement');
+  assert.throws(() => resolvePreviewMedia(f.path, url), { statusCode: 404 });
+  const restored = await saveProject(f.path, { ...before, revision: saved.revision });
+  assert.ok(restored.bgm.unavailable);
+  assert.equal(restored.bgm.url, undefined);
 });

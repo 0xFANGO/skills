@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -221,4 +222,104 @@ test('removing and restoring an image repaints the monitor even while the save i
   await picture.getByRole('button', { name: '恢复', exact: true }).click();
   assert.ok((await visiblePixels()).artwork > 400);
   assert.deepEqual(errors, []);
+});
+
+test('library picks play in the draft before saving; a single cue can be replaced and undone', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'fango-audio-picker-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const tones = [];
+  for (const [id, frequency] of [['bed', 220], ['tap', 500], ['bell', 800]]) {
+    const file = join(dir, id + '.wav');
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=' + frequency,
+      '-t', '1.1', file]);
+    const sha256 = createHash('sha256').update(await readFile(file)).digest('hex');
+    tones.push({ id, title: id, path: id + '.wav', sha256, license: 'CC0-1.0' });
+  }
+  await writeFile(join(dir, 'catalog.json'), JSON.stringify({ bgm: tones.slice(0, 1), sfx: tones.slice(1) }));
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=96x160:r=12',
+    '-t', '5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(dir, 'camera.mp4')]);
+  const episode = join(dir, 'episode.json');
+  await writeFile(episode, JSON.stringify({
+    theme: 'framed-ip', video: 'camera.mp4', fps: 12, duration: 5, sticker: false, avatar: false,
+    audio: { libraryDir: '.', bgm: false, bgmEnterAt: 0, bgmFadeInSec: 0 },
+    scenes: [{ id: 'A', from: 0, to: 5, mode: 'speaker', sfxReplace: true,
+      sfx: [{ id: 'tap', at: 0.5 }, { id: 'tap', at: 2.5 }] }],
+  }));
+  const worker = join(dir, 'wait.mjs');
+  await writeFile(worker, 'setTimeout(() => {}, 60000);');
+  const server = await startEditor(episode, { composeScript: worker });
+  t.after(() => server.close());
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  // Sample real browser-decoded audio while the video clock is running.
+  await page.addInitScript(() => {
+    window.meters = [];
+    const createSource = AudioContext.prototype.createMediaElementSource;
+    AudioContext.prototype.createMediaElementSource = function (element) {
+      const source = createSource.call(this, element);
+      const meter = this.createAnalyser();
+      source.connect(meter);
+      window.meters.push({ element, meter });
+      return source;
+    };
+  });
+  await page.goto(server.url);
+  const catalog = await (await page.request.get(server.url + '/api/audio-library')).json();
+  const saveResponse = () => page.waitForResponse(res =>
+    res.url().endsWith('/api/project') && res.request().method() === 'PUT');
+  async function inMix(asset) {
+    await page.waitForFunction(url => {
+      if (document.getElementById('video').paused) return false;
+      return window.meters.some(({ element, meter }) => {
+        if (element.paused || !element.currentSrc.endsWith(url)) return false;
+        const samples = new Float32Array(meter.fftSize);
+        meter.getFloatTimeDomainData(samples);
+        return samples.some(v => Math.abs(v) > 0.005);
+      });
+    }, asset.url);
+  }
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/project', async route => {
+    if (route.request().method() === 'PUT') await hold;
+    await route.continue();
+  });
+  assert.equal(await page.locator('#musicTitle').textContent(), '未添加');
+  await page.locator('#pickBgm').click();
+  await page.locator('#audioSearch').fill('nothing matches');
+  await page.getByText('没有匹配的素材。').waitFor();
+  await page.locator('#audioSearch').fill('bed');
+  await page.getByRole('button', { name: '试听 bed' }).click();
+  assert.equal(await page.locator('#musicTitle').textContent(), '未添加');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  let saved = saveResponse();
+  try {
+    await page.locator('#applyAudio').click();
+    await inMix(catalog.bgm[0]);
+    assert.equal((JSON.parse(await readFile(episode))).audio.bgm, false);
+  } finally { release(); }
+  assert.equal((await (await saved).json()).episode.audio.bgm, 'bed');
+
+  await page.locator('#layerFilters [data-kind=sfx]').click();
+  const cue = page.locator('#layerList article').first();
+  const key = (await cue.getAttribute('data-layer')).slice(4);
+  await cue.locator('.pick-sound').click();
+  await page.locator('#audioSearch').fill('bell');
+  await page.getByRole('button', { name: '试听 bell' }).click();
+  saved = saveResponse();
+  await page.locator('#applyAudio').click();
+  await inMix(catalog.sfx.find(item => item.id === 'bell'));
+  const edited = await (await saved).json();
+  assert.deepEqual(edited.episode.sfxReplacements, { [key]: 'bell' });
+  assert.deepEqual(edited.sfxLayers.map(item => item.assetId), ['bell', 'tap']);
+  saved = saveResponse();
+  await page.locator('#undo').click();
+  assert.equal((await (await saved).json()).episode.sfxReplacements, undefined);
+  saved = saveResponse();
+  await page.locator('#removeBgm').click();
+  assert.equal((await (await saved).json()).episode.audio.bgm, false);
+  await page.reload();
+  await page.waitForFunction(() => !document.getElementById('pickBgm').disabled);
+  assert.equal(await page.locator('#musicTitle').textContent(), '未添加');
 });

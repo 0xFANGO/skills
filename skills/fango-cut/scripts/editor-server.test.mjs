@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -268,4 +269,68 @@ test('live stage uses project geometry and streams only the current project’s 
   assert.equal((await get('/preview/episode.json')).status, 404);
   await writeFile(episode, JSON.stringify(initial));
   assert.equal((await get(effect.url)).status, 404);
+});
+
+
+test('audition verified Eagle and local catalog tracks with the project mix variant, even when audio is disabled', async t => {
+  const { dir, episode, initial } = await fixture(t);
+  const library = join(dir, 'sounds');
+  await mkdir(library);
+  const wav = frequency => execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i',
+    'sine=frequency=' + frequency + ':duration=0.3', '-f', 'wav', '-']);
+  const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+  const full = wav(240), bed = wav(320), hit = wav(720);
+  const fields = { license: 'CC0-1.0', duration: 0.3 };
+  const sound = { ...fields, id: 'tap', title: '轻点', path: 'tap.wav', sha256: sha(hit), category: 'ui', aliases: ['click'], moods: ['bright'] };
+  await writeFile(join(library, 'full.wav'), full);
+  await writeFile(join(library, 'bed.wav'), bed);
+  await writeFile(join(library, 'tap.wav'), hit);
+  await writeFile(join(dir, 'outside.wav'), hit);
+  await symlink(join(dir, 'outside.wav'), join(library, 'shortcut.wav'));
+  const catalog = {
+    bgm: [{ ...fields, id: 'calm/strings', title: 'Strings', path: 'full.wav', bedLoopPath: 'bed.wav',
+      sha256: sha(full), stemsSha256: { loopBed60: sha(bed) }, eagle: { fullLoopItemId: 'full-item', bedLoopItemId: 'bed-item' } },
+      { ...fields, id: 'off', path: 'full.wav', sha256: sha(full) }],
+    sfx: [sound, { ...sound, id: 'bad-license', license: 'CC-BY-NC' },
+      { ...sound, id: 'bad-hash', sha256: sha(full) }, { ...sound, id: 'missing', path: 'gone.wav' },
+      { ...sound, id: 'outside', path: '../outside.wav' }, { ...sound, id: 'link', path: 'shortcut.wav' }],
+  };
+  await writeFile(join(library, 'catalog.json'), JSON.stringify(catalog));
+  const episodeWith = async useBedStem => writeFile(episode, JSON.stringify({ ...initial, audio: { enabled: false, libraryDir: 'sounds', useBedStem } }));
+  await episodeWith(true);
+  const editor = await startEditor(episode, { composeScript: join(dir, 'unused.mjs') });
+  t.after(() => editor.close());
+  const { get, json } = client(editor);
+  const listing = await json('/api/audio-library');
+  assert.equal(listing.source, 'mixed');
+  assert.deepEqual(listing.bgm.map(row => row.id), ['calm/strings']);
+  assert.deepEqual(listing.sfx.map(row => row.id), ['tap']);
+  const music = listing.bgm[0], effect = listing.sfx[0];
+  assert.deepEqual([music.id, music.eagleId, music.source, music.category], ['calm/strings', 'bed-item', 'eagle', 'calm']);
+  assert.deepEqual([effect.title, effect.source, effect.duration, effect.category], ['轻点', 'local', 0.3, 'ui']);
+  assert.deepEqual([...effect.tags].sort(), ['bright', 'click']);
+  assert.ok(Number.isFinite(effect.gain) && effect.gain > 0);
+  assert.equal(JSON.stringify(listing).includes(dir), false);
+  const slice = await get(music.url, { headers: { Range: 'bytes=48-127' } });
+  assert.equal(slice.status, 206);
+  assert.equal(slice.headers.get('Content-Type'), 'audio/wav');
+  assert.deepEqual(Buffer.from(await slice.arrayBuffer()), bed.subarray(48, 128));
+  const head = await get(effect.url, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(Number(head.headers.get('Content-Length')), hit.length);
+  assert.equal((await get('/media/library/not-a-track')).status, 404);
+
+  await episodeWith(false);
+  const fullTrack = (await json('/api/audio-library')).bgm[0];
+  assert.deepEqual([fullTrack.eagleId, fullTrack.url !== music.url], ['full-item', true]);
+  assert.deepEqual(Buffer.from(await (await get(fullTrack.url)).arrayBuffer()), full);
+
+  const receipt = { items: { 'sfx:tap': { eagleId: 'fx-item', sha256: sha(hit), catalogId: 'tap', folderPath: 'Audio/FX' } } };
+  await writeFile(join(library, 'eagle-sync-receipt.json'), JSON.stringify(receipt));
+  const synced = await json('/api/audio-library');
+  assert.deepEqual([synced.source, synced.sfx[0].eagleId, synced.sfx[0].folderPath], ['eagle', 'fx-item', 'Audio/FX']);
+  await writeFile(join(library, 'tap.wav'), full);
+  assert.equal((await get(effect.url)).status, 404);
+  await rm(join(library, 'catalog.json'));
+  assert.deepEqual(await json('/api/audio-library'), { source: 'unavailable', bgm: [], sfx: [] });
 });

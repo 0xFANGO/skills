@@ -47,6 +47,14 @@
             <button id="transcriptMode" aria-pressed="false">逐句剪辑</button>
           </nav>
           <div id="elementsPane">
+            <section id="musicBed" aria-label="背景音乐" class="music-bed">
+              <span class="music-note" aria-hidden="true">♫</span>
+              <div class="music-caption"><div><b>背景音乐</b><span id="musicSpan"></span></div><span id="musicTitle">未添加</span></div>
+              <div class="music-actions">
+                <button id="pickBgm" class="pick-sound" disabled>选择音乐</button>
+                <button id="removeBgm" class="remove-music" hidden>移除</button>
+              </div>
+            </section>
             <div class="layer-filters" id="layerFilters" aria-label="筛选元素"></div>
             <div id="layerList" aria-label="可编辑元素"></div>
             <p class="layer-empty" id="layerEmpty" hidden></p>
@@ -173,6 +181,19 @@
         </details>
       </section>
     </main>
+    <dialog id="audioPicker" aria-labelledby="audioPickerTitle">
+      <div class="picker-header">
+        <div><p id="audioPickerSource">音频素材库</p><h2 id="audioPickerTitle">选择背景音乐</h2></div>
+        <button id="closePicker" aria-label="关闭素材库">×</button>
+      </div>
+      <input id="audioSearch" type="search" aria-label="搜索音频素材" placeholder="搜索名称、分类或标签" />
+      <div id="audioList" aria-label="音频素材"></div>
+      <p id="audioListStatus" role="status"></p>
+      <div class="picker-footer">
+        <div id="audioSelection" aria-live="polite">尚未选择</div>
+        <button id="applyAudio" class="accent" disabled>应用并播放</button>
+      </div>
+    </dialog>
     <dialog id="review">
       <div class="panel-head">
         <h2 id="reviewTitle"></h2>

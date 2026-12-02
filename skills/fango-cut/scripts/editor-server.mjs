@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readProjectAudioLibrary } from './editor-audio-library.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
@@ -15,7 +16,7 @@ import { waveform } from './editor-waveform.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const uiDir = join(scriptDir, '../editor');
-const staticFiles = new Set(['index.html', 'editor.js', 'editor.css', 'live-monitor.js']);
+const staticFiles = new Set(['index.html', 'editor.js', 'editor.css', 'live-monitor.js', 'audio-picker.js']);
 const jobsConfig = new Map([
   ['check', ['--check']],
   ['frame', ['--frame', 'frame.png']],
@@ -345,6 +346,14 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
         res.setHeader('Cache-Control', 'private, max-age=3600');
         return await sendFile(req, res, path);
       }
+      if (reading && pathname === '/api/audio-library') return sendJson(res, 200, readProjectAudioLibrary(episode).listing);
+      if (reading && pathname.startsWith('/media/library/')) {
+        const file = readProjectAudioLibrary(episode).media.get(pathname);
+        if (!file) throw httpError(404, '找不到这个音频素材。');
+        res.setHeader('Cache-Control', 'private, max-age=3600');
+        return await sendFile(req, res, file);
+      }
+      if (reading && pathname === '/editor-audio.mjs') return await sendFile(req, res, join(scriptDir, 'editor-audio.mjs'));
       if (reading && pathname === '/edit-cuts.mjs') return await sendFile(req, res, join(scriptDir, 'edit-cuts.mjs'));
       if (reading && pathname === '/media/source') return await sendFile(req, res, await resolveVideoPath(episode), true);
       if (reading && pathname.startsWith('/media/image/')) {

@@ -1,4 +1,6 @@
 import { drawLive, prepareLive, setLive } from '/live-monitor.js';
+import { draftEffects, draftMusic, openAudioPicker, rememberProjectAudio } from '/audio-picker.js';
+import { setEpisodeBgm } from '/editor-audio.mjs';
 import { keptRanges } from '/edit-cuts.mjs';
 // Fango Cut local workbench. Episode and cue objects are edited in place so
 // renderer-specific fields survive operations which do not target them.
@@ -45,6 +47,7 @@ const taskName = {
 let project,
   doc,
   saved,
+  savedAudio,
   tab = 'scenes',
   inspector = 'scenes',
   selected = { scenes: 0, subtitles: 0 };
@@ -118,6 +121,8 @@ function documentFrom(result) {
 }
 function accept(result) {
   project = result;
+  savedAudio = copy(result.episode.audio);
+  rememberProjectAudio(project);
   doc = documentFrom(result);
   prepareLive(project, doc);
   saved = JSON.stringify(doc);
@@ -166,7 +171,7 @@ function currentRender() {
 }
 function setMedia(artifact = null, keepPlaying = false) {
   const url = artifact?.url || project.videoUrl;
-  if (artifact?.hasAudio && artifact.id !== rendered?.id)
+  if (artifact?.hasAudio && artifact.id !== rendered?.id && !project.livePreview?.bgm && !project.sfxLayers?.some(sound => !sound.removed && sound.url))
     lastVoicedRender = { url: artifact.url, ranges: JSON.stringify(kept), outputTime: sourceToOutput };
   rendered = artifact;
   if (video.getAttribute('src') !== url) {
@@ -204,7 +209,7 @@ function previewState() {
   const failed = current?.state === 'error';
   if (!frame)
     $('monitorTitle').textContent = scriptView()
-      ? audition ? '单句试听' : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
+      ? audition ? (audition.layerId ? '音效试听' : '单句试听') : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
       : '原片监看';
   $('sourceType').textContent = live ? '工程声音'
     : rendered ? rendered.hasAudio === false ? '无音轨' : '成片声音'
@@ -462,10 +467,13 @@ function projectLayers() {
       },
     ];
   });
-  const effects = (project.sfxLayers || []).map((sound) => ({
+  const effects = draftEffects(project, doc.episode).map((sound) => ({
     id: 'sfx:' + sound.key,
     kind: 'sfx',
     title: sound.label,
+    assetId: sound.assetId,
+    sourceId: sound.sourceId,
+    unavailable: sound.unavailable || !sound.url,
     from: sound.from,
     to: sound.to,
     owner: doc.episode,
@@ -558,6 +566,63 @@ function toggleLayer(layer) {
   });
 }
 
+function editAudio(layer = null) {
+  if (saving || job || conflict) return;
+  video.pause();
+  audition = null;
+  const current = layer ? layer.assetId : draftMusic(project, doc.episode)?.id;
+  openAudioPicker(layer ? 'sfx' : 'bgm', current, (asset) => {
+    if (saving || job || conflict) {
+      notice('工程正在保存或处理，请稍后再选。');
+      return;
+    }
+    preferSource = false;
+    change(() => {
+      if (!layer) {
+        setEpisodeBgm(doc.episode, asset.id, savedAudio);
+        return;
+      }
+      const replacements = { ...doc.episode.sfxReplacements };
+      if (asset.id === layer.sourceId) delete replacements[layer.key];
+      else replacements[layer.key] = asset.id;
+      if (Object.keys(replacements).length) doc.episode.sfxReplacements = replacements;
+      else delete doc.episode.sfxReplacements;
+      if (doc.episode.omittedSfx?.includes(layer.key)) {
+        doc.episode.omittedSfx = doc.episode.omittedSfx.filter(key => key !== layer.key);
+        if (!doc.episode.omittedSfx.length) delete doc.episode.omittedSfx;
+      }
+    });
+    if (!project.videoUrl) return;
+    if (layer) {
+      const selected = projectLayers().find(item => item.id === layer.id);
+      if (selected) void auditionEffect(selected);
+    } else {
+      const bed = draftMusic(project, doc.episode);
+      if (bed && (pos < bed.from || pos >= (kept.at(-1)?.end ?? project.duration) - 0.01))
+        seek(bed.from || 0, { sync: false });
+      void togglePlay();
+    }
+  });
+}
+function renderMusic() {
+  const music = draftMusic(project, doc.episode);
+  const from = music ? sourceToOutput(music.from || 0) : 0;
+  $('musicSpan').textContent = from > 0 ? clock(from) + ' – ' + clock(outputDuration) : '全片 ' + clock(outputDuration);
+  $('musicTitle').textContent = music ? (music.title || music.id || '工程配乐') + (music.unavailable ? '（素材不可用）' : '') : '未添加';
+  $('musicBed').classList.toggle('has-music', !!music);
+  $('pickBgm').textContent = music ? '更换' : '选择音乐';
+  $('pickBgm').setAttribute('aria-label', music ? '更换背景音乐' : '选择背景音乐');
+  $('pickBgm').disabled = $('removeBgm').disabled = saving || !!job || conflict;
+  $('removeBgm').hidden = !music;
+}
+$('pickBgm').onclick = () => editAudio();
+$('removeBgm').setAttribute('aria-label', '移除背景音乐');
+$('removeBgm').onclick = () => {
+  if (saving || job || conflict) return;
+  preferSource = false;
+  change(() => setEpisodeBgm(doc.episode, false, savedAudio));
+};
+
 function renderLayerList() {
   const filters = document.createDocumentFragment();
   for (const [kind, name] of Object.entries({ all: '全部', ...layerNames })) {
@@ -581,7 +646,7 @@ function renderLayerList() {
     row.dataset.layer = layer.id;
     row.classList.toggle('removed', !!layer.removed);
     const auditionable =
-      layer.kind === 'sfx' && !layer.removed && sourceToOutput(layer.to) > sourceToOutput(layer.from);
+      layer.kind === 'sfx' && !layer.unavailable && !layer.removed && sourceToOutput(layer.to) > sourceToOutput(layer.from);
     const locate = action(
       '',
       () => (auditionable ? auditionEffect(layer) : locateLayer(layer)),
@@ -614,6 +679,7 @@ function renderLayerList() {
       el('time', '', layerTime(layer))
     );
     if (layer.removed) meta.append(el('span', 'element-state', '已移除'));
+    else if (layer.unavailable) meta.append(el('span', 'element-state', '素材不可用'));
     else if (layer.kind === 'subtitle' && doc.episode.videoPrecomposed)
       meta.append(el('span', 'element-state', '仅改字幕文件'));
     else if (layer.to > layer.from && sourceToOutput(layer.to) === sourceToOutput(layer.from))
@@ -637,7 +703,15 @@ function renderLayerList() {
         (layer.removed ? '恢复' : '从成片移除') + '这' + (layer.kind === 'image' ? '张图片' : '条音效');
     }
     edit.disabled = saving || !!job || conflict;
-    row.append(locate, body, edit);
+    const buttons = el('div', 'layer-actions');
+    if (layer.kind === 'sfx') {
+      const replace = action('更换', () => editAudio(layer), 'pick-sound');
+      replace.disabled = edit.disabled;
+      replace.setAttribute('aria-label', '更换音效：' + layer.title);
+      buttons.append(replace);
+    }
+    buttons.append(edit);
+    row.append(locate, body, buttons);
     fragment.append(row);
     layerRows.push({ layer, row });
   }
@@ -692,6 +766,29 @@ function renderLayerTracks() {
     };
     tracks.append(label, track);
   }
+  const music = draftMusic(project, doc.episode);
+  if (music?.url) {
+    const label = action('配乐', () => editAudio(), 'layer-lane-name');
+    label.setAttribute('aria-label', '更换时间线上的背景音乐');
+    const track = el('div', 'layer-lane music-lane');
+    label.dataset.kind = track.dataset.kind = 'bgm';
+    let start = music.from || 0;
+    const addSpan = (end) => {
+      const left = sourceToOutput(start), right = sourceToOutput(end);
+      if (right <= left) return;
+      const bar = action(music.title || music.id || '背景音乐', () => { video.pause(); seek(outputToSource(left)); }, 'layer-clip');
+      bar.title = '配乐 · ' + bar.textContent + ' · ' + clock(left) + ' – ' + clock(right);
+      bar.style.left = left / duration * 100 + '%';
+      bar.style.width = (right - left) / duration * 100 + '%';
+      track.append(bar);
+    };
+    for (const range of music.muteRanges || []) {
+      addSpan(range.from);
+      start = Math.max(start, range.to);
+    }
+    addSpan(project.duration);
+    tracks.append(label, track);
+  }
   $('layerTracks').replaceChildren(tracks);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => el('span', '', clock(duration * f)));
   $('layerRuler').replaceChildren(...ticks);
@@ -729,6 +826,7 @@ function updateLayerTime() {
 function renderLayers() {
   if (editRow || document.body.dataset.panel !== 'layers') return;
   layers = projectLayers();
+  renderMusic();
   renderLayerList();
   renderLayerTracks();
 }
@@ -826,6 +924,7 @@ function change(edit) {
   if (saving || job) return;
   finishInput();
   const before = JSON.stringify(doc);
+  if (audition?.artifact) audition = null;
   edit();
   checkpoint(before);
   paint();
@@ -837,6 +936,7 @@ function undo(redo = false) {
   const stack = redo ? future : past;
   if (!stack.length) return;
   (redo ? past : future).push(JSON.stringify(doc));
+  audition = null;
   doc = JSON.parse(stack.pop());
   draftDirty = false;
   notice('');
@@ -1709,7 +1809,7 @@ for (const button of document.querySelectorAll('[data-action]'))
   button.onclick = () => runJob(button.dataset.action);
 document.addEventListener('keydown', (event) => {
   const editing = event.target.closest('input,textarea,select,[contenteditable=true]');
-  if ($('review').open || !doc || event.isComposing) return;
+  if ($('review').open || $('audioPicker').open || !doc || event.isComposing) return;
   if (event.metaKey || event.ctrlKey) {
     if (event.key.toLowerCase() === 's') {
       event.preventDefault();

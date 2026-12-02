@@ -18,7 +18,7 @@ import { collectFontsCss } from './fonts.mjs';
 export { collectFontsCss };
 import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
 import { cutoutFrame, cutoutClipToMov, detectFaceBox } from './cutout.mjs';
-import { validateEpisodeAudio, renderEpisodeAudioMix, loadAudioCatalog } from './audio-mix.mjs';
+import { validateEpisodeAudio, renderEpisodeAudioMix, shouldMixEpisodeAudio } from './audio-mix.mjs';
 import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio } from '../themes/framed-ip/scenes.js';
 import {
   loadPreset,
@@ -2426,23 +2426,17 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
 
     const muxTarget = join(dirname(absOut), `.remux-${runId}.mp4`);
     try {
-      const audioDisabledInEp = episode.audio === false || episode.audio === 'off' || (episode.audio && episode.audio.enabled === false);
-      if (!dryAudio && !audioDisabledInEp) {
-        const explicitAudio = Boolean(episode.audio && typeof episode.audio === 'object');
-        const customLib = episode.audio?.libraryDir ? resolveRel(epDir, episode.audio.libraryDir) : undefined;
-        const hasCatalog = Boolean(loadAudioCatalog(customLib));
-        if (explicitAudio || hasCatalog) {
-          audioMixResult = renderEpisodeAudioMix({
-            episode: plan,
-            videoPath: dryVoicePath,
-            hasSourceAudio: Boolean(dryVidInfo.audio),
-            duration: DUR,
-            themeJson: themePack.theme,
-            orientation,
-            epDir,
-            workDir,
-          });
-        }
+      if (!dryAudio && shouldMixEpisodeAudio(episode, themePack.theme, orientation, epDir)) {
+        audioMixResult = renderEpisodeAudioMix({
+          episode: plan,
+          videoPath: dryVoicePath,
+          hasSourceAudio: Boolean(dryVidInfo.audio),
+          duration: DUR,
+          themeJson: themePack.theme,
+          orientation,
+          epDir,
+          workDir,
+        });
       }
       const muxArgs = ['-y', '-loglevel', 'error', '-i', remuxSrcPath];
       if (audioMixResult?.masterWav) {
@@ -2845,23 +2839,17 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   filterParts.push(`[${curLabel}]${videoFinish}[vfinal]`);
 
   // 5. Audio mix (Voice + sidechain-ducked BGM + editorial SFX -> two-pass linear loudnorm) unless --dry-audio
-  const audioDisabledInEp = episode.audio === false || episode.audio === 'off' || (episode.audio && episode.audio.enabled === false);
-  if (!dryAudio && !audioDisabledInEp) {
-    const explicitAudio = Boolean(episode.audio && typeof episode.audio === 'object');
-    const customLib = episode.audio?.libraryDir ? resolveRel(epDir, episode.audio.libraryDir) : undefined;
-    const hasCatalog = Boolean(loadAudioCatalog(customLib));
-    if (explicitAudio || hasCatalog) {
-      audioMixResult = renderEpisodeAudioMix({
-        episode: plan,
-        videoPath,
-        hasSourceAudio: Boolean(vid.audio),
-        duration: DUR,
-        themeJson: themePack.theme,
-        orientation,
-        epDir,
-        workDir,
-      });
-    }
+  if (!dryAudio && shouldMixEpisodeAudio(episode, themePack.theme, orientation, epDir)) {
+    audioMixResult = renderEpisodeAudioMix({
+      episode: plan,
+      videoPath,
+      hasSourceAudio: Boolean(vid.audio),
+      duration: DUR,
+      themeJson: themePack.theme,
+      orientation,
+      epDir,
+      workDir,
+    });
   }
 
   let audioArgs;

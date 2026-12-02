@@ -6,8 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { loadTheme, checkEpisode, renderEpisode, validateEpisode } from './compose.mjs';
+import { setEpisodeBgm } from './editor-audio.mjs';
 import {
   resolveAudioConfig,
+  shouldMixEpisodeAudio,
   resolveBgmSelection,
   planSceneSfxEvents,
   listSfxLayers,
@@ -742,7 +744,67 @@ test('a removed sound stays out of the mix without promoting a different automat
   assert.deepEqual(planSceneSfxEvents(episode, config, { duration: 12 }).events, original.slice(1));
 });
 
-test('removing one use of a sound preserves the other use, speech and music in the exported AAC', async t => {
+test('an old project with a chosen replacement reports a missing library on export', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-offline-library-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const theme = { audio: { libraryDir: dir, bgm: false } };
+  const episode = { scenes: [{ id: 'cue', from: 0, to: 3, sfx: [{ id: 'paper', at: 0.5 }] }] };
+  const { config } = resolveAudioConfig(episode, theme);
+  const [cue] = planSceneSfxEvents(episode, config).events;
+  assert.equal(shouldMixEpisodeAudio(episode, theme, 'portrait', dir), false);
+  episode.sfxReplacements = { [cue.key]: 'ui-tech/mouse-click-clean' };
+  assert.equal(shouldMixEpisodeAudio(episode, theme, 'portrait', dir), true);
+  assert.match(validateEpisodeAudio(episode, { themeJson: theme }).errors.join(' '), /audio catalog not found/);
+  const [missing] = listSfxLayers(episode, config, { mediaUrl: () => assert.fail('missing media cannot have a URL') });
+  assert.equal(missing.key, cue.key);
+  assert.equal(missing.assetId, 'ui-tech/mouse-click-clean');
+  assert.equal(missing.unavailable, true);
+  episode.audio = false;
+  assert.equal(shouldMixEpisodeAudio(episode, theme, 'portrait', dir), false);
+});
+
+test('explicit catalog music can share a name with a mood or a filename', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-bgm-names-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'asset.wav');
+  writeFileSync(file, 'audio fixture');
+  for (const id of ['demo', 'track.wav', './track']) {
+    const entry = { id, path: 'asset.wav', sha256: sha256File(file), license: 'CC0-1.0' };
+    const catalog = { libraryDir: dir, bgmById: new Map([[id, entry]]) };
+    const { config } = resolveAudioConfig({ audio: { bgm: id } });
+    const selected = resolveBgmSelection(config, catalog, { epDir: dir });
+    assert.equal(selected.error, null);
+    assert.equal(selected.entry.id, id);
+    assert.equal(selected.absPath, file);
+  }
+});
+
+test('music choices preserve project settings and explicitly disabled effects', () => {
+  const track = 'upbeat-groove/rhodes-workbench-96bpm';
+  const legacy = { enabled: false, libraryDir: 'my-library', bgmEnterAt: 2, sfxDensity: 'normal' };
+  for (const original of [false, 'off', legacy]) {
+    const episode = { audio: original, scenes: [{ id: 'cue', from: 0, to: 3, sfx: [{ id: 'paper', at: 0.5 }] }] };
+    setEpisodeBgm(episode, track, original);
+    const { config } = resolveAudioConfig(episode);
+    assert.equal(config.bgm, track);
+    assert.deepEqual(planSceneSfxEvents(episode, config).events, []);
+    if (original === legacy) {
+      assert.equal(config.bgmEnterAt, 2);
+      assert.equal(legacy.enabled, false);
+    }
+    setEpisodeBgm(episode, false, original);
+    assert.deepEqual(episode.audio, original);
+    assert.equal(resolveAudioConfig(episode).config.enabled, false);
+  }
+  const episode = { audio: { mood: 'demo', audioComfort: true, sfxMasterGainDb: -2 } };
+  const saved = structuredClone(episode.audio);
+  setEpisodeBgm(episode, track);
+  assert.deepEqual(episode.audio, { ...saved, bgm: track });
+  setEpisodeBgm(episode, false);
+  assert.deepEqual(episode.audio, { ...saved, bgm: false });
+});
+
+test('removing and replacing one use of a sound preserves the other use and speech in the exported AAC', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'fango-single-sfx-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const libraryDir = createTempAudioLibrary(dir);
@@ -782,8 +844,9 @@ test('removing one use of a sound preserves the other use, speech and music in t
     let real = 0, imaginary = 0;
     for (let n = 0; n < length; n++) {
       const angle = 2 * Math.PI * frequency * n / 16000;
-      real += samples[offset + n] * Math.cos(angle);
-      imaginary += samples[offset + n] * Math.sin(angle);
+      const sample = samples[offset + n] * (1 - Math.cos(2 * Math.PI * n / (length - 1)));
+      real += sample * Math.cos(angle);
+      imaginary += sample * Math.sin(angle);
     }
     return 2 * Math.hypot(real, imaginary) / length;
   }
@@ -801,5 +864,28 @@ test('removing one use of a sound preserves the other use, speech and music in t
   const before = level(original, 1.11, 580), after = level(edited, 1.11, 580);
   const restoredLevel = level(restored, 1.11, 580);
   assert.ok(Math.abs(restoredLevel - before) < before * 0.02, 'restored cue matches the original level');
+  episode.sfxReplacements = { [automatic.key]: 'paper-desk/paper-slide-in' };
+  setEpisodeBgm(episode, 'focus-tech/lofi-rhodes-boombap-86bpm');
+  const [changed, untouched] = layers();
+  assert.equal(changed.key, automatic.key);
+  assert.equal(changed.from, automatic.from);
+  assert.equal(changed.gainOffsetDb, automatic.gainOffsetDb);
+  assert.equal(changed.assetId, 'paper-desk/paper-slide-in');
+  assert.equal(changed.sourceId, 'paper-desk/marker-highlight');
+  assert.deepEqual(untouched, authored);
+  const replacement = await render('replacement');
+  assert.ok(level(replacement, 1.11, 440) > level(original, 1.11, 440) * 8, 'replacement effect plays');
+  assert.ok(level(replacement, 1.11, 580) < before / 8, 'original effect removed at that occurrence');
+  assert.ok(level(replacement, 2.11, 580) > 0.003, 'other occurrence retains original effect');
+  assert.ok(level(replacement, 2.45, 300) > 0.01, 'voice retained');
+  assert.ok(level(replacement, 2.45, 174) > level(original, 2.45, 174) * 5, 'selected music plays');
+
+  episode.omittedSfx = [automatic.key];
+  setEpisodeBgm(episode, false);
+  const muted = await render('muted');
+  assert.ok(level(muted, 1.11, 440) < level(replacement, 1.11, 440) / 8, 'removed replacement stays muted');
+  assert.ok(level(muted, 2.45, 174) < level(replacement, 2.45, 174) / 5, 'music mute is independent');
+  assert.ok(level(muted, 2.11, 580) > 0.003 && level(muted, 2.45, 300) > 0.01);
+  t.diagnostic(`Replaced cue (440 Hz) ${level(replacement, 1.11, 440).toFixed(4)}, muted ${level(muted, 1.11, 440).toFixed(4)}. New music (174 Hz) ${level(replacement, 2.45, 174).toFixed(4)}, muted ${level(muted, 2.45, 174).toFixed(4)}.`);
   t.diagnostic(`580 Hz amplitude: selected ${before.toFixed(4)} → ${after.toFixed(4)} → ${restoredLevel.toFixed(4)}; other use ${level(edited, 2.11, 580).toFixed(4)}`);
 });

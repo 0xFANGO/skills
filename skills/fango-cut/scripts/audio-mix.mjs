@@ -251,7 +251,9 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     config: {
       enabled: true,
       explicit,
+      explicitSfx: Object.keys(episode?.sfxReplacements || {}).length > 0,
       explicitBgm,
+      explicitBgmValue: explicitBgm ? epAudio.bgm.trim() : null,
       explicitLibraryDir: Boolean(epAudio && typeof epAudio === 'object' && epAudio.libraryDir),
       libraryDir,
       orientation,
@@ -278,6 +280,12 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     },
     errors,
   };
+}
+
+// Projects that rely entirely on theme defaults can still render dry without a library.
+export function shouldMixEpisodeAudio(episode, themeJson, orientation, epDir) {
+  const { config } = resolveAudioConfig(episode, themeJson, orientation, { epDir });
+  return config.enabled && (config.explicit || config.explicitSfx || existsSync(join(config.libraryDir, 'catalog.json')));
 }
 
 function asTimes(val) {
@@ -839,8 +847,19 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
   return { events: deduped, errors };
 }
 
+function applySfxReplacements(episode, config, options) {
+  const selection = selectSceneSfxEvents(episode, config, options);
+  const replacements = episode?.sfxReplacements;
+  if (!replacements) return selection;
+  const events = selection.events.map(event => {
+    const id = replacements[event.key];
+    return typeof id === 'string' && id !== event.id ? { ...event, sourceId: event.id, id } : event;
+  });
+  return { events, errors: selection.errors };
+}
+
 export function planSceneSfxEvents(episode, config, options) {
-  const { events, errors } = selectSceneSfxEvents(episode, config, options);
+  const { events, errors } = applySfxReplacements(episode, config, options);
   const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
   // Remove after clustering and density limits. Removing a sound must not
   // promote a different, previously inaudible candidate into the mix.
@@ -849,7 +868,7 @@ export function planSceneSfxEvents(episode, config, options) {
 
 const clipDurations = new Map();
 
-function sfxDuration(file, entry, stat) {
+export function sfxDuration(file, entry, stat) {
   if (Number.isFinite(entry.duration) && entry.duration > 0) return entry.duration;
   const version = stat.size + ':' + stat.ctimeMs;
   const cached = clipDurations.get(file);
@@ -862,7 +881,7 @@ function sfxDuration(file, entry, stat) {
   return seconds;
 }
 
-function sfxGainDb(sfxEntry, config, gainOffsetDb) {
+export function sfxGainDb(sfxEntry, config, gainOffsetDb = 0) {
   const refLufs = -14.5;
   const srcLufs = Number.isFinite(Number(sfxEntry.lufs)) ? Number(sfxEntry.lufs) : null;
   const lufsComp = srcLufs === null ? 0 : Math.max(-4, Math.min(15.5, refLufs - srcLufs));
@@ -871,29 +890,48 @@ function sfxGainDb(sfxEntry, config, gainOffsetDb) {
 }
 
 export function listSfxLayers(episode, config, { duration, mediaUrl } = {}) {
-  const { events } = selectSceneSfxEvents(episode, config, { duration });
+  const { events } = applySfxReplacements(episode, config, { duration });
   if (!events.length) return [];
   let catalog;
   try { catalog = loadAudioCatalog(config.libraryDir); }
   catch (error) { if (!(error instanceof SyntaxError)) throw error; }
-  if (!catalog) return [];
   const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
   const layers = [];
-  for (const { key, id, at, sceneId, gainOffsetDb } of events) {
-    const entry = catalog.sfxById.get(id);
-    if (!entry?.path || entry.commercialSafe === false || !isCommercialSafeLicense(entry.license)) continue;
-    const file = join(catalog.libraryDir, entry.path);
-    const stat = statSync(file, { throwIfNoEntry: false });
-    if (!stat?.isFile()) continue;
+  for (const { key, id, sourceId = id, at, sceneId, gainOffsetDb } of events) {
+    const entry = catalog?.sfxById.get(id);
+    const file = entry?.path && entry.commercialSafe !== false && isCommercialSafeLicense(entry.license)
+      ? join(catalog.libraryDir, entry.path) : null;
+    const stat = file ? statSync(file, { throwIfNoEntry: false }) : null;
+    const available = stat?.isFile();
+    // Retain a saved choice after its file disappears so it can be replaced in the editor.
+    if (!available && !Object.hasOwn(episode.sfxReplacements ?? {}, key)) continue;
+    const assetId = entry?.id ?? id;
+    const length = available ? sfxDuration(file, entry, stat) : 0;
     layers.push({
-      kind: 'sfx', key, sceneId,
-      label: entry.title || id.split('/').at(-1).replaceAll('-', ' '),
-      from: at, to: Math.min(duration ?? Infinity, at + sfxDuration(file, entry, stat)),
+      kind: 'sfx', key, sceneId, gainOffsetDb,
+      sourceId: catalog?.sfxById.get(sourceId)?.id ?? sourceId, assetId,
+      label: entry?.title || assetId.split('/').at(-1).replaceAll('-', ' '),
+      from: at, to: Math.min(duration ?? Infinity, at + length),
       removed: removed.has(key),
-      ...(mediaUrl ? { url: mediaUrl(file), gain: 10 ** ((sfxGainDb(entry, config, gainOffsetDb) + config.sfxMasterGainDb) / 20) } : {}),
+      ...(!available ? { unavailable: true } : {}),
+      ...(available && mediaUrl ? { url: mediaUrl(file), gain: 10 ** ((sfxGainDb(entry, config, gainOffsetDb) + config.sfxMasterGainDb) / 20) } : {}),
     });
   }
   return layers;
+}
+
+export function resolveCatalogBgmFile(hit, useBedStem) {
+  const relPath = useBedStem
+    ? (hit.bedLoopPath || hit.bedPath || hit.path)
+    : (hit.path || hit.fullPath);
+  const expectedSha = relPath === hit.bedLoopPath
+    ? (hit.stemsSha256?.loopBed60 || hit.bedSha256 || (relPath === hit.path ? hit.sha256 : null))
+    : relPath === hit.bedPath
+      ? (hit.stemsSha256?.bed || null)
+      : relPath === hit.fullPath
+        ? (hit.stemsSha256?.full || hit.sha256 || null)
+        : (hit.sha256 || hit.stemsSha256?.loop60 || null);
+  return { relPath, expectedSha };
 }
 
 export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() } = {}) {
@@ -901,8 +939,12 @@ export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() }
     return { entry: null, absPath: null, license: null, error: null };
   }
 
-  const req = audioCfg.bgm;
-  if (req.endsWith('.wav') || req.endsWith('.flac') || req.endsWith('.mp3') || req.startsWith('./') || req.startsWith('/')) {
+  // A catalog item can share a name with a mood preset or end in a file extension.
+  const literalId = audioCfg.explicitBgmValue || audioCfg.bgm;
+  const catalogEntry = catalog?.bgmById.get(literalId);
+  const exact = catalogEntry?.id === literalId ? catalogEntry : null;
+  const req = exact ? literalId : audioCfg.bgm;
+  if (!exact && (req.endsWith('.wav') || req.endsWith('.flac') || req.endsWith('.mp3') || req.startsWith('./') || req.startsWith('/'))) {
     const abs = isAbsolute(req) ? req : resolve(epDir, req);
     if (!existsSync(abs)) {
       return { entry: null, absPath: abs, license: audioCfg.bgmLicense, error: `audio.bgm file not found: "${req}"` };
@@ -940,7 +982,7 @@ export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() }
     return { entry: null, absPath: null, license: null, error: `audio catalog not found at ${join(audioCfg.libraryDir, 'catalog.json')}` };
   }
 
-  let hit = catalog.bgmById.get(req);
+  let hit = exact || catalog.bgmById.get(req);
   if (!hit && !audioCfg.explicitBgm) {
     for (const mood of audioCfg.fallbackMoods || []) {
       hit = (catalog.raw.bgm || []).find(b =>
@@ -957,20 +999,14 @@ export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() }
     return { entry: hit, absPath: null, license: hit.license, error: `audio.bgm "${hit.id}" has non-commercial or unverified license "${hit.license}"` };
   }
 
-  const relPath = audioCfg.useBedStem
-    ? (hit.bedLoopPath || hit.bedPath || hit.path)
-    : (hit.path || hit.fullPath);
+  const { relPath, expectedSha } = resolveCatalogBgmFile(hit, audioCfg.useBedStem);
+  if (!relPath) {
+    return { entry: hit, absPath: null, license: hit.license, error: `audio.bgm "${hit.id}" has no audio file in the catalog` };
+  }
   const absPath = join(catalog.libraryDir, relPath);
   if (!existsSync(absPath)) {
     return { entry: hit, absPath, license: hit.license, error: `audio.bgm "${hit.id}" missing audio file "${relPath}"` };
   }
-  const expectedSha = relPath === hit.bedLoopPath
-    ? (hit.stemsSha256?.loopBed60 || hit.bedSha256 || (relPath === hit.path ? hit.sha256 : null))
-    : relPath === hit.bedPath
-      ? (hit.stemsSha256?.bed || null)
-      : relPath === hit.fullPath
-        ? (hit.stemsSha256?.full || hit.sha256 || null)
-        : (hit.sha256 || hit.stemsSha256?.loop60 || null);
   if (!expectedSha) {
     return {
       entry: hit,
@@ -1044,7 +1080,7 @@ export function validateEpisodeAudio(episode, {
 
   const catalog = loadAudioCatalog(config.libraryDir);
   if (!catalog) {
-    if (config.explicitLibraryDir || config.explicitBgm) {
+    if (config.explicitLibraryDir || config.explicitBgm || config.explicitSfx) {
       errors.push(`audio catalog not found at ${join(config.libraryDir, 'catalog.json')}`);
     } else {
       warnings.push(`audio library not found at ${config.libraryDir}; use --dry-audio or populate catalog.json before --render`);

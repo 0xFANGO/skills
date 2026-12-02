@@ -11,6 +11,8 @@ import { isDeepStrictEqual as equal } from 'node:util';
 import { listTemplates } from '../themes/framed-ip/scenes.js';
 import { loadOrBuildSubtitles, loadTheme, resolveDefaultThemeId, resolveOrientation, resolveThemeLayout } from './compose.mjs';
 import { listSfxLayers, loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
+import { readProjectAudioLibrary, resolvePickerAudioConfig } from './editor-audio-library.mjs';
+import { setEpisodeBgm } from './editor-audio.mjs';
 import { buildLivePreview } from './editor-live-preview.mjs';
 import { listImageLayers } from './image-layers.mjs';
 import { expandHome } from './config.mjs';
@@ -32,7 +34,7 @@ const rendererVersion = (() => {
 })();
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const templates = new Set(listTemplates());
-const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes', 'hiddenImages', 'omittedSfx']);
+const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes', 'hiddenImages', 'omittedSfx', 'audio', 'sfxReplacements']);
 const sceneText = ['title', 'note', 'topText', 'bottomText', 'caption', 'badge', 'arcText', 'chars', 'handle', 'cta', 'subnote', 'pill'];
 const sceneFields = new Set([...sceneText, 'id', 'from', 'to', 'template', 'omitted', 'hiddenImages']);
 const cueFields = new Set(['start', 'end', 'text', 'omitted']);
@@ -75,22 +77,27 @@ function inspectVideo(dir, file) {
 
 let lastAudio;
 function audioVersions(episode, dir, config, duration) {
-  if (!config.enabled) return { versions: [], bgmFile: null };
+  if (!config.enabled) return { versions: [], bgmTrack: null };
   const { events } = planSceneSfxEvents(episode, config, { duration });
   const ids = [...new Set(events.map(event => event.id))];
-  if (!config.bgm && !ids.length) return { versions: [], bgmFile: null };
+  if (!config.bgm && !ids.length) return { versions: [], bgmTrack: null };
   const catalogVersion = fileVersion(join(config.libraryDir, 'catalog.json'));
   const key = JSON.stringify([catalogVersion, dir, config, ids]);
-  if (lastAudio?.key !== key) {
+  if (lastAudio?.key !== key || (lastAudio.bgmPath && lastAudio.bgmVersion !== fileVersion(lastAudio.bgmPath))) {
     // The mixer's BGM selector can verify the track checksum. Cache its path
     // selection, then restat just the chosen files on subsequent version checks.
     const files = new Set();
-    let bgmFile = null;
+    let bgmTrack = null;
+    let bgmPath = null;
     try {
       const catalog = loadAudioCatalog(config.libraryDir);
       const bgm = resolveBgmSelection(config, catalog, { epDir: dir });
-      if (bgm.absPath) files.add(bgm.absPath);
-      if (!bgm.error) bgmFile = bgm.absPath;
+      bgmPath = bgm.absPath;
+      if (bgmPath) files.add(bgmPath);
+      if (bgmPath && !bgm.error) {
+        const { id, title } = bgm.entry;
+        bgmTrack = { file: bgmPath, id, title: title && title !== config.bgm ? title : basename(title || id) };
+      }
       for (const id of ids) {
         const file = catalog?.sfxById.get(id)?.path;
         if (file) files.add(join(config.libraryDir, file));
@@ -100,9 +107,9 @@ function audioVersions(episode, dir, config, duration) {
       // The catalog version above invalidates this result after that repair.
       if (!(err instanceof SyntaxError)) throw err;
     }
-    lastAudio = { key, files, bgmFile };
+    lastAudio = { key, files, bgmTrack, bgmPath, bgmVersion: bgmPath && fileVersion(bgmPath) };
   }
-  return { versions: [catalogVersion, ...Array.from(lastAudio.files, fileVersion)], bgmFile: lastAudio.bgmFile };
+  return { versions: [catalogVersion, ...Array.from(lastAudio.files, fileVersion)], bgmTrack: lastAudio.bgmTrack };
 }
 
 function mediaVersions(episode, dir, themeDir, theme) {
@@ -181,8 +188,13 @@ const playableVideo = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv']);
 
 export function resolvePreviewMedia(episodePath, url) {
   const files = new Map();
-  snapshot(episodePath, files);
-  const file = files.get(url);
+  const path = resolve(episodePath);
+  const project = snapshot(path, files);
+  let file = files.get(url);
+  if (!file && savedHistory?.path === path && savedHistory.revision === project.revision) {
+    const old = savedHistory.audio.find(entry => entry.track?.url === url)?.track;
+    if (old && old.url === '/media/preview/' + hash('audio:' + fileVersion(old.file))) file = old.file;
+  }
   if (!file) throw failure('此媒体不属于当前工程。', 404);
   return file;
 }
@@ -216,15 +228,23 @@ function snapshot(path, mediaFiles) {
   }
   const sfxLayers = listSfxLayers(episode, config, { duration, mediaUrl });
   const audio = audioVersions(episode, dir, config, duration);
+  const previewConfig = config.enabled ? config : resolvePickerAudioConfig(episode, theme, orientation, dir);
   const livePreview = buildLivePreview({
-    episode, theme, orientation, video, duration, dir, imageLayers, themeAssets, preset, config, bgmFile: audio.bgmFile, mediaUrl,
+    episode, theme, orientation, video, duration, dir, imageLayers, themeAssets, preset, config: previewConfig, bgmTrack: audio.bgmTrack, mediaUrl,
   });
+  let bgm = livePreview?.bgm ?? null;
+  if (!bgm && audio.bgmTrack) {
+    const { id, title, file } = audio.bgmTrack;
+    bgm = { id, title, url: mediaUrl(file) };
+  } else if (!bgm && config.bgm && config.explicitBgm) {
+    bgm = { id: config.bgm, title: basename(config.bgm), unavailable: true };
+  }
   const revision = hash(JSON.stringify([
     rendererVersion, episode, subtitles, video?.signature, theme, themeCss, scenesJs, preset,
     mediaVersions(episode, dir, themeDir, theme), audio.versions,
   ]));
   const projectName = episode.title || basename(basename(dir) === '_work' ? dirname(dir) : dir);
-  return { episode, revision, duration, subtitles, projectName, fps, imageLayers, sfxLayers, livePreview, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
+  return { episode, revision, duration, subtitles, projectName, fps, imageLayers, sfxLayers, livePreview, bgm, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
 }
 
 // Expose cues only once. Browser undo snapshots remain usable after the first
@@ -303,7 +323,37 @@ function checkLayerSelection(selection, previous, available) {
   if (selection.some(key => !allowed.has(key))) throw failure('所选元素不属于此工程。');
 }
 
-function editedEpisode(current, draft, previousScenes, dir) {
+// Expose only catalog selections. Library paths, license settings, mix levels and
+// automatic sound settings still come from the project on disk.
+function checkAudioEdits(ep, old, history, path, duration) {
+  const changedBgm = !equal(ep.audio, old.audio) && !history.some(entry => equal(entry.audio, ep.audio));
+  const changedEffects = !equal(ep.sfxReplacements, old.sfxReplacements);
+  if (!changedBgm && !changedEffects) return;
+  let catalog;
+  const choices = kind => (catalog ??= readProjectAudioLibrary(path).listing)[kind];
+  if (changedBgm) {
+    const selection = ep.audio?.bgm;
+    if (selection !== false && (typeof selection !== 'string' || !choices('bgm').some(item => item.id === selection))) {
+      throw failure('请选择素材库中的背景音乐。');
+    }
+    const expected = { audio: structuredClone(old.audio) };
+    setEpisodeBgm(expected, selection);
+    if (!equal(expected.audio, ep.audio)) throw failure('仅可在工作台选择背景音乐。');
+  }
+  if (!changedEffects || ep.sfxReplacements === undefined) return;
+  if (!record(ep.sfxReplacements)) throw failure('音效选择需要对应到片中的音效。');
+  const orientation = resolveOrientation(ep) || 'portrait';
+  const { theme } = loadTheme(resolveDefaultThemeId(ep, orientation));
+  const { config } = resolveAudioConfig(ep, theme, orientation, { epDir: dirname(path) });
+  const occurrences = new Set(planSceneSfxEvents({ ...ep, omittedSfx: [] }, config, { duration }).events.map(event => event.key));
+  for (const [key, id] of Object.entries(ep.sfxReplacements)) {
+    if (Object.hasOwn(old.sfxReplacements ?? {}, key) && old.sfxReplacements[key] === id) continue;
+    if (!occurrences.has(key) || !choices('sfx').some(item => item.id === id)) throw failure('请选择片中的音效和素材库中的替换声音。');
+  }
+}
+
+function editedEpisode(current, draft, previousScenes, audioHistory, path) {
+  const dir = dirname(path);
   if (!record(draft) || !record(draft.episode) || !Array.isArray(draft.subtitles)) throw failure('保存请求缺少工程或字幕。', 400);
   if (draft.revision !== current.revision) throw failure('工程已在其他窗口或磁盘上更新。请重新载入后再编辑。', 409);
   const ep = structuredClone(draft.episode);
@@ -315,6 +365,7 @@ function editedEpisode(current, draft, previousScenes, dir) {
     if (ep[key] !== undefined && !equal(ep[key], old[key]) && typeof ep[key] !== 'string') throw failure(`${key} 需要文本。`);
   }
   if (!equal(ep.scenes, old.scenes)) checkScenes(ep.scenes, old.scenes, current.duration, current.fps, previousScenes);
+  checkAudioEdits(ep, old, audioHistory, path, current.duration);
   // Validate against the proposed scene layout too, so a split, undo or template
   // change can be saved together with its layer selections.
   const masksChanged = !equal(ep.hiddenImages, old.hiddenImages) ||
@@ -371,9 +422,12 @@ export async function saveProject(episodePath, draft) {
   }
   const tmp = join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`);
   try {
-    const current = snapshot(path);
-    const history = savedHistory?.path === path && savedHistory.revision === current.revision ? savedHistory.scenes : [];
-    const episode = editedEpisode(current, draft, history.flat(), dirname(path));
+    const files = new Map();
+    const current = snapshot(path, files);
+    const previous = savedHistory?.path === path && savedHistory.revision === current.revision ? savedHistory : {};
+    const history = previous.scenes ?? [];
+    const audio = previous.audio ?? [];
+    const episode = editedEpisode(current, draft, history.flat(), audio, path);
     if (equal(episode, current.episode)) return editorView(current);
     writeFileSync(tmp, JSON.stringify(episode, null, 2) + '\n', { flag: 'wx', mode: statSync(target).mode & 0o777 });
     // Recheck after staging, including external subtitle edits made by another tool.
@@ -381,7 +435,12 @@ export async function saveProject(episodePath, draft) {
     renameSync(tmp, target);
     const saved = snapshot(path);
     if (!equal(episode.scenes, current.episode.scenes)) history.push(current.episode.scenes);
-    savedHistory = { path, revision: saved.revision, scenes: history.slice(-70) };
+    if (!equal(episode.audio, current.episode.audio)) {
+      // Undo can audition a previously approved custom file even before the next save.
+      const url = current.bgm?.url;
+      audio.push({ audio: current.episode.audio, track: files.has(url) ? { url, file: files.get(url) } : null });
+    }
+    savedHistory = { path, revision: saved.revision, scenes: history.slice(-70), audio: audio.slice(-70) };
     return editorView(saved);
   } finally {
     closeSync(fd);

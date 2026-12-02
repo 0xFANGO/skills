@@ -8,7 +8,7 @@ import {
 import { applyImageEdits } from './image-layers.mjs';
 import { lightModeAtTime, resolveSubtitlePreset, subtitleHiddenAtTime, subtitleYRatioForCue } from './subtitles.mjs';
 
-export function buildLivePreview({ episode, theme, orientation, video, duration, dir, imageLayers, themeAssets, preset, config, bgmFile, mediaUrl }) {
+export function buildLivePreview({ episode, theme, orientation, video, duration, dir, imageLayers, themeAssets, preset, config, bgmTrack, mediaUrl }) {
   if (!video) return null;
   const { canvas: layoutCanvas, layout } = resolveThemeLayout(theme, orientation);
   const canvas = episode.videoPrecomposed
@@ -56,13 +56,14 @@ export function buildLivePreview({ episode, theme, orientation, video, duration,
       clipUrl: scene.clip?.src ? mediaUrl(resolve(dir, scene.clip.src), 'clip') : null,
     };
   });
-  const bgm = bgmFile ? {
-    url: mediaUrl(bgmFile, 'audio'), gain: 10 ** (config.bgmUnderVoiceDb / 20),
+  const bgmMix = {
+    gain: 10 ** (config.bgmUnderVoiceDb / 20),
     from: config.bgmEnterAt, fadeIn: config.bgmFadeInSec, fadeOut: config.bgmFadeOutSec,
     muteRanges: config.muteRanges,
-  } : null;
+  };
+  const bgm = bgmTrack ? { ...bgmMix, id: bgmTrack.id, title: bgmTrack.title, url: mediaUrl(bgmTrack.file, 'audio') } : null;
   const dryVoiceUrl = episode.videoPrecomposed && episode.dryVideo
     ? mediaUrl(resolve(dir, episode.dryVideo), 'voice') : null;
   return { canvas, layout, orientation, theme, themeAssets, sourceSize: { width: video.w, height: video.h },
-    duration, placements, cameraPip, focusGeometries, subtitlePreset: preset, bgm, dryVoiceUrl };
+    duration, placements, cameraPip, focusGeometries, subtitlePreset: preset, bgm, bgmMix, dryVoiceUrl };
 }

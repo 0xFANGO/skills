@@ -96,7 +96,7 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
 
 Open the local address printed in the terminal. Click **播放成片** to watch the finished cut with sound. On a new project the editor prepares the cut automatically.
 
-Choose a thumbnail, caption or sound effect under **片中元素** or on its track to seek to that point. **移除** removes that occurrence of an image or sound, **恢复** brings it back, and **改字** edits a caption. The monitor redraws the editable layers as you change them, including while paused. Changes save automatically while the downloadable movie renders in the background.
+Choose a thumbnail, caption or sound effect under **片中元素** or on its track to seek to that point. **移除** removes that occurrence of an image or sound, **恢复** brings it back, and **改字** edits a caption. The monitor redraws the editable layers as you change them, including while paused. The background music row stays visible when the episode has no music. Audition a library track on its own, apply it, then play the mix with the voice. Use the replace action beside a sound effect to change just that occurrence. The picker uses the configured local audio catalog and identifies material synced with Eagle. Changes save automatically while the downloadable movie renders in the background.
 
 For retakes, open **逐句剪辑** to audition a line and cut it with **剪掉**. Keep the original footage and editable episode with the finished MP4. Images and sound already baked into a source video require the original layers. For precomposed sources, caption edits update the SRT sidecar.
 

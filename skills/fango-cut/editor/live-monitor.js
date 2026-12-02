@@ -1,5 +1,6 @@
 // The monitor uses the same DOM stage as frame inspection and export. The
 // source video supplies the moving picture and the source-time playback clock.
+import { draftEffects, draftMusic } from '/audio-picker.js';
 import { applyImageEdits, mapSceneImages } from '/preview/image-layers.mjs';
 
 const frame = document.getElementById('liveStage');
@@ -79,11 +80,12 @@ function updateDraft() {
   for (const key of Object.keys(episode)) delete episode[key];
   Object.assign(episode, applyImageEdits(mapped));
   const omitted = new Set(src.omittedSfx || []);
-  soundEvents = (project.sfxLayers || []).filter((s) => s.url && !omitted.has(s.key));
+  soundEvents = draftEffects(project, src).filter((s) => s.url && !omitted.has(s.key));
   audioBeds = [];
-  if (options.bgm?.url) audioBeds.push({ ...options.bgm, key: 'bgm', loop: true });
+  const bgm = draftMusic(project, src);
+  if (bgm?.url) audioBeds.push({ ...bgm, key: 'bgm', loop: true });
   if (options.dryVoiceUrl) audioBeds.push({ key: 'voice', url: options.dryVoiceUrl, from: 0, gain: 1 });
-  else if (!project.hasAudio && !options.bgm && !project.sfxLayers?.length && priorMix) {
+  else if (!project.hasAudio && priorMix) {
     audioBeds.push({ key: 'prepared-voice', url: priorMix.url, from: 0, to: options.duration, gain: 1, outputTime: priorMix.outputTime });
   }
   pictureKey = null;
@@ -177,7 +179,7 @@ function viewportPlacement(place, index) {
 }
 
 function unlockAudio() {
-  if (!project?.sfxLayers?.length && !options?.bgm && !options?.dryVoiceUrl) return;
+  if (!options) return;
   if (!window.AudioContext) return;
   audioContext ||= new AudioContext();
   if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});

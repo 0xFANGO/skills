@@ -948,3 +948,74 @@ test('edited music and effect intervals move, trim and loop from the selected so
   signal(3.15, 770, true);
   signal(2.5, 110, true);
 });
+
+test('variety-emotion SFX pack schedules all 20 emotion cues, suppresses redundant auto hits, and works with workbench layer edits', () => {
+  const fip = loadTheme('framed-ip').theme;
+  const ep = {
+    theme: 'framed-ip',
+    orientation: 'landscape',
+    audio: {
+      enabled: true,
+      bgm: 'upbeat-groove/rhodes-workbench-96bpm',
+      sfxPack: 'variety-emotion',
+      sfxDensity: 'normal',
+    },
+    scenes: [
+      { id: 'A01', from: 0, to: 3, mode: 'speaker' }, // plain A-roll jump cut -> ZERO SFX
+      {
+        id: 'V01', from: 3, to: 14, mode: 'broll-full', template: 'visualFlow',
+        items: [
+          { image: 'a.png', label: 'Hook', at: 3.15 },
+          { image: 'b.png', label: 'Question', at: 6.5 },
+          { image: 'c.png', label: 'Wrong', at: 9.8 },
+        ],
+        cues: { hookAt: 3.15, questionAt: 6.5, wrongAt: 9.8, twistAt: 12.2 },
+      },
+      {
+        id: 'V02', from: 14, to: 26, mode: 'broll-full', template: 'visualFlow',
+        items: [
+          { image: 's1.png', num: '01', label: 'Step 1', at: 14.2 },
+          { image: 's2.png', num: '02', label: 'Step 2', at: 18.0 },
+        ],
+        cues: { ideaAt: 21.0, correctAt: 24.5 },
+      },
+      {
+        id: 'S01', from: 26, to: 38, mode: 'screen-focus', template: 'screenFocus',
+        focus: { crop: [0, 72, 2360, 1500], zoomInSec: 0.35 },
+        spotlight: { rect: [100, 100, 400, 200] },
+        cues: { spotlightAt: 26.8, setupAt: 31.0, problemAt: 35.0 },
+      },
+      {
+        id: 'S02', from: 38, to: 58, mode: 'screen-focus', template: 'screenFocus',
+        focus: { crop: [1565, 72, 1455, 1460], zoomInSec: 0 },
+        cues: {
+          attentionAt: 38.2, exciteAt: 41.0, censorAt: 43.5, breakdownAt: 46.0,
+          confusedAt: 48.2, suspenseAt: 50.2, weirdAt: 52.0, mvpAt: 53.6,
+          helplessAt: 55.2, shockAt: 56.8,
+        },
+      },
+    ],
+  };
+  const { config, errors } = resolveAudioConfig(ep, fip, 'landscape');
+  assert.deepEqual(errors, []);
+  assert.equal(config.sfxPack, 'variety-emotion');
+  const plan = planSceneSfxEvents(ep, config, { duration: 58 });
+  assert.deepEqual(plan.errors, []);
+  assert.equal(plan.events.filter(e => e.sceneId === 'A01').length, 0, 'plain A-roll jump cut must have zero SFX');
+
+  const ids = new Set(plan.events.map(e => e.id));
+  const expected20 = [
+    'variety/hook-sparkle', 'variety/key-drip-eerie', 'variety/question-knock', 'variety/problem-dingdong',
+    'variety/tip-system-start', 'variety/excite-heartbeat', 'variety/twist-spring', 'variety/attention-gong',
+    'variety/correct-chime', 'variety/wrong-dagger', 'variety/censor-beep', 'variety/breakdown-scream',
+    'variety/confused-dizzy', 'variety/suspense-waterdrop', 'variety/setup-glissando', 'variety/weird-charming',
+    'variety/mvp-drop', 'variety/helpless-down', 'variety/shock-gasp', 'variety/idea-thinking',
+  ];
+  for (const id of expected20) {
+    assert.ok(ids.has(id), `expected variety-emotion plan to schedule ${id}`);
+  }
+  // V01 items at 3.15/6.5/9.8 all had explicit emotion cues -> zero redundant tip-system-start on V01
+  assert.equal(plan.events.filter(e => e.sceneId === 'V01' && e.id === 'variety/tip-system-start').length, 0);
+  // S01 zoom at 26.0 + spotlightAt 26.8 (<1.8s) -> deduped to 1 key-drip-eerie
+  assert.equal(plan.events.filter(e => e.sceneId === 'S01' && e.id === 'variety/key-drip-eerie').length, 1);
+});

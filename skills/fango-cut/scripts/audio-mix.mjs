@@ -44,7 +44,7 @@ export const ALLOWED_LICENSES = new Set([
 export const BLOCKED_LICENSE_RE = /(cc-by-nc|non-?commercial|remarc|apple\s*sla|research-only|wavcaps)/i;
 
 const VALID_SFX_DENSITIES = new Set(['normal', 'minimal', 'off']);
-const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'broadcast-chime', 'landscape-screencast', 'off']);
+const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'broadcast-chime', 'landscape-screencast', 'variety-emotion', 'studio-tactile', 'off']);
 
 const DEFAULT_MOOD_PRESETS = {
   workflow: 'focus-tech/lofi-rhodes-boombap-86bpm',
@@ -177,7 +177,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
   const defaultPack = defaultPackForTheme(themeJson, orientation);
   const sfxPack = (sfxDisabled || merged.sfxPack === false) ? 'off' : (merged.sfxPack ?? defaultPack);
   if (!VALID_SFX_PACKS.has(sfxPack)) {
-    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|broadcast-chime|landscape-screencast|off)`);
+    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|broadcast-chime|landscape-screencast|variety-emotion|studio-tactile|off)`);
   }
 
   const targetLufs = Number(merged.targetLufs ?? (horiz ? -16 : -14));
@@ -374,7 +374,125 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
     const cues = sc.cues || {};
     const showFrom = typeof sc.showFrom === 'number' ? sc.showFrom : sc.from;
 
-    if (pack === 'broadcast-chime') {
+    if (pack === 'variety-emotion') {
+      // Curated 20-SFX variety-emotion pack: expressive emotional punctuation mapped directly to spoken beats.
+      // Explicit emotion cues take top priority and suppress redundant auto-entry cues near the same timestamp.
+      const emotionCueMap = [
+        ['hookAt',      'variety/hook-sparkle',       7,  0.0],
+        ['keyAt',       'variety/key-drip-eerie',     6,  0.0],
+        ['highlightAt', 'variety/key-drip-eerie',     6,  0.0],
+        ['questionAt',  'variety/question-knock',     7,  0.0],
+        ['problemAt',   'variety/problem-dingdong',   7,  0.0],
+        ['tipAt',       'variety/tip-system-start',   6, -1.0],
+        ['clickAt',     'variety/tip-system-start',   6, -1.5],
+        ['exciteAt',    'variety/excite-heartbeat',   8,  0.0],
+        ['twistAt',     'variety/twist-spring',       8,  0.0],
+        ['contrastAt',  'variety/twist-spring',       7, -0.5],
+        ['attentionAt', 'variety/attention-gong',     8,  0.0],
+        ['chapterAt',   'variety/attention-gong',     7, -0.5],
+        ['correctAt',   'variety/correct-chime',      7,  0.0],
+        ['resolveAt',   'variety/correct-chime',      7,  0.0],
+        ['goodAt',      'variety/correct-chime',      6, -0.5],
+        ['revealAt',    'variety/correct-chime',      6, -0.5],
+        ['wrongAt',     'variety/wrong-dagger',       8,  0.0],
+        ['strikeAt',    'variety/wrong-dagger',       7,  0.0],
+        ['badAt',       'variety/wrong-dagger',       7,  0.0],
+        ['censorAt',    'variety/censor-beep',        9,  0.0],
+        ['breakdownAt', 'variety/breakdown-scream',   8,  0.0],
+        ['confusedAt',  'variety/confused-dizzy',     8,  0.0],
+        ['suspenseAt',  'variety/suspense-waterdrop', 7,  0.0],
+        ['setupAt',     'variety/setup-glissando',    7,  0.0],
+        ['weirdAt',     'variety/weird-charming',     7,  0.0],
+        ['mvpAt',       'variety/mvp-drop',           9,  0.0],
+        ['helplessAt',  'variety/helpless-down',      8,  0.0],
+        ['shockAt',     'variety/shock-gasp',         8,  0.0],
+        ['ideaAt',      'variety/idea-thinking',      7,  0.0],
+      ];
+
+      const explicitEmotionTimes = [];
+      if (Array.isArray(sc.sfx)) {
+        for (const cev of sc.sfx) {
+          if (typeof cev?.at === 'number') explicitEmotionTimes.push(cev.at);
+        }
+      }
+      for (const [cueKey, sfxId, prio, gOff] of emotionCueMap) {
+        for (const t of asTimes(cues[cueKey])) {
+          explicitEmotionTimes.push(t);
+          pushEv(sfxId, t, {
+            sceneId: scId,
+            reason: `cues.${cueKey}`,
+            priority: prio,
+            gainOffsetDb: gOff,
+            explicit: true,
+          });
+        }
+      }
+      const hasExplicitNear = (t, win = 0.85) => explicitEmotionTimes.some(et => Math.abs(et - t) <= win);
+      const tpl = sc.template;
+
+      if (tpl === 'frostedBeat' || tpl === 'framePullback' || tpl === 'tiltAside') {
+        if (!hasExplicitNear(sc.from + 0.03, 0.9)) {
+          pushEv('variety/attention-gong', sc.from + 0.03, {
+            sceneId: scId,
+            reason: `${tpl}-attention`,
+            priority: 6,
+            gainOffsetDb: -1.0,
+          });
+        }
+      } else if (tpl === 'cornerNote') {
+        if (!hasExplicitNear(sc.from + 0.06, 0.9)) {
+          pushEv('variety/key-drip-eerie', sc.from + 0.06, {
+            sceneId: scId,
+            reason: 'cornerNote-key',
+            priority: 4,
+            gainOffsetDb: -1.5,
+          });
+        }
+      } else if (sc.mode === 'screen-focus' || tpl === 'screenFocus') {
+        const spotTimes = asTimes(cues.spotlightAt);
+        const wantsZoom = Boolean(sc.focus?.crop && (sc.focus?.zoomInSec ?? 0.32) > 0);
+        if (spotTimes.length) {
+          for (const t of spotTimes) {
+            if (hasExplicitNear(t, 0.85)) continue;
+            pushEv('variety/key-drip-eerie', t, {
+              sceneId: scId,
+              reason: 'cues.spotlightAt',
+              priority: 5,
+              gainOffsetDb: -1.0,
+            });
+          }
+        } else if (wantsZoom && !explicitEmotionTimes.length && isNormal) {
+          pushEv('variety/key-drip-eerie', sc.from, {
+            sceneId: scId,
+            reason: 'screenFocus-zoom',
+            priority: 4,
+            gainOffsetDb: -1.5,
+          });
+        }
+      } else if (sc.mode === 'broll-full' || tpl === 'visualFlow' || tpl === 'splitStage') {
+        const items = Array.isArray(sc.items) ? sc.items : [];
+        const hasNumbered = items.some(it => it && it.num != null && String(it.num).trim() !== '');
+        if (hasNumbered) {
+          for (let ii = 0; ii < items.length; ii++) {
+            const itAt = typeof items[ii]?.at === 'number' ? items[ii].at : null;
+            if (itAt === null || hasExplicitNear(itAt, 0.75)) continue;
+            pushEv('variety/tip-system-start', itAt, {
+              sceneId: scId,
+              reason: `enum-step-${ii + 1}`,
+              priority: 5,
+              gainOffsetDb: -2.0,
+            });
+          }
+        } else if (!items.length && sc.from >= 0.5 && !hasExplicitNear(sc.from, 0.9)) {
+          pushEv('variety/hook-sparkle', sc.from, {
+            sceneId: scId,
+            reason: 'broll-sparkle-in',
+            priority: 3,
+            gainOffsetDb: -1.5,
+          });
+        }
+      }
+    } else     if (pack === 'broadcast-chime') {
       // Studio talking-head SFX pack: crisp chimes on 1-2-3 enumerations & highlights, soft UI pops, silky air whooshes (zero dry paper slaps)
       const tpl = sc.template;
       if (tpl === 'frostedBeat') {

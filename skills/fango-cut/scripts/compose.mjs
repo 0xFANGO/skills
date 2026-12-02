@@ -1975,6 +1975,160 @@ function extractPortraitFrameJpg(videoPath, sec, outJpg, {
   return outJpg;
 }
 
+// Detect bright desktop edge or rounded-corner bleed inside a cropped webcam PiP frame.
+export function detectCameraPipEdgeBleed(rgbBuf, w, h, { radius = 12 } = {}) {
+  if (!rgbBuf || rgbBuf.length < w * h * 3 || w < 24 || h < 24) {
+    return { ok: true, edges: [], corners: [], trimPx: { left: 0, right: 0, top: 0, bottom: 0 } };
+  }
+  const lumAt = (x, y) => {
+    const idx = (y * w + x) * 3;
+    return 0.299 * rgbBuf[idx] + 0.587 * rgbBuf[idx + 1] + 0.114 * rgbBuf[idx + 2];
+  };
+  const inRoundRect = (x, y) => {
+    const r = Math.min(radius, w / 2, h / 2);
+    const dx = Math.max(r - x, 0, x - (w - 1 - r));
+    const dy = Math.max(r - y, 0, y - (h - 1 - r));
+    return dx * dx + dy * dy <= r * r + 0.5;
+  };
+  const WHITE_LUM = 232;
+  const BRIGHT_LUM = 218;
+  const bandX = Math.max(4, Math.round(w * 0.03));
+  const bandY = Math.max(4, Math.round(h * 0.03));
+  const innerSpan = Math.max(10, Math.round(Math.min(w, h) * 0.10));
+
+  const edgeStats = (x0, x1, y0, y1) => {
+    let total = 0, white = 0, sum = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        if (!inRoundRect(x, y)) continue;
+        const l = lumAt(x, y);
+        total++;
+        sum += l;
+        if (l >= WHITE_LUM) white++;
+      }
+    }
+    return { total, whiteRatio: total ? white / total : 0, mean: total ? sum / total : 0 };
+  };
+
+  const midY0 = Math.round(h * 0.16), midY1 = Math.round(h * 0.84);
+  const midX0 = Math.round(w * 0.16), midX1 = Math.round(w * 0.84);
+  const checks = [
+    { name: 'left',   edge: edgeStats(0, bandX, midY0, midY1),          inner: edgeStats(bandX + 4, bandX + 4 + innerSpan, midY0, midY1) },
+    { name: 'right',  edge: edgeStats(w - bandX, w, midY0, midY1),      inner: edgeStats(w - bandX - 4 - innerSpan, w - bandX - 4, midY0, midY1) },
+    { name: 'top',    edge: edgeStats(midX0, midX1, 0, bandY),          inner: edgeStats(midX0, midX1, bandY + 4, bandY + 4 + innerSpan) },
+    { name: 'bottom', edge: edgeStats(midX0, midX1, h - bandY, h),      inner: edgeStats(midX0, midX1, h - bandY - 4 - innerSpan, h - bandY - 4) },
+  ];
+
+  const edges = [];
+  for (const c of checks) {
+    const contrastJump = c.edge.mean - c.inner.mean;
+    if ((c.edge.whiteRatio >= 0.40 && contrastJump >= 25) || (c.edge.mean >= BRIGHT_LUM && contrastJump >= 55)) {
+      edges.push(c.name);
+    }
+  }
+
+  const trimPx = { left: 0, right: 0, top: 0, bottom: 0 };
+  const maxTrimX = Math.floor(w * 0.25);
+  const maxTrimY = Math.floor(h * 0.25);
+  if (edges.includes('left')) {
+    for (let x = 0; x < maxTrimX; x++) {
+      if (edgeStats(x, x + 1, midY0, midY1).whiteRatio >= 0.18) trimPx.left = x + 2;
+      else break;
+    }
+  }
+  if (edges.includes('right')) {
+    for (let dx = 0; dx < maxTrimX; dx++) {
+      const x = w - 1 - dx;
+      if (edgeStats(x, x + 1, midY0, midY1).whiteRatio >= 0.18) trimPx.right = dx + 2;
+      else break;
+    }
+  }
+  if (edges.includes('top')) {
+    for (let y = 0; y < maxTrimY; y++) {
+      if (edgeStats(midX0, midX1, y, y + 1).whiteRatio >= 0.18) trimPx.top = y + 2;
+      else break;
+    }
+  }
+  if (edges.includes('bottom')) {
+    for (let dy = 0; dy < maxTrimY; dy++) {
+      const y = h - 1 - dy;
+      if (edgeStats(midX0, midX1, y, y + 1).whiteRatio >= 0.18) trimPx.bottom = dy + 2;
+      else break;
+    }
+  }
+
+  const corners = [];
+  const cs = Math.max(10, Math.round(radius + 6));
+  const cornerBoxes = [
+    { name: 'top-left',     x0: 0,      x1: cs, y0: 0,      y1: cs, ix0: cs,         ix1: cs * 2,     iy0: cs,         iy1: cs * 2 },
+    { name: 'top-right',    x0: w - cs, x1: w,  y0: 0,      y1: cs, ix0: w - cs * 2, ix1: w - cs,     iy0: cs,         iy1: cs * 2 },
+    { name: 'bottom-left',  x0: 0,      x1: cs, y0: h - cs, y1: h,  ix0: cs,         ix1: cs * 2,     iy0: h - cs * 2, iy1: h - cs },
+    { name: 'bottom-right', x0: w - cs, x1: w,  y0: h - cs, y1: h,  ix0: w - cs * 2, ix1: w - cs,     iy0: h - cs * 2, iy1: h - cs },
+  ];
+  for (const cb of cornerBoxes) {
+    const cStat = edgeStats(cb.x0, cb.x1, cb.y0, cb.y1);
+    const iStat = edgeStats(cb.ix0, cb.ix1, cb.iy0, cb.iy1);
+    if (cStat.whiteRatio >= 0.18 && iStat.mean <= 195 && (cStat.mean - iStat.mean) >= 22) {
+      corners.push(cb.name);
+    }
+  }
+
+  return { ok: edges.length === 0 && corners.length === 0, edges, corners, trimPx };
+}
+
+function inspectCameraPipBleed(videoPath, camPip, duration) {
+  if (!videoPath || !existsSync(videoPath) || !camPip?.source || !camPip?.dest) return null;
+  const { source, dest } = camPip;
+  const sampleTs = [...new Set([
+    Math.max(0.5, Number(((duration || 10) * 0.12).toFixed(2))),
+    Math.max(0.5, Number(((duration || 10) * 0.62).toFixed(2))),
+  ])].filter(t => !duration || t < duration - 0.3);
+  if (!sampleTs.length) sampleTs.push(0);
+
+  const badEdges = new Set();
+  const badCorners = new Set();
+  const maxTrim = { left: 0, right: 0, top: 0, bottom: 0 };
+  for (const t of sampleTs) {
+    try {
+      const buf = execFileSync('ffmpeg', [
+        '-v', 'error',
+        '-ss', String(t),
+        '-i', videoPath,
+        '-vf', `crop=${source.w}:${source.h}:${source.x}:${source.y},scale=${dest.w}:${dest.h}:flags=lanczos`,
+        '-frames:v', '1',
+        '-f', 'rawvideo',
+        '-pix_fmt', 'rgb24',
+        'pipe:1',
+      ], { maxBuffer: dest.w * dest.h * 4 + 4096 });
+      const res = detectCameraPipEdgeBleed(buf, dest.w, dest.h, { radius: dest.radius ?? 12 });
+      for (const e of res.edges) badEdges.add(e);
+      for (const c of res.corners) badCorners.add(c);
+      for (const k of ['left', 'right', 'top', 'bottom']) {
+        maxTrim[k] = Math.max(maxTrim[k], res.trimPx[k] || 0);
+      }
+    } catch {
+      return null;
+    }
+  }
+  if (!badEdges.size && !badCorners.size) return null;
+  const sx = source.w / dest.w;
+  const sy = source.h / dest.h;
+  const insetL = Math.ceil(maxTrim.left * sx) + (badCorners.size && !maxTrim.left ? 6 : 0);
+  const insetR = Math.ceil(maxTrim.right * sx) + (badCorners.size && !maxTrim.right ? 6 : 0);
+  const insetT = Math.ceil(maxTrim.top * sy) + (badCorners.size && !maxTrim.top ? 6 : 0);
+  const insetB = Math.ceil(maxTrim.bottom * sy) + (badCorners.size && !maxTrim.bottom ? 6 : 0);
+  const suggested = [
+    source.x + insetL,
+    source.y + insetT,
+    Math.max(16, source.w - insetL - insetR),
+    Math.max(16, source.h - insetT - insetB),
+  ];
+  const parts = [];
+  if (badEdges.size) parts.push(`edges=[${[...badEdges].join(',')}]`);
+  if (badCorners.size) parts.push(`corners=[${[...badCorners].join(',')}]`);
+  return `cameraPip.source [${source.x},${source.y},${source.w},${source.h}] leaks bright desktop background (${parts.join(' ')}). Tighten crop inside raw webcam window, e.g. [${suggested.join(', ')}].`;
+}
+
 export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
   const absEp = resolve(episodePath);
   const epDir = dirname(absEp);
@@ -1982,6 +2136,14 @@ export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
   const videoPath = resolveRel(epDir, episode.video);
   const videoInfo = videoPath && existsSync(videoPath) ? probeVideo(videoPath) : null;
   const val = validateEpisode(episode, videoInfo, epDir, { dryAudio });
+  if (videoInfo && episode?.cameraPip?.source && isHorizontalOrientation(resolveOrientation(episode))) {
+    const orient = resolveOrientation(episode);
+    const themePackPre = loadTheme(resolveDefaultThemeId(episode, orient));
+    const { canvas: preCanvas, layout: preLayout } = resolveThemeLayout(themePackPre.theme, orient);
+    const camPip = resolveCameraPip(episode, { srcW: videoInfo.w || videoInfo.width, srcH: videoInfo.h || videoInfo.height, outW: preCanvas.width, outH: preCanvas.height, layout: preLayout });
+    const bleedErr = inspectCameraPipBleed(videoPath, camPip, episode.duration || videoInfo.duration);
+    if (bleedErr) val.errors.push(bleedErr);
+  }
   if (val.errors.length) return { ...val, ok: false, qaIssues: [] };
   const qaIssues = [];
   const { missing } = resolveSceneAssets(applyImageEdits(episode), epDir);

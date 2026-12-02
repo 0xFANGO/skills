@@ -101,3 +101,50 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
   --min-cut-sec 0.45 --keep-pause-sec 0.16 \
   --cut-map output/demo/_work/cut_map.json
 ```
+
+
+## 三、口播节奏精剪与综艺情绪音效库规范（`speech_edit` 与 `variety-emotion`）
+
+### 1. 口播气口与句中卡顿精剪（先剪节奏，再对画面）
+
+当成片存在大量句中卡顿（如连接词后 `0.5–1.0s` 停顿）或偏长的句子气口时，应在去咂巴嘴（`audio-clean`）之后、排分镜与对齐字幕之前，先做一次帧对齐的口播节奏精剪：
+
+- **真声学静默检测**：按 `5ms` RMS 窗扫描实录波形（阈值 `max(noise_floor + 12 dB, -44 dB)`），不盲信 Whisper 词边界，绝不误切轻声辅音或词尾。
+- **四档停顿节奏**：
+  1. **句中/词中卡顿**：压到 **`0.067s`（2 帧）**，两端各留 `>= 26ms` 静默缓冲；
+  2. **常规句间气口**：统一收紧到 **`0.200s`（6 帧）**；
+  3. **大章节转折 / 设问留白**：保留 **`0.267–0.333s`（8–10 帧）**；
+  4. **录屏动态交互保护**：屏蔽右下角人像小窗后检测像素变化 `> 4%` 的滚动/点击窗口，避免切在连续 UI 滚动中间。
+- **零漂移拼接**：在静默内按 `30fps` 帧边界裁切视频，音频在切点静默区做原地 `10ms` `cos² / sin²` 淡出淡入，保证 150+ 刀后音画漂移 `< 10ms`；同步输出 `cut_map.json` 与重映射后的 `transcript_edited.json`，再跑 `subtitles.mjs align`。
+
+### 2. 20 枚综艺情绪音效库规范（`sfxPack: "variety-emotion"`）
+
+告别平庸机械的泛用素材，统一沉淀并替换为 20 枚按**口播情绪与叙事功能**精准分工的 `variety/*` 音效（全部峰值限幅 `≤ -3.0 dBFS`、实测 `lufs` 与防爆头 `defaultMixGainDb` 校准，且在 PR #8 本地工作台中可直接中文检索与试听）：
+
+| # | 情绪/场景 | 音效 ID | 原名 | `cues` 触发键 | 适用剪辑语境 |
+|---|---|---|---|---|---|
+| 01 | 钩子 | `variety/hook-sparkle` | 高音闪亮转场 | `hookAt` | 开场黄金 3 秒钩子、亮眼转场 |
+| 02 | 重点信息 | `variety/key-drip-eerie` | 诡异的滴水声 | `keyAt` / `spotlightAt` | 重点聚光、核心概念点出（`< 1.8s` 自动去重） |
+| 03 | 疑问 | `variety/question-knock` | 综艺清脆敲声 | `questionAt` | 抛出反问、设问、引导思考 |
+| 04 | 问题出现 | `variety/problem-dingdong` | 叮咚（紧张） | `problemAt` | 痛点暴露、问题浮现、关键隐患 |
+| 05 | 提示 | `variety/tip-system-start` | 综艺开始系统音 | `tipAt` / `clickAt` | 步骤 1-2-3 弹出、操作提示、UI 点击 |
+| 06 | 激动时刻 | `variety/excite-heartbeat` | 沉重心跳 | `exciteAt` | 高能时刻、揭晓前蓄力 |
+| 07 | 反转 | `variety/twist-spring` | 卡通弹簧拉伸 | `twistAt` / `contrastAt` | 打破误区、观点反转、出乎意料 |
+| 08 | 拉起注意力 | `variety/attention-gong` | 综艺开头-咚（空旷） | `attentionAt` / `chapterAt` | 大章节切换、重点提醒拉回注意力 |
+| 09 | 正确知识点 | `variety/correct-chime` | 正确 | `correctAt` / `resolveAt` | 正确结论、任务跑通、总结收束 |
+| 10 | 错误知识点 | `variety/wrong-dagger` | 匕首 | `wrongAt` / `strikeAt` | 辟谣纠错、错误示范打叉、避坑 |
+| 11 | 马赛克 | `variety/censor-beep` | 哔 短消音 | `censorAt` | 打码遮罩、吐槽消音 |
+| 12 | 崩溃 | `variety/breakdown-scream` | 土拨鼠尖叫音效 | `breakdownAt` | 灾难现场、崩溃吐槽（慎用、低增益） |
+| 13 | 莫名其妙 | `variety/confused-dizzy` | 转晕声 | `confusedAt` | 术语绕晕、黑盒看不懂 |
+| 14 | 悬疑氛围 | `variety/suspense-waterdrop` | 一滴水滴声 | `suspenseAt` | 关键留白、拆解底层前的神秘停顿 |
+| 15 | 问题铺垫 | `variety/setup-glissando` | 解密类综艺悬疑滑音 | `setupAt` | 准备拆解原理/打开底层日志前的铺垫 |
+| 16 | 异样感 | `variety/weird-charming` | 优雅迷人音效 | `weirdAt` | 微妙反差、轻松调侃 |
+| 17 | MVP | `variety/mvp-drop` | Se Acabo bgm特效音 | `mvpAt` | 全场高光、关键成果/封神演示 |
+| 18 | 无奈 | `variety/helpless-down` | 失落 | `helplessAt` | 能力局限、遗憾做不到（如纯模型不知实时汇率） |
+| 19 | 惊讶 | `variety/shock-gasp` | 吃惊 | `shockAt` | 颠覆认知、意外事实（如 1 次对话后台竟跑 4 步） |
+| 20 | 鬼点子生成 | `variety/idea-thinking` | 大脑思考音效 | `ideaAt` | 模型推理思考、思路打通、灵光一闪 |
+
+**克制与质感原则**：
+- 干货知识视频中，情绪音效是「标点符号」而非「背景噪音」：按真实语义触发，平均控制在 **4–7 次/分钟**；纯 A-roll 跳切永远 **0 音效**；
+- 强情绪/高能量音效（`censor-beep`、`breakdown-scream`、`mvp-drop`、`excite-heartbeat`）仅在真正对应的戏剧点出现，且保持低混音增益防止压过人声；
+- 渲染前务必跑 `compose.mjs --audio-preview` 检查每条触发事件与实际 `gainDb`，确认全片平稳在 `-16 LUFS`（横屏）/ `-14 LUFS`（竖屏）、True Peak `≤ -1.4 dBTP`。

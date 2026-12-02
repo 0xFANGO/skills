@@ -117,7 +117,32 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
   4. **录屏动态交互保护**：屏蔽右下角人像小窗后检测像素变化 `> 4%` 的滚动/点击窗口，避免切在连续 UI 滚动中间。
 - **零漂移拼接**：在静默内按 `30fps` 帧边界裁切视频，音频在切点静默区做原地 `10ms` `cos² / sin²` 淡出淡入，保证 150+ 刀后音画漂移 `< 10ms`；同步输出 `cut_map.json` 与重映射后的 `transcript_edited.json`，再跑 `subtitles.mjs align`。
 
-### 2. 20 枚综艺情绪音效库规范（`sfxPack: "variety-emotion"`）
+### 2. 高信息密度视频 80/20 触觉音效规范（`sfxPack: "tactile-explainer"`，技术/录屏/白板讲解默认推荐）
+
+借鉴 Ali Abdaal、Fireship、何同学、影视飓风等专业高信息密度知识/科技博主的混音铁律，把音效严格分为**双层结构**：
+
+- **第一层（~80%）：触觉/物理底座（`tactile/*`，16 枚真实实录 CC0 / MIT / Mixkit 商用安全素材）**
+  - 极短（`85–540ms`）、无旋律、高频干爽，音量压在人声下 `15–20 dB`（`-11.9 ~ -15.9 dBFS`），绝不抢中频人声与认知带宽；
+  - 高频点击与按键自动启用 **Round-Robin 变体轮换**（`key-thock-01..04`、`click-mouse-01..02`、`pop-dry-soft / explainer-crisp`、`typing-burst-short / creamy`），防止连续触发产生机械听觉疲劳。
+- **第二层（~20%）：综艺情绪彩蛋（`variety/*`，20 枚综艺情绪音）**
+  - 在 `tactile-explainer` 中统一柔和衰减 `-2.0 dB`，**7 分钟长视频严格控制在 8–15 次（约 1.5 次/分）**，只打在开场 Hook、辟谣打叉、核心反转、高能揭晓、收束金句；
+  - 配合 **2–3 处 `0.45–0.65s` BGM 短留白（`audio.muteRanges`）** 放在最核心论点句，制造高级纪录片感。
+
+| # | 音效 ID | 中文名 | 许可 | `cues` 触发键 | 适用画面/语境 |
+|---|---|---|---|---|---|
+| 01–04 | `tactile/key-thock-01..04` | 温润机械单键 1–4（轮换） | CC0-1.0 | `keyAt` / `stepAt` / 编号 1-2-3 自动 | 流程步进、要点递进、编号步骤 |
+| 05 | `tactile/key-space-settle` | 机械空格键落定 | CC0-1.0 | `enterAt` / `settleAt` / 章节页自动 | “按下回车”、发送 Prompt、分支落定、大标题定格 |
+| 06 | `tactile/key-topre-soft` | 静电容轻润落键 | MIT | `softKeyAt` | 柔和概念切换 |
+| 07 | `tactile/typing-burst-short` | 麻将音短连击（Rainy75, 0.38s） | CC0-1.0 | `typeAt` / `typingAt`（轮换） | Prompt 输入、工具调用、日志启动 |
+| 08 | `tactile/typing-burst-creamy` | 奶油轴短连击（0.54s） | CC0-1.0 | `typeAt` / `typingAt`（轮换） | 多行文本/代码输入、任务重试 |
+| 09–10 | `tactile/click-mouse-01..02` | 真实鼠标单击 1–2（轮换） | Mixkit Free | `clickAt`（轮换） | 录屏开启开关、点开诊断面板、展开日志行 |
+| 11 | `tactile/click-ui-minimal` | 极简微交互轻点 | Mixkit Free | `spotlightAt` / `highlightAt` / `clickAt` | 红框聚光、列高亮、Apple 感微交互 |
+| 12–13 | `tactile/pop-dry-soft` / `pop-explainer-crisp` | 干爽轻 Pop 1–2（轮换） | Mixkit Free | `popAt` / `cardAt` | 贴纸、概念徽章、工具返回结果弹出 |
+| 14 | `tactile/whoosh-air-micro` | 轻空气微风转场（0.24s） | Mixkit Free | `whooshAt` | 短促视角切换、数据回传（绝不拖尾串镜） |
+| 15 | `tactile/paper-slide-warm` | 暖手账轻翻纸（0.44s） | Mixkit Free | `paperAt` | 白板大卡片展开、手账总结页切入 |
+| 16 | `tactile/shutter-focus` | 相机微快门定格（0.32s） | Mixkit Free | `shutterAt` / `focusAt` | 局部放大定格、代码/JSON 关键截图聚焦 |
+
+### 3. 纯口播 20 枚综艺情绪音效库规范（`sfxPack: "variety-emotion"`）
 
 告别平庸机械的泛用素材，统一沉淀并替换为 20 枚按**口播情绪与叙事功能**精准分工的 `variety/*` 音效（全部峰值限幅 `≤ -3.0 dBFS`、实测 `lufs` 与防爆头 `defaultMixGainDb` 校准，且在 PR #8 本地工作台中可直接中文检索与试听）：
 

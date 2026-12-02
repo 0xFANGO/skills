@@ -1019,3 +1019,64 @@ test('variety-emotion SFX pack schedules all 20 emotion cues, suppresses redunda
   // S01 zoom at 26.0 + spotlightAt 26.8 (<1.8s) -> deduped to 1 key-drip-eerie
   assert.equal(plan.events.filter(e => e.sceneId === 'S01' && e.id === 'variety/key-drip-eerie').length, 1);
 });
+
+test('tactile-explainer pack pairs 80% round-robin tactile foley with 20% variety emotion accents', () => {
+  const fip = loadTheme('framed-ip');
+  const ep = {
+    audio: {
+      enabled: true,
+      bgm: 'upbeat-groove/rhodes-workbench-96bpm',
+      sfxPack: 'tactile-explainer',
+      sfxDensity: 'normal',
+    },
+    scenes: [
+      { id: 'A01', from: 0, to: 2.5, mode: 'speaker' }, // plain A-roll jump cut -> ZERO SFX
+      {
+        id: 'V01', from: 2.5, to: 15, mode: 'broll-full', template: 'visualFlow',
+        items: [
+          { image: 'a.png', num: '01', label: 'Step 1', at: 3.0 },
+          { image: 'b.png', num: '02', label: 'Step 2', at: 6.0 },
+          { image: 'c.png', num: '03', label: 'Step 3', at: 9.0 },
+        ],
+        cues: { enterAt: 11.5, wrongAt: 13.5 },
+      },
+      {
+        id: 'S01', from: 15, to: 30, mode: 'screen-focus', template: 'screenFocus',
+        focus: { crop: [0, 72, 2360, 1500], zoomInSec: 0.3 },
+        cues: { typeAt: [16.0, 22.0], clickAt: [18.5, 24.5], shutterAt: 20.5, popAt: 26.5, shockAt: 28.5 },
+      },
+      {
+        id: 'V02', from: 30, to: 38, mode: 'broll-full', template: 'visualFlow',
+        cues: { paperAt: 30.2, whooshAt: 33.5, correctAt: 36.0 },
+      },
+    ],
+  };
+  const { config, errors } = resolveAudioConfig(ep, fip, 'landscape');
+  assert.deepEqual(errors, []);
+  assert.equal(config.sfxPack, 'tactile-explainer');
+  const plan = planSceneSfxEvents(ep, config, { duration: 38 });
+  assert.deepEqual(plan.errors, []);
+  assert.equal(plan.events.filter(e => e.sceneId === 'A01').length, 0, 'plain A-roll jump cut must have zero SFX');
+
+  const ids = plan.events.map(e => e.id);
+  // Round-robin mechanical keys on numbered steps
+  assert.ok(ids.includes('tactile/key-thock-01'));
+  assert.ok(ids.includes('tactile/key-thock-02'));
+  assert.ok(ids.includes('tactile/key-thock-03'));
+  // Round-robin typing bursts & mouse clicks
+  assert.ok(ids.includes('tactile/typing-burst-short'));
+  assert.ok(ids.includes('tactile/typing-burst-creamy'));
+  assert.ok(ids.includes('tactile/click-mouse-01'));
+  assert.ok(ids.includes('tactile/click-mouse-02'));
+  // Spacebar settle, shutter, pop, paper, whoosh
+  assert.ok(ids.includes('tactile/key-space-settle'));
+  assert.ok(ids.includes('tactile/shutter-focus'));
+  assert.ok(ids.includes('tactile/pop-dry-soft'));
+  assert.ok(ids.includes('tactile/paper-slide-warm'));
+  assert.ok(ids.includes('tactile/whoosh-air-micro'));
+  // 20% variety accents blended softly (-2.0 dB)
+  const shockEv = plan.events.find(e => e.id === 'variety/shock-gasp');
+  assert.ok(shockEv && shockEv.gainOffsetDb === -2.0);
+  assert.ok(ids.includes('variety/wrong-dagger'));
+  assert.ok(ids.includes('variety/correct-chime'));
+});

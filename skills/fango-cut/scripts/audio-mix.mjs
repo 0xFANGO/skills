@@ -44,7 +44,7 @@ export const ALLOWED_LICENSES = new Set([
 export const BLOCKED_LICENSE_RE = /(cc-by-nc|non-?commercial|remarc|apple\s*sla|research-only|wavcaps)/i;
 
 const VALID_SFX_DENSITIES = new Set(['normal', 'minimal', 'off']);
-const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'broadcast-chime', 'landscape-screencast', 'variety-emotion', 'studio-tactile', 'off']);
+const VALID_SFX_PACKS = new Set(['zine-foley', 'warm-minimal', 'framed-editorial', 'broadcast-chime', 'landscape-screencast', 'tactile-explainer', 'variety-emotion', 'studio-tactile', 'off']);
 
 const DEFAULT_MOOD_PRESETS = {
   workflow: 'focus-tech/lofi-rhodes-boombap-86bpm',
@@ -177,7 +177,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
   const defaultPack = defaultPackForTheme(themeJson, orientation);
   const sfxPack = (sfxDisabled || merged.sfxPack === false) ? 'off' : (merged.sfxPack ?? defaultPack);
   if (!VALID_SFX_PACKS.has(sfxPack)) {
-    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|broadcast-chime|landscape-screencast|variety-emotion|studio-tactile|off)`);
+    errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|broadcast-chime|landscape-screencast|tactile-explainer|variety-emotion|studio-tactile|off)`);
   }
 
   const targetLufs = Number(merged.targetLufs ?? (horiz ? -16 : -14));
@@ -329,6 +329,18 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
     });
   };
 
+  // Deterministic round-robin picker so repeated tactile clicks/keys sound natural, never robotic
+  const rrCounters = new Map();
+  const pickRR = (poolName, pool) => {
+    const idx = rrCounters.get(poolName) || 0;
+    rrCounters.set(poolName, idx + 1);
+    return pool[idx % pool.length];
+  };
+  const TACTILE_KEY_POOL = ['tactile/key-thock-01', 'tactile/key-thock-02', 'tactile/key-thock-03', 'tactile/key-thock-04'];
+  const TACTILE_CLICK_POOL = ['tactile/click-mouse-01', 'tactile/click-mouse-02', 'tactile/click-ui-minimal'];
+  const TACTILE_POP_POOL = ['tactile/pop-dry-soft', 'tactile/pop-explainer-crisp'];
+  const TACTILE_TYPING_POOL = ['tactile/typing-burst-short', 'tactile/typing-burst-creamy'];
+
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
     if (!sc || typeof sc !== 'object') continue;
@@ -374,7 +386,158 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
     const cues = sc.cues || {};
     const showFrom = typeof sc.showFrom === 'number' ? sc.showFrom : sc.from;
 
-    if (pack === 'variety-emotion') {
+    if (pack === 'tactile-explainer') {
+      // High-density tech/knowledge explainer pack (Ali Abdaal / Fireship / 何同学 / 影视飓风 80/20 rule):
+      // ~80% ultra-short, pitchless real tactile foley (Thocky mechanical keys, short typing bursts, real mouse/UI clicks,
+      // dry crisp pops, micro air whooshes, warm paper slides, camera shutters) with round-robin variation;
+      // ~20% curated variety/* emotional accents reserved strictly for high-impact hooks, myth-busting, twists & reveals.
+      const explicitTimes = [];
+      if (Array.isArray(sc.sfx)) {
+        for (const cev of sc.sfx) {
+          if (typeof cev?.at === 'number') explicitTimes.push(cev.at);
+        }
+      }
+
+      // Layer 1 (80%): Tactile mechanical keyboard, mouse/UI clicks, dry pops, paper & shutter
+      const tactileCueHandlers = [
+        ['keyAt',      () => pickRR('key', TACTILE_KEY_POOL),         6,  0.0],
+        ['stepAt',     () => pickRR('key', TACTILE_KEY_POOL),         6,  0.0],
+        ['enterAt',    () => 'tactile/key-space-settle',              7,  0.5],
+        ['settleAt',   () => 'tactile/key-space-settle',              7,  0.5],
+        ['softKeyAt',  () => 'tactile/key-topre-soft',                6,  0.0],
+        ['typeAt',     () => pickRR('typing', TACTILE_TYPING_POOL),   7,  0.0],
+        ['typingAt',   () => pickRR('typing', TACTILE_TYPING_POOL),   7,  0.0],
+        ['typeStart',  () => pickRR('typing', TACTILE_TYPING_POOL),   7,  0.0],
+        ['clickAt',    () => pickRR('click', TACTILE_CLICK_POOL),     6,  0.0],
+        ['popAt',      () => pickRR('pop', TACTILE_POP_POOL),         6,  0.0],
+        ['cardAt',     () => pickRR('pop', TACTILE_POP_POOL),         6,  0.0],
+        ['highlightAt',() => 'tactile/click-ui-minimal',              6, -0.5],
+        ['spotlightAt',() => 'tactile/click-ui-minimal',              6, -0.5],
+        ['whooshAt',   () => 'tactile/whoosh-air-micro',              5, -0.5],
+        ['paperAt',    () => 'tactile/paper-slide-warm',              5, -0.5],
+        ['shutterAt',  () => 'tactile/shutter-focus',                 6, -0.5],
+        ['focusAt',    () => 'tactile/shutter-focus',                 6, -0.5],
+      ];
+      for (const [cueKey, pickId, prio, gOff] of tactileCueHandlers) {
+        for (const t of asTimes(cues[cueKey])) {
+          explicitTimes.push(t);
+          pushEv(pickId(), t, {
+            sceneId: scId,
+            reason: `cues.${cueKey}`,
+            priority: prio,
+            gainOffsetDb: gOff,
+            explicit: true,
+          });
+        }
+      }
+
+      // Layer 2 (20%): Curated variety/* emotional punctuation — blended -2.0 dB so it meshes naturally with the tactile desk
+      const varietyAccentMap = [
+        ['hookAt',      'variety/hook-sparkle',       8, -2.0],
+        ['dripAt',      'variety/key-drip-eerie',     7, -2.0],
+        ['questionAt',  'variety/question-knock',     8, -2.0],
+        ['problemAt',   'variety/problem-dingdong',   8, -2.0],
+        ['tipAt',       'variety/tip-system-start',   7, -2.5],
+        ['exciteAt',    'variety/excite-heartbeat',   8, -2.0],
+        ['twistAt',     'variety/twist-spring',       8, -2.0],
+        ['contrastAt',  'variety/twist-spring',       8, -2.0],
+        ['attentionAt', 'variety/attention-gong',     8, -2.5],
+        ['correctAt',   'variety/correct-chime',      8, -2.0],
+        ['resolveAt',   'variety/correct-chime',      8, -2.0],
+        ['goodAt',      'variety/correct-chime',      7, -2.5],
+        ['revealAt',    'variety/correct-chime',      7, -2.5],
+        ['wrongAt',     'variety/wrong-dagger',       8, -2.0],
+        ['strikeAt',    'variety/wrong-dagger',       8, -2.0],
+        ['badAt',       'variety/wrong-dagger',       8, -2.0],
+        ['censorAt',    'variety/censor-beep',        9, -1.0],
+        ['breakdownAt', 'variety/breakdown-scream',   8, -2.5],
+        ['confusedAt',  'variety/confused-dizzy',     8, -2.0],
+        ['suspenseAt',  'variety/suspense-waterdrop', 8, -2.0],
+        ['setupAt',     'variety/setup-glissando',    8, -2.0],
+        ['weirdAt',     'variety/weird-charming',     8, -2.0],
+        ['mvpAt',       'variety/mvp-drop',           9, -2.0],
+        ['helplessAt',  'variety/helpless-down',      8, -2.0],
+        ['shockAt',     'variety/shock-gasp',         8, -2.0],
+        ['ideaAt',      'variety/idea-thinking',      8, -2.0],
+      ];
+      for (const [cueKey, sfxId, prio, gOff] of varietyAccentMap) {
+        for (const t of asTimes(cues[cueKey])) {
+          explicitTimes.push(t);
+          pushEv(sfxId, t, {
+            sceneId: scId,
+            reason: `cues.${cueKey}`,
+            priority: prio,
+            gainOffsetDb: gOff,
+            explicit: true,
+          });
+        }
+      }
+
+      const hasExplicitNear = (t, win = 0.8) => explicitTimes.some(et => Math.abs(et - t) <= win);
+      const tpl = sc.template;
+
+      // Restrained tactile auto-scheduling only when no explicit cue sits nearby
+      if (sc.mode === 'chapter-lead' || tpl === 'chapterLead') {
+        if (!hasExplicitNear(showFrom, 0.8)) {
+          pushEv('tactile/key-space-settle', showFrom, {
+            sceneId: scId,
+            reason: 'tactile-chapter',
+            priority: 5,
+            gainOffsetDb: -0.5,
+          });
+        }
+      } else if (tpl === 'frostedBeat' || tpl === 'framePullback' || tpl === 'tiltAside') {
+        if (!hasExplicitNear(sc.from + 0.03, 0.8)) {
+          pushEv('tactile/key-space-settle', sc.from + 0.03, {
+            sceneId: scId,
+            reason: `${tpl}-settle`,
+            priority: 5,
+            gainOffsetDb: -0.5,
+          });
+        }
+      } else if (tpl === 'cornerNote' || tpl === 'ruleSlip') {
+        if (!hasExplicitNear(sc.from + 0.05, 0.8)) {
+          pushEv(pickRR('pop', TACTILE_POP_POOL), sc.from + 0.05, {
+            sceneId: scId,
+            reason: `${tpl}-pop`,
+            priority: 4,
+            gainOffsetDb: -1.0,
+          });
+        }
+      } else if (sc.mode === 'screen-focus' || tpl === 'screenFocus') {
+        const wantsZoom = Boolean(sc.focus?.crop && (sc.focus?.zoomInSec ?? 0.32) > 0);
+        if (wantsZoom && !explicitTimes.length && isNormal) {
+          pushEv('tactile/click-ui-minimal', sc.from, {
+            sceneId: scId,
+            reason: 'tactile-focus-zoom',
+            priority: 3,
+            gainOffsetDb: -1.5,
+          });
+        }
+      } else if (sc.mode === 'broll-full' || tpl === 'visualFlow' || tpl === 'splitStage') {
+        const items = Array.isArray(sc.items) ? sc.items : [];
+        const hasNumbered = items.some(it => it && it.num != null && String(it.num).trim() !== '');
+        if (hasNumbered) {
+          for (let ii = 0; ii < items.length; ii++) {
+            const itAt = typeof items[ii]?.at === 'number' ? items[ii].at : null;
+            if (itAt === null || hasExplicitNear(itAt, 0.65)) continue;
+            pushEv(pickRR('key', TACTILE_KEY_POOL), itAt, {
+              sceneId: scId,
+              reason: `tactile-step-${ii + 1}`,
+              priority: 5,
+              gainOffsetDb: -0.5,
+            });
+          }
+        } else if (isNormal && sc.from >= 0.5 && !hasExplicitNear(sc.from, 0.85) && prev?.mode !== 'broll-full') {
+          pushEv('tactile/paper-slide-warm', sc.from, {
+            sceneId: scId,
+            reason: 'tactile-card-enter',
+            priority: 3,
+            gainOffsetDb: -1.0,
+          });
+        }
+      }
+    } else if (pack === 'variety-emotion') {
       // Curated 20-SFX variety-emotion pack: expressive emotional punctuation mapped directly to spoken beats.
       // Explicit emotion cues take top priority and suppress redundant auto-entry cues near the same timestamp.
       const emotionCueMap = [

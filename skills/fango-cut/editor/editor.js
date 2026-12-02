@@ -315,12 +315,14 @@ function changeCut(item) {
   });
 }
 
-function openTextEditor(row, cue) {
+function openTextEditor(row, layer) {
+  const cue = layer.cue;
   if (saving || job || editRow) return;
   video.pause();
   const original = cue.text;
   const textButton = row.querySelector('.sentence-text');
   const editButton = row.querySelector('.edit-word');
+  const editAction = editButton.onclick;
   const input = el('textarea', 'sentence-input');
   input.setAttribute('aria-label', '修改字幕文字');
   input.rows = 2;
@@ -342,8 +344,14 @@ function openTextEditor(row, cue) {
     input.remove();
     editButton.textContent = '改字';
     row.classList.remove('editing');
-    textButton.textContent = cue.text;
-    renderLayers();
+    textButton.textContent = layer.title = cue.text;
+    editButton.onclick = editAction;
+    editButton.onpointerdown = null;
+    row.querySelector('.locate-layer').setAttribute('aria-label', '定位字幕：' + layer.title);
+    // A blur may be the pointer-down on another row or clip. Preserve that
+    // target through the subsequent click, updating only this caption in place.
+    const bar = $('layerTracks').querySelector('[data-layer="' + CSS.escape(layer.id) + '"]');
+    if (bar) setTrackLabel(bar, layer);
     updateTime(false);
     controls();
     renderResults();
@@ -643,7 +651,7 @@ function renderLayerList() {
         '改字',
         () => {
           locateLayer(layer);
-          openTextEditor(row, layer.cue);
+          openTextEditor(row, layer);
         },
         'edit-word'
       );
@@ -674,6 +682,11 @@ function renderLayerList() {
       : '这条片子没有单独的' + layerNames[layerFilter] + '元素';
 }
 
+function setTrackLabel(bar, layer) {
+  bar.textContent = layer.title;
+  bar.title = layerNames[layer.kind] + ' · ' + layer.title + ' · ' + layerTime(layer);
+  bar.setAttribute('aria-label', bar.title);
+}
 function renderLayerTracks() {
   const tracks = document.createDocumentFragment();
   const duration = outputDuration || 1;
@@ -700,8 +713,7 @@ function renderLayerTracks() {
       levels[level] = Math.max(to, from + 0.001);
       const bar = action(layer.title, () => locateLayer(layer, true), 'layer-clip');
       bar.dataset.layer = layer.id;
-      bar.title = name + ' · ' + layer.title + ' · ' + layerTime(layer);
-      bar.setAttribute('aria-label', bar.title);
+      setTrackLabel(bar, layer);
       bar.classList.toggle('removed', !!layer.removed);
       bar.style.left = Math.min(99.65, (from / duration) * 100) + '%';
       bar.style.width = Math.min(100, ((to - from) / duration) * 100) + '%';

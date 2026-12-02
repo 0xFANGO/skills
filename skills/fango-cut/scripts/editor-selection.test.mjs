@@ -37,6 +37,7 @@ test('list, track and picture select the same painted occurrence across cuts', a
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 1100, height: 840 } });
+  page.setDefaultTimeout(8000);
   const errors = [], writes = [];
   page.on('pageerror', error => errors.push(error.stack));
   page.on('request', request => { if (request.method() !== 'GET') writes.push(request.method()); });
@@ -99,7 +100,8 @@ test('list, track and picture select the same painted occurrence across cuts', a
   const input = row('subtitle:2').locator('textarea');
   await input.click();
   assert.ok(await input.evaluate(node => node === document.activeElement));
-  await page.keyboard.press('Escape');
+  await row('subtitle:0').locator('time').click();
+  await selected('subtitle:0');
   await page.locator('#toolsMenu > summary').click();
   await page.locator('#timelineMode').click();
   await page.locator('#items button').first().click();

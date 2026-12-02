@@ -17,6 +17,8 @@ let draft;
 let initKey;
 let generation = 0;
 let ready = false;
+let stageFailed = false;
+const status = document.getElementById('previewStatus');
 let lastTime = 0;
 let sourceSize;
 let pictureKey;
@@ -42,7 +44,12 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 
 const stageDocument = new Promise((resolve) => {
-  frame.addEventListener('load', () => resolve(frame.contentWindow), { once: true });
+  const loaded = () => {
+    if (typeof frame.contentWindow.initStage !== 'function') return;
+    frame.removeEventListener('load', loaded);
+    resolve(frame.contentWindow);
+  };
+  frame.addEventListener('load', loaded);
   frame.src = '/preview/stage.html';
 });
 async function sourceText(url) {
@@ -87,12 +94,13 @@ export function prepareLive(p, d) {
   options = p.livePreview;
   draft = d;
   if (!options) return;
+  sourceSize = options.sourceSize;
   const key = JSON.stringify([options.canvas, options.layout, options.orientation, options.subtitlePreset, options.duration, options.focusGeometries]);
   if (key === initKey) return;
   initKey = key;
   const request = ++generation;
   ready = false;
-  sourceSize = options.sourceSize;
+  stageFailed = false;
   updateDraft();
   scripts ||= Promise.all([sourceText('/preview/scenes.js'), sourceText('/preview/opening-card.js')]);
   Promise.all([stageDocument, scripts]).then(async ([win, [scenesJs, openingScenesJs]]) => {
@@ -102,7 +110,11 @@ export function prepareLive(p, d) {
     ready = true;
     if (active) drawLive(lastTime);
   }).catch(error => {
-    if (request === generation) console.warn('实时预览模板加载失败', error);
+    if (request === generation) {
+      stageFailed = true;
+      if (active) drawLive(lastTime);
+      console.warn('实时预览模板加载失败', error);
+    }
   });
 }
 
@@ -128,6 +140,7 @@ export function setLive(enabled, p, d, fallbackMix) {
     drawLive(lastTime);
   } else {
     frame.hidden = true;
+    status.hidden = true;
     for (const track of tracks.values()) track.pause();
     clip.pause();
     clipBox.hidden = true;
@@ -241,6 +254,32 @@ function syncClip(scene, placement, time) {
   if (video.paused) clip.pause(); else if (clip.paused) void clip.play().catch(() => {});
 }
 
+function drawCameraPip() {
+  const pip = options.cameraPip;
+  if (!pip || video.readyState < 2) return;
+  const wrap = frame.contentDocument.getElementById('preview-camera-pip');
+  let canvas = wrap.querySelector('canvas');
+  if (!canvas) {
+    canvas = frame.contentDocument.createElement('canvas');
+    wrap.querySelector('img').hidden = true;
+    wrap.querySelector('img').style.display = 'none';
+    wrap.append(canvas);
+  }
+  const { source, dest } = pip;
+  if (canvas.width !== dest.w || canvas.height !== dest.h) {
+    canvas.width = dest.w;
+    canvas.height = dest.h;
+  }
+  Object.assign(wrap.style, {
+    display: 'block', left: dest.x + 'px', top: dest.y + 'px',
+    width: dest.w + 'px', height: dest.h + 'px', borderRadius: (dest.radius ?? 12) + 'px',
+  });
+  // Fill the inset with a centered, uniformly scaled part of the source crop.
+  const scale = Math.max(dest.w / source.w, dest.h / source.h);
+  const w = dest.w / scale, h = dest.h / scale;
+  canvas.getContext('2d').drawImage(video, source.x + (source.w - w) / 2, source.y + (source.h - h) / 2, w, h, 0, 0, dest.w, dest.h);
+}
+
 export function drawLive(time) {
   if (!active) return;
   lastTime = time;
@@ -254,6 +293,8 @@ export function drawLive(time) {
   syncClip(scene, placement?.clipUrl ? { ...place, clipUrl: placement.clipUrl } : null, t);
   syncAudio(time);
   frame.hidden = !ready || !!episode.videoPrecomposed;
+  status.hidden = ready || !!episode.videoPrecomposed;
+  if (!status.hidden) status.textContent = stageFailed ? '实时画面载入失败，请刷新重试' : '正在载入实时画面…';
   if (frame.hidden) return;
   const cue = draft.subtitles.find(c => !c.omitted && t >= c.start && t < c.end);
   const sub = place?.subtitle;
@@ -264,4 +305,5 @@ export function drawLive(time) {
     subtitleTopPx: sub?.yRatio != null ? sub.yRatio * options.canvas.height : undefined,
     isLight: sub?.light,
   });
+  drawCameraPip();
 }

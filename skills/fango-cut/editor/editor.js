@@ -196,7 +196,8 @@ function previewState() {
   live = Boolean(useLive);
   const movie = audition ? audition.artifact : useRender ? artifact : null;
   setMedia(movie, true);
-  setLive(live, project, doc, lastVoicedRender?.ranges === JSON.stringify(kept) ? lastVoicedRender : null);
+  const guideVoice = live && !project.hasAudio && lastVoicedRender?.ranges === JSON.stringify(kept) ? lastVoicedRender : null;
+  setLive(live, project, doc, guideVoice);
   if (live) drawLive(pos);
   const current = backgroundRender?.revision === project.revision ? backgroundRender : null;
   const working = current?.state === 'running' || job?.action === 'render';
@@ -205,7 +206,6 @@ function previewState() {
     $('monitorTitle').textContent = scriptView()
       ? audition ? '单句试听' : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
       : '原片监看';
-  $('previewStatus').hidden = true;
   $('sourceType').textContent = live ? '工程声音'
     : rendered ? rendered.hasAudio === false ? '无音轨' : '成片声音'
     : '原片原声';
@@ -995,7 +995,7 @@ function mediaState() {
     : '暂停';
   $('play').textContent = (video.paused ? '▶ ' : 'Ⅱ ') + label;
   $('play').setAttribute('aria-label', label);
-  $('stagePlay').hidden = live || !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
+  $('stagePlay').hidden = (live && (dirty() || past.length > 0)) || !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
   $('stagePlay').querySelector('b').textContent = video.ended ? '重新播放' : label;
   $('stagePlay').setAttribute('aria-label', '在画面中' + label);
   $('mute').textContent = video.muted ? '已静音' : '声音开';

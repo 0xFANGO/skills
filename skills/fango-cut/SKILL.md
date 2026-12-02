@@ -2,8 +2,8 @@
 name: fango-cut
 description: |
   End-to-end video editing pipeline for talking-head and screencast videos powered by HyperFrames, Whisper, and FFmpeg. Covers word-level transcription, mouth-noise cleanup, custom-font smart subtitles with PiP avoidance, 21 declarative HTML/Canvas themes, Apple Vision portrait framing and cutout, 16:9 screencast semantic spotlighting, and EBU R128 audio mixing.
-  Use when editing talking-head or screencast videos, adding custom-font subtitles, rendering B-roll motion graphics, cleaning mouth noise, or assembling final publishable MP4/SRT deliverables.
-  Triggers: /fango-cut, "edit this video", "add subtitles", "render B-roll", "剪辑这条口播", "给视频加字幕", "做录屏聚焦".
+  Use when opening or resuming the local visual editor, trimming a scene, correcting subtitle timing, editing talking-head or screencast videos, adding custom-font subtitles, rendering B-roll motion graphics, cleaning mouth noise, or assembling final publishable MP4/SRT deliverables.
+  Triggers: /fango-cut, "打开剪辑工作台", "edit this video", "add subtitles", "render B-roll", "剪辑这条口播", "给视频加字幕", "做录屏聚焦".
 ---
 
 # fango-cut
@@ -79,6 +79,18 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
 ```
 
 Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--sticker <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
+
+### Open the visual editor
+
+When the user wants to adjust a cut, start the local editor and give them the printed address. Keep the server running while they edit. Use an existing episode directly, including landscape episodes:
+
+```bash
+node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json"
+```
+
+For new talking-head footage, add `--edit` to the scaffold command. Running it again with the same footage and output directory reopens the saved edit. The editor uses the source clock for splitting scenes and timing captions. **剪掉这段** marks a scene with `omitted: true`. The export cuts picture and sound together and shifts the SRT cues to the finished timeline. Edited captions live in `episode.subtitleCues`; removing that field restores the configured subtitle or transcript source.
+
+Use **预览当前合成帧** to inspect a frame with its layout and captions. The workbench can also run QA, build the contact sheet, preview the mix and export a version to `editor-exports/` beside the episode JSON. After a hand edit, read the saved episode before making further changes. Use the Gate 3 render command for the normal publishing-folder output.
 
 ### Gate 1: Transcribe & Plan Storyboard
 

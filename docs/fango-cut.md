@@ -4,7 +4,7 @@
 
 English · [简体中文](fango-cut.zh-CN.md) · [← 0xFANGO/skills](../README.md)
 
-`fango-cut` is an end-to-end agent video editing skill focused on two production pipelines: **9:16 portrait talking-head videos** and **16:9 landscape software screencasts**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and broadcast-standard loudness—no manual timeline dragging required.
+`fango-cut` is an end-to-end agent video editing skill focused on two production pipelines: **9:16 portrait talking-head videos** and **16:9 landscape software screencasts**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and loudness normalization. Open the [local editor](#edit-in-the-browser) to change a cut or correct a caption by ear.
 
 ---
 
@@ -84,6 +84,25 @@ System prerequisites:
 ---
 
 ## Quick Start
+
+### Edit in the browser
+
+![Talking-head editor with scene list, source preview, inspector, captions and audio waveform](../assets/fango-cut/editor.webp)
+
+```sh
+SKILL=.agents/skills/fango-cut
+node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
+```
+
+Open the local address printed in the terminal. Click a caption to seek to its first word. Play the source and edit the text or timing in the inspector. To cut a false start, place the playhead at each end of the phrase and split the scene. Select the middle segment and click **剪掉这段**. You can restore it later. The export cuts both picture and sound and adjusts the SRT timecodes.
+
+The waveform below the timeline helps locate pauses. While the editor server is running, refreshing the page restores the job status and the most recent export links.
+
+Use **预览当前合成帧** to check the layout and captions at the playhead, **混音试听** to hear the mix, and **导出成片** to export. Each export gets its own directory under `editor-exports/` beside `episode.json`. Download the MP4 and, when the edit contains captions, its SRT from the page. Click **保存工程** to save. Resume a saved portrait or landscape project with:
+
+```sh
+node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json"
+```
 
 ### Talking-Head Scaffold & Render
 

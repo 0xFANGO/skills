@@ -4,7 +4,7 @@
 
 [English](fango-cut.md) · 简体中文 · [← 返回 0xFANGO/skills](../README.zh-CN.md)
 
-`fango-cut` 是一套端到端的视频剪辑 Skill，聚焦**竖版 9:16 口播**与**横版 16:9 实机录屏**两条主产线。你把原片交给 Agent，从语音转写、人声清理，到人像包装、录屏聚焦与避让字幕，再到质量自检和响度混音，整套流程都按声明式工程自动跑完，不需要在剪辑软件里手动拖时间轴。
+`fango-cut` 可以剪竖版 9:16 口播和横版 16:9 桌面录屏。Agent 把转写、分镜和字幕写入工程，处理人声、构图和混音。想剪掉一句口误或改字幕，可以打开本机的[剪辑工作台](#在浏览器里试剪)。
 
 ---
 
@@ -84,6 +84,25 @@ npx --prefix .agents/skills/fango-cut playwright-chromium install chromium
 ---
 
 ## 最小运行示例
+
+### 在浏览器里试剪
+
+![口播剪辑工作台，含分镜、原片预览、镜头设置、字幕和原声波形](../assets/fango-cut/editor.webp)
+
+```sh
+SKILL=.agents/skills/fango-cut
+node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "我的口播" --edit
+```
+
+打开终端打印的本机地址。点字幕可以跳到对应原声，右侧可改文字和起止时间。剪一句口误时，把播放头分别放在句首和句尾，点「分割镜头」，选中中间一段，点「剪掉这段」。原片会保留，随时可以恢复。导出的画面、声音和外挂字幕使用同一组剪点。
+
+时间线下方显示原声波形，点波形可以定位停顿。编辑服务运行期间，刷新页面可以接着看任务进度和最近一次导出的文件。
+
+点「预览当前合成帧」核对包装与字幕，点「混音试听」听声音，再点「导出成片」。每次导出都在 `episode.json` 旁边的 `editor-exports/` 下生成独立目录。页面提供 MP4 下载，有字幕时也提供 SRT。点「保存工程」后可用下面的命令继续编辑，也可以让 Agent 接着处理这份工程。
+
+```sh
+node "$SKILL/scripts/editor-server.mjs" "output/我的口播/_work/episode.json"
+```
 
 ### 口播一键起工程与渲染
 

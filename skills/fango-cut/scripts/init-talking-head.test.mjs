@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -157,4 +160,50 @@ test('scaffoldTalkingHeadEpisode reports usesDemoMascot and respects sticker/ava
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('init --edit opens a new cut, reopens saved edits, and rejects different footage in the same folder', { timeout: 20000 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango editor cli '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const video = join(dir, 'my talk.mp4');
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i',
+    'color=c=black:s=32x32:r=10:d=1', '-c:v', 'libx264', video]);
+  const cli = fileURLToPath(new URL('./init-talking-head.mjs', import.meta.url));
+  const flags = ['--edit', '--skip-transcribe', '--no-mascot', '--out-dir', dir];
+  async function openProject() {
+    const child = spawn(process.execPath, [cli, video, ...flags], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const exited = once(child, 'close');
+    const lines = createInterface({ input: child.stdout });
+    let stderr = '';
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    const timeout = setTimeout(() => child.kill(), 5000);
+    try {
+      for await (const line of lines) {
+        if (line.startsWith('http://127.0.0.1:')) {
+          const res = await fetch(line + '/api/project');
+          assert.equal(res.status, 200);
+          return (await res.json()).episode;
+        }
+      }
+      assert.fail('The editor did not print its URL. ' + stderr);
+    } finally {
+      clearTimeout(timeout);
+      child.kill();
+      await exited;
+    }
+  }
+  const first = await openProject();
+  const manifest = join(dir, '_work', 'episode.json');
+  assert.equal(first.title, 'my talk');
+  first.title = 'Saved title';
+  writeFileSync(manifest, JSON.stringify(first));
+  const saved = readFileSync(manifest, 'utf8');
+  assert.equal((await openProject()).title, 'Saved title');
+  assert.equal(readFileSync(manifest, 'utf8'), saved);
+  const other = join(dir, 'another.mp4');
+  writeFileSync(other, readFileSync(video));
+  const wrong = spawnSync(process.execPath, [cli, other, ...flags], { encoding: 'utf8', timeout: 3000 });
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /different footage/);
+  assert.equal(readFileSync(manifest, 'utf8'), saved);
 });

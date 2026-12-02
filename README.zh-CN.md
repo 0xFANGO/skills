@@ -60,6 +60,8 @@ npx skills update
 
 ### 认识 `fango-cut`
 
+[在本地工作台分割镜头、校对字幕、导出成片](docs/fango-cut.zh-CN.md#在浏览器里试剪)
+
 `fango-cut` 是一套面向 AI Agent 的全流程视频剪辑技能，聚焦**竖版 9:16 口播**与**横版 16:9 实机录屏**两条高频产线。它基于声明式 JSON、HyperFrames、Whisper 和 FFmpeg，把 `framed-ip` 画框底盘（8 套配色与 9 种镜头版式）、人脸黄金构图与背景虚化、气口与口腔杂音清理、录屏输入区聚光与锁定圆角画中画、定制字体避让字幕，以及 EBU R128 响度混音串成一条可复现的流水线，全程不用手动拉时间轴。
 
 - 完整能力说明、**横版与竖版前后对比动图**及快速上手：**[`docs/fango-cut.zh-CN.md`](docs/fango-cut.zh-CN.md)**（[English](docs/fango-cut.md)）

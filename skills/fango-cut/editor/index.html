@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Fango Cut · 剪辑工作台</title>
+  <link href="/editor.css" rel="stylesheet">
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><i class="mark" aria-hidden="true"></i>Fango Cut</div>
+    <div class="project"><span class="slash">/</span><h1 id="projectName">剪辑工作台</h1></div>
+    <div class="actions">
+      <span class="status" id="saveStatus" role="status">正在打开</span>
+      <button id="undo" class="icon" title="撤销 (⌘/Ctrl Z)" aria-label="撤销">↶</button>
+      <button id="redo" class="icon" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做">↷</button>
+      <button id="save">保存工程</button><button class="accent" data-action="render">导出成片 ↗</button>
+    </div>
+  </header>
+  <div id="notice" role="alert" hidden><span id="message"></span>
+    <button id="draftCopy" hidden>备份当前修改</button><button id="reload" hidden>重新加载</button>
+    <button id="dismiss" class="icon" aria-label="关闭提示">×</button>
+  </div>
+  <main>
+    <div class="workspace">
+      <aside class="library panel">
+        <div class="panel-head"><h2>剪辑清单</h2><span id="itemCount" class="count"></span></div>
+        <div class="tabs" aria-label="清单类型"><button id="scenesTab" aria-pressed="true">分镜</button><button id="subsTab" aria-pressed="false">字幕</button></div>
+        <input type="search" id="search" aria-label="搜索清单" placeholder="搜索镜头或文案">
+        <div id="items" class="items"></div>
+        <button id="addItem" class="add">＋ 添加镜头</button>
+      </aside>
+      <section class="monitor panel" aria-label="原片监看">
+        <div class="panel-head"><h2 id="monitorTitle"><i class="live-dot"></i>原片监看</h2><div class="monitor-tools"><span id="format" class="mono muted"></span><button id="frame" data-action="frame">预览当前合成帧</button></div></div>
+        <div class="precomposed" id="baked" hidden>预合成底片已包含包装，剪段与混音会应用到成片，字幕修改单独输出为 SRT。</div>
+        <div class="stage" id="stage">
+          <div class="picture" id="picture"><video id="video" playsinline preload="auto"></video><span id="caption" hidden></span></div>
+          <img id="composition" alt="当前工程合成帧" hidden><div id="frameInfo" hidden><span></span><button id="source">返回原片</button></div><span id="videoHint" class="video-hint" hidden></span>
+        </div>
+        <div class="transport">
+          <button class="icon" id="play" aria-label="播放" title="播放或暂停（空格）">▶</button>
+          <span class="time"><b id="now">00:00.00</b> <span>/</span> <span id="duration">00:00.00</span></span>
+          <input type="range" id="seek" aria-label="原片播放位置" min="0" max="1" step="any" value="0">
+          <button id="cc" title="叠加字幕草稿" aria-pressed="true" aria-label="叠加字幕草稿">CC</button>
+          <button id="mute" class="icon" title="静音" aria-label="静音" aria-pressed="false">♪</button>
+        </div>
+      </section>
+      <aside class="inspector panel">
+        <div class="panel-head"><h2>检查器</h2><button id="projectTab" aria-pressed="false">工程设置</button></div>
+        <div id="fields" class="fields"></div>
+      </aside>
+    </div>
+    <section class="timeline panel">
+      <div class="panel-head"><h2>时间线 <span id="timelineStats" class="muted"></span></h2>
+        <div class="timeline-tools"><button id="split" title="在播放头处分割选中镜头 (S)">分割镜头</button><button id="merge" title="延长选中镜头，采用其设置合并后一镜">合并后一镜</button>
+        <label>缩放 <input type="range" id="zoom" min="1" max="10" value="1" step="0.5"></label></div>
+      </div>
+      <div class="tracks">
+        <div class="track-labels"><span></span><strong>分镜</strong><strong>字幕</strong><strong>原声</strong></div>
+        <div class="timeline-scroll" id="timelineScroll"><div id="trackArea">
+          <div id="ruler" title="点击定位播放头"></div><div id="sceneTrack" class="lane"></div><div id="subTrack" class="lane"></div><canvas id="wave" aria-label="原声音量波形，点击定位"></canvas><div id="playhead" aria-hidden="true"></div>
+        </div></div>
+      </div>
+    </section>
+    <section class="delivery panel">
+      <div class="panel-head"><h2>质检与交付</h2><span class="muted">使用已保存的工程</span></div>
+      <div class="job-tools"><button data-action="check">运行质检</button><button data-action="sheet">生成构图样张</button><button data-action="audio">混音试听</button><span id="jobStatus" role="status"></span></div>
+      <div id="results" aria-live="polite"></div>
+      <details id="logPanel" hidden><summary>任务日志</summary><pre id="log"></pre></details>
+    </section>
+  </main>
+  <dialog id="review"><div class="panel-head"><h2 id="reviewTitle"></h2><button id="closeReview">关闭</button></div><div id="reviewMedia"></div></dialog>
+</body></html>

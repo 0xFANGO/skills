@@ -9,10 +9,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { openingErrors, openingFrameHash, openingFrameSpecs, openingFrameStamp, openingReview, requireOpeningApproval } from './opening-qa.mjs';
+import { keptRanges, retimeCues, cutVideoFilter, cutAudioFilter } from './edit-cuts.mjs';
 import { collectFontsCss } from './fonts.mjs';
 export { collectFontsCss };
 import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
@@ -457,6 +458,10 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   if (themeJson.id === 'framed-ip' && (episode.sticker === undefined || episode.avatar === undefined)) {
     warnings.push('framed-ip is using the built-in 0xFANGO demo mascot/avatar (demo use only); before publishing, set custom "sticker"/"avatar" in .fango-cut.json or episode.json, or set them to false.');
   }
+  if (scenes.some(sc => sc?.omitted)) {
+    try { keptRanges(scenes.filter(Boolean), episode.duration || videoInfo?.duration || totalSec, episode.fps || videoInfo?.fps || 30); }
+    catch (error) { errors.push(error.message); }
+  }
   const audioVal = validateEpisodeAudio(episode, {
     themeJson,
     orientation: orientation || 'portrait',
@@ -695,7 +700,8 @@ async function openAuditStage(browser, { projectDir, canvas }) {
   return { page, templates };
 }
 
-function loadOrBuildSubtitles(episode, epDir, { orientation = 'portrait', subtitlePreset = null } = {}) {
+export function loadOrBuildSubtitles(episode, epDir, { orientation = 'portrait', subtitlePreset = null } = {}) {
+  if (Array.isArray(episode.subtitleCues)) return episode.subtitleCues;
   if (episode.subtitles) {
     const subPath = resolveRel(epDir, episode.subtitles);
     if (existsSync(subPath)) {
@@ -2064,7 +2070,7 @@ export async function buildContactSheet(episodePath, outPath) {
 }
 
 // With no sheet destination, capture only the two opening review frames.
-async function buildPreview(episodePath, outPath) {
+async function buildPreview(episodePath, outPath, at = null) {
   const absEp = resolve(episodePath);
   const epDir = dirname(absEp);
   const episode = readEpisodeForComposition(absEp);
@@ -2086,21 +2092,40 @@ async function buildPreview(episodePath, outPath) {
   const camPip = isHoriz
     ? resolveCameraPip(ep, { srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout })
     : null;
-  const wantFaceProbe = orientation === 'portrait' && shouldProbePortraitFace(ep, themePack);
+  const wantFaceProbe = !episode.videoPrecomposed && orientation === 'portrait' && shouldProbePortraitFace(ep, themePack);
   const faceBox = wantFaceProbe ? resolvePortraitFaceBox(videoPath, vid.duration, cacheDir) : null;
 
-  const samples = outPath
-    ? episode.scenes.map(sc => ({ sc, t: scenePeakTime(sc) }))
-    : openingFrameSpecs(episode).map(spec => {
-        const fps = episode.fps || vid.fps || canvas.fps;
-        // At a cut, take the final output frame of the requested second.
-        const t = spec.second ? (Math.ceil(spec.second * fps) - 1) / fps : spec.at;
-        const sc = episode.scenes.find(scene => scene.from <= t && t < scene.to);
-        if (!sc || t >= vid.duration) throw new Error(`${spec.label}缺少可供审核的画面`);
-        return { sc, t, previewSpec: spec };
-      });
+  let samples;
+  if (at !== null) {
+    const duration = Math.min(project.duration, vid.duration);
+    if (!Number.isFinite(at) || at < 0 || at >= duration) throw new Error('预览时间超出素材范围');
+    const t = Math.floor(at * project.fps) / project.fps;
+    const sc = episode.scenes.find(scene => scene.from <= t && t < scene.to)
+      || { from: 0, to: duration, mode: 'speaker' };
+    samples = [{ sc, t }];
+  } else if (outPath) {
+    samples = episode.scenes.filter(sc => !sc.omitted).map(sc => ({ sc, t: scenePeakTime(sc) }));
+    if (!samples.length) throw new Error('没有可制作联系表的保留镜头');
+  } else {
+    samples = openingFrameSpecs(episode).map(spec => {
+      const fps = episode.fps || vid.fps || canvas.fps;
+      // At a cut, take the final output frame of the requested second.
+      const t = spec.second ? (Math.ceil(spec.second * fps) - 1) / fps : spec.at;
+      const sc = episode.scenes.find(scene => scene.from <= t && t < scene.to);
+      if (!sc || t >= vid.duration) throw new Error(`${spec.label}缺少可供审核的画面`);
+      return { sc, t, previewSpec: spec };
+    });
+  }
   const previewSamples = [];
+  const bakedStills = [];
   for (const [i, { sc, t }] of samples.entries()) {
+    if (ep.videoPrecomposed === true) {
+      const still = join(cacheDir, `baked_${i}.png`);
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', String(t), '-i', videoPath,
+        '-map', '0:v:0', '-frames:v', '1', still]);
+      bakedStills.push(still);
+      continue;
+    }
     const scId = sc.id || `scene#${episode.scenes.indexOf(sc) + 1}`;
     const rawJpg = join(cacheDir, `raw_${String(i + 1).padStart(2, '0')}.jpg`);
 
@@ -2182,8 +2207,8 @@ async function buildPreview(episodePath, outPath) {
     } });
   }
 
-  await writeEpisodeStage(project, previewSamples);
-  if (frameHash && !episode.scenes[0]?.opening?.card?.precomposed) {
+  if (!bakedStills.length) await writeEpisodeStage(project, previewSamples);
+  if (!bakedStills.length && frameHash && !episode.scenes[0]?.opening?.card?.precomposed) {
     const chromium = await loadChromium();
     const browser = await chromium.launch({
       headless: true,
@@ -2199,7 +2224,12 @@ async function buildPreview(episodePath, outPath) {
       await browser.close();
     }
   }
-  const stills = await snapshotProject(projectDir, samples.map(s => s.t), join(cacheDir, 'stills'));
+  const stills = bakedStills.length ? bakedStills : await snapshotProject(projectDir, samples.map(s => s.t), join(cacheDir, 'stills'));
+  if (at !== null) {
+    mkdirSync(dirname(resolve(outPath)), { recursive: true });
+    copyFileSync(stills[0], outPath);
+    return { outPath: resolve(outPath), time: samples[0].t };
+  }
   const sheetDir = join(cacheDir, 'sheet');
   const cards = [];
   for (const [i, { sc, t, previewSpec }] of samples.entries()) {
@@ -2247,15 +2277,16 @@ async function buildPreview(episodePath, outPath) {
     'broll-full': '#255F41',
   }[m] || '#333');
 
+  const htmlText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const gridHtml = cards.map(c => `
     <div class="tile">
       <img src="${c.imgUrl}" />
       <div class="cap">
         <div class="row1">
-          <span class="num">#${String(c.index).padStart(2, '0')} ${c.id}</span>
-          <span class="pill" style="background:${modeColor(c.mode)}">${c.mode}${c.pip ? '·' + c.pip : ''}</span>
+          <span class="num">#${String(c.index).padStart(2, '0')} ${htmlText(c.id)}</span>
+          <span class="pill" style="background:${modeColor(c.mode)}">${htmlText(c.mode)}${c.pip ? '·' + htmlText(c.pip) : ''}</span>
         </div>
-        <div class="row2">${c.from.toFixed(1)}s–${c.to.toFixed(1)}s (@${c.t.toFixed(1)}s) · ${c.template}</div>
+        <div class="row2">${c.from.toFixed(1)}s–${c.to.toFixed(1)}s (@${c.t.toFixed(1)}s) · ${htmlText(c.template)}</div>
       </div>
     </div>
   `).join('');
@@ -2277,8 +2308,8 @@ async function buildPreview(episodePath, outPath) {
     .row2 { font-family:'Maple Mono NF CN',monospace; font-size:15px; color:#BEB3A1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   </style></head><body><div id="stage">
     <div class="top">
-      <h1>Gate 2 Contact Sheet · ${episode.title || 'Episode'}</h1>
-      <div class="meta">theme:${themePack.theme.id} · ${orientation} (${W}x${H}) · ${cards.length} scenes · sub:${subtitlePreset.name}</div>
+      <h1>Gate 2 Contact Sheet · ${htmlText(episode.title || 'Episode')}</h1>
+      <div class="meta">theme:${htmlText(themePack.theme.id)} · ${orientation} (${W}x${H}) · ${cards.length} scenes · sub:${htmlText(subtitlePreset.name)}</div>
     </div>
     <div class="grid">${gridHtml}</div>
   </div></body></html>`;
@@ -2286,6 +2317,15 @@ async function buildPreview(episodePath, outPath) {
   mkdirSync(dirname(absOut), { recursive: true });
   await stillFromHtml(sheetDir, { width: sheetW, height: sheetH, html: sheetHtml }, absOut);
   return { outPath: absOut, scenes: cards.length, orientation };
+}
+
+function applyAudioCuts(args, ranges) {
+  const filter = cutAudioFilter(ranges);
+  const index = args.indexOf('-af');
+  if (index >= 0) args[index + 1] += ',' + filter;
+  else args.push('-af', filter);
+  const codec = args.indexOf('-c:a');
+  if (codec >= 0 && args[codec + 1] === 'copy') args.splice(codec, 2, '-c:a', 'aac', '-b:a', '192k');
 }
 
 export async function renderEpisode(episodePath, outPath, { alphaOut = null, skipCheck = false, cutoutQuality = 'accurate', reuseBroll = false, dryAudio = false, remuxVideo = false, remuxFrom = null } = {}) {
@@ -2329,7 +2369,9 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   const project = await buildEpisodeProject(absEp, isolatedProjectDir);
   const { projectDir, vid, themePack, orientation, layout, episode: ep, focusGeometries,
     canvas: { width: W, height: H }, fps: FPS, duration: DUR, subtitlePreset } = project;
-  const totalFrames = Math.ceil(DUR * FPS);
+  const cuts = episode.scenes.some(sc => sc.omitted) ? keptRanges(episode.scenes, DUR, FPS) : null;
+  const outputDuration = cuts ? cuts.reduce((sum, r) => sum + r.end - r.start, 0) : DUR;
+  const totalFrames = Math.ceil(outputDuration * FPS - 1e-7);
   const isHoriz = isHorizontalOrientation(orientation);
   const camPip = isHoriz
     ? resolveCameraPip(ep, { srcW: vid.w, srcH: vid.h, outW: W, outH: H, layout })
@@ -2338,10 +2380,25 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   // 1. Subtitles (.json + .srt + ProRes 4444 alpha .mov)
   const cues = loadOrBuildSubtitles(episode, epDir, { orientation, subtitlePreset });
   mkdirSync(dirname(absOut), { recursive: true });
-  const srtPath = absOut.replace(/\.[^.]+$/, '.srt');
-  if (cues.length) {
-    writeFileSync(srtPath, formatSrt(cues));
+  const srtPath = join(dirname(absOut), parse(absOut).name + '.srt');
+  if (isSameFile(absOut, srtPath) || isSameFile(absOut, videoPath) || isSameFile(absOut, absEp) ||
+      (episode.dryVideo && isSameFile(absOut, resolveRel(epDir, episode.dryVideo)))) {
+    throw new Error('请为成片指定独立的输出文件名');
   }
+  const outputCues = cuts ? retimeCues(cues, cuts) : cues;
+  const replacesVideo = existsSync(absOut);
+  const writeSidecar = () => {
+    // Replace a link in the deliverable folder rather than writing through it.
+    if (outputCues.length) {
+      const temp = srtPath + '.' + runId + '.tmp';
+      try {
+        writeFileSync(temp, formatSrt(outputCues));
+        renameSync(temp, srtPath);
+      } finally { rmSync(temp, { force: true }); }
+    } else if (replacesVideo) {
+      rmSync(srtPath, { force: true });
+    }
+  };
 
   // Fast lossless video-copy audio remux path: keeps composited video stream while mixing from dry speech source
   if (isRemuxMode) {
@@ -2403,12 +2460,18 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
           muxArgs.push('-i', dryVoicePath, '-map', '0:v:0', '-map', '1:a?', '-c:v', 'copy', ...voiceArgs);
         }
       }
-      muxArgs.push('-movflags', '+faststart', '-t', String(DUR), muxTarget);
+      if (cuts) {
+        if (probeVideo(remuxSrcPath).duration < DUR - 1 / FPS) throw new Error('剪段后重混需要指定完整时长的 --remux-from 底片');
+        muxArgs.splice(muxArgs.indexOf('-c:v'), 2, '-vf', cutVideoFilter(cuts, FPS), '-c:v', 'libx264', '-crf', '18');
+        if (audioMixResult?.masterWav || dryVidInfo.audio) applyAudioCuts(muxArgs, cuts);
+      }
+      muxArgs.push('-movflags', '+faststart', '-t', String(outputDuration), muxTarget);
       execFileSync('ffmpeg', muxArgs, { stdio: 'inherit' });
       renameSync(muxTarget, absOut);
+      writeSidecar();
       return {
         outPath: absOut,
-        srtPath: cues.length ? srtPath : null,
+        srtPath: outputCues.length ? srtPath : null,
         orientation,
         totalFrames,
         projectDir,
@@ -2779,7 +2842,8 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     nextInputIdx++;
   }
 
-  filterParts.push(`[${curLabel}]format=yuv420p[vfinal]`);
+  const videoFinish = cuts ? cutVideoFilter(cuts, FPS) + ',format=yuv420p' : 'format=yuv420p';
+  filterParts.push(`[${curLabel}]${videoFinish}[vfinal]`);
 
   // 5. Audio mix (Voice + sidechain-ducked BGM + editorial SFX -> two-pass linear loudnorm) unless --dry-audio
   const audioDisabledInEp = episode.audio === false || episode.audio === 'off' || (episode.audio && episode.audio.enabled === false);
@@ -2814,6 +2878,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
       : ['-map', '0:a:0?', ...(vid.audio === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k'])];
   }
 
+    if (cuts && (audioMixResult?.masterWav || vid.audio)) applyAudioCuts(audioArgs, cuts);
     execFileSync('ffmpeg', [
       '-y', '-loglevel', 'error',
       ...ffInputs,
@@ -2822,10 +2887,11 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
       '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-profile:v', 'high',
       ...audioArgs,
       '-movflags', '+faststart',
-      '-t', String(DUR),
+      '-t', String(outputDuration),
       renderTmp,
     ], { stdio: 'inherit' });
     renameSync(renderTmp, absOut);
+    writeSidecar();
     if (isolatedBrollMov && !reused && existsSync(isolatedBrollMov)) {
       // Publish content-addressed cache atomically first, then update shared alias for --reuse-broll / tests
       const tmpFp = `${fpBrollMov}.tmp.${runId}`;
@@ -2850,7 +2916,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     }
     return {
       outPath: absOut,
-      srtPath: cues.length ? srtPath : null,
+      srtPath: outputCues.length ? srtPath : null,
       orientation,
       totalFrames,
       projectDir,
@@ -2888,10 +2954,15 @@ async function main() {
   };
 
   if (!episodeArg) {
-    console.error('usage:\n  node compose.mjs <episode.json> --project [directory]\n  node compose.mjs <episode.json> --check\n  node compose.mjs <episode.json> --opening-frames\n  node compose.mjs <episode.json> --opening-review\n  node compose.mjs <episode.json> --sheet <out.jpg>\n  node compose.mjs <episode.json> --audio-preview <out.mp3|out.wav>\n  node compose.mjs <episode.json> --render <final.mp4> [--dry-audio] [--remux-video] [--alpha broll.mov] [--skip-check]');
+    console.error('usage:\n  node compose.mjs <episode.json> --project [directory]\n  node compose.mjs <episode.json> --check\n  node compose.mjs <episode.json> --opening-frames\n  node compose.mjs <episode.json> --opening-review\n  node compose.mjs <episode.json> --sheet <out.jpg>\n  node compose.mjs <episode.json> --frame <out.png> --at <seconds>\n  node compose.mjs <episode.json> --audio-preview <out.mp3|out.wav>\n  node compose.mjs <episode.json> --render <final.mp4> [--dry-audio] [--remux-video] [--alpha broll.mov] [--skip-check]');
     process.exit(1);
   }
 
+  if (has('--frame')) {
+    if (!opt('--frame') || !opt('--at')) throw new Error('Use --frame <out.png> --at <source seconds>');
+    console.log(JSON.stringify(await buildPreview(episodeArg, resolve(opt('--frame')), Number(opt('--at')))));
+    return;
+  }
   if (has('--opening-frames')) {
     await buildPreview(episodeArg);
     return;
@@ -2933,31 +3004,40 @@ async function main() {
     if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
     const vid = probeVideo(videoPath);
     const dur = episode.duration || vid.duration;
+    const voicePath = episode.videoPrecomposed && episode.dryVideo ? resolveRel(epDir, episode.dryVideo) : videoPath;
+    const voiceInfo = voicePath === videoPath ? vid : probeVideo(voicePath);
     const workDir = join(epDir, '.cache-audio-preview');
     const res = renderEpisodeAudioMix({
       episode,
-      videoPath,
-      hasSourceAudio: Boolean(vid.audio),
+      videoPath: voicePath,
+      hasSourceAudio: Boolean(voiceInfo.audio),
       duration: dur,
       themeJson: themePack.theme,
       orientation,
       epDir,
       workDir,
     });
-    if (!res?.masterWav) {
-      console.log(JSON.stringify({ enabled: false, mode: 'dry-audio' }, null, 2));
-      return;
-    }
     const out = resolve(opt('--audio-preview') || join(epDir, 'audio-preview.mp3'));
+    const wav = out.toLowerCase().endsWith('.wav');
     mkdirSync(dirname(out), { recursive: true });
     try {
-      if (out.toLowerCase().endsWith('.wav')) {
-        copyFileSync(res.masterWav, out);
-      } else {
-        execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', res.masterWav, '-c:a', 'libmp3lame', '-q:a', '2', out]);
+      if (!res?.masterWav && !voiceInfo.audio) throw new Error('源素材没有音轨，且工程未配置混音');
+      const filters = [];
+      if (!res?.masterWav) {
+        const comfort = buildAudioComfortFilter(episode, themePack, measureAudioLoudness(voicePath, dur, workDir));
+        if (comfort) filters.push(comfort);
       }
+      if (episode.scenes.some(sc => sc.omitted)) filters.push(cutAudioFilter(keptRanges(episode.scenes, dur, episode.fps || vid.fps)));
+      if (res?.masterWav && !filters.length && wav) copyFileSync(res.masterWav, out);
+      else execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', res?.masterWav || voicePath, '-map', '0:a:0',
+        ...(filters.length ? ['-af', filters.join(',')] : []),
+        '-t', String(dur), ...(wav ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'libmp3lame', '-q:a', '2']), out]);
     } finally {
       if (res?.mixDir) rmSync(res.mixDir, { recursive: true, force: true });
+    }
+    if (!res) {
+      console.log(JSON.stringify({ mode: 'dry-audio', outPath: out }));
+      return;
     }
     console.log(JSON.stringify({
       outPath: out,

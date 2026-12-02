@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadProject, saveProject, resolveVideoPath } from './editor-project.mjs';
+import { loadOrBuildSubtitles } from './compose.mjs';
+import { formatSrt } from './subtitles.mjs';
+
+function fixture(t, overrides = {}, { video = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-cut-editor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (name, value) => writeFileSync(join(dir, name), JSON.stringify(value, null, 2));
+  if (video) execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=size=32x32:rate=24:duration=2', '-c:v', 'mpeg4', join(dir, 'source.mp4')]);
+  const transcript = { words: [{ start: 0.1, end: 0.8, text: 'hello' }, { start: 0.8, end: 1.5, text: 'world' }] };
+  write('transcript.json', transcript);
+  write('fixes.json', [{ from: 'world', to: 'Fango' }]);
+  const ep = {
+    title: '初剪', ...(video ? {} : { duration: 2 }), video: './source.mp4',
+    transcript: './transcript.json', fixes: './fixes.json',
+    editorUnknown: { keep: true },
+    scenes: [{ id: 'S01', mode: 'speaker', from: 0, to: 2, image: './existing.png', custom: { keep: true } }],
+    ...overrides,
+  };
+  write('episode.json', ep);
+  return { dir, episode: ep, path: join(dir, 'episode.json'), write };
+}
+
+test('editor loads real media timing and uses renderer transcript correction and segmentation', async t => {
+  const f = fixture(t, {}, { video: true });
+  const loaded = await loadProject(f.path);
+  assert.equal(await resolveVideoPath(f.path), join(f.dir, 'source.mp4'));
+  assert.equal(loaded.duration, 2);
+  assert.equal(loaded.fps, 24);
+  assert.equal(loaded.videoUrl, '/media/source');
+  assert.deepEqual(loaded.subtitles, [{ start: 0.1, end: 1.5, text: 'hello Fango' }]);
+  const edited = structuredClone(loaded);
+  edited.episode.title = '定稿';
+  edited.episode.scenes[0].to = 1;
+  edited.episode.scenes.push({ ...edited.episode.scenes[0], id: 'S02', from: 1, to: 2, title: '另一个镜头', omitted: true });
+  edited.subtitles[0] = { start: 0.2, end: 0.8, text: '新字幕' };
+  const saved = await saveProject(f.path, edited);
+  assert.deepEqual(saved, await loadProject(f.path));
+  assert.notEqual(saved.revision, loaded.revision);
+  assert.equal(saved.episode.scenes[1].image, './existing.png');
+  assert.deepEqual(saved.episode.editorUnknown, { keep: true });
+  assert.equal(JSON.parse(readFileSync(join(f.dir, 'transcript.json'))).words[1].text, 'world');
+  const disk = JSON.parse(readFileSync(f.path, 'utf8'));
+  assert.equal(formatSrt(loadOrBuildSubtitles(disk, f.dir)), '1\n00:00:00,200 --> 00:00:00,800\n新字幕\n');
+  await assert.rejects(saveProject(f.path, loaded), { statusCode: 409 });
+});
+
+test('unchanged external cues remain linked, external changes conflict, empty subtitle edit persists', async t => {
+  const f = fixture(t, { subtitles: 'external.json' });
+  f.write('external.json', { cues: [{ start: 0.1, end: 1, text: '一', speaker: 'A' }] });
+  const first = await loadProject(f.path);
+  first.episode.scenes[0].title = '镜头文案';
+  const second = await saveProject(f.path, first);
+  assert.equal(second.episode.subtitleCues, undefined);
+  assert.equal(second.episode.subtitles, 'external.json');
+  f.write('external.json', { cues: [{ start: 0, end: 1, text: '已改', speaker: 'A' }] });
+  await assert.rejects(saveProject(f.path, second), { statusCode: 409 });
+  const third = await loadProject(f.path);
+  third.subtitles[0].text = '再次修改';
+  const fourth = await saveProject(f.path, third);
+  assert.equal(fourth.subtitles[0].speaker, 'A');
+  fourth.subtitles = [];
+  const silent = await saveProject(f.path, fourth);
+  assert.deepEqual(silent.subtitles, []);
+  assert.deepEqual(loadOrBuildSubtitles(JSON.parse(readFileSync(f.path)), f.dir), []);
+  assert.equal(JSON.parse(readFileSync(join(f.dir, 'external.json'))).cues[0].text, '已改');
+});
+
+test('unsuitable time ranges, empty cuts, protected settings and file references never reach disk', async t => {
+  const f = fixture(t);
+  const intact = readFileSync(f.path, 'utf8');
+  for (const edit of [
+    e => e.episode.video = 'other.mp4',
+    e => e.episode.subtitleCues = [],
+    e => e.episode.scenes[0].image = './other.png',
+    e => e.episode.audio = { bgm: 'elsewhere.mp3' },
+    e => e.episode.scenes[0].from = 3,
+    e => e.episode.scenes[0].omitted = true,
+    e => { e.episode.scenes[0].to = 1; e.episode.scenes.push({ id: 'S02', mode: 'speaker', from: 1, to: 2, clip: { src: 'other.mp4' } }); },
+    e => e.subtitles.push({ start: 0.6, end: 1.6, text: '重叠' }),
+  ]) {
+    const draft = await loadProject(f.path);
+    edit(draft);
+    await assert.rejects(saveProject(f.path, draft), { statusCode: 422 });
+    assert.equal(readFileSync(f.path, 'utf8'), intact);
+  }
+  assert.equal(existsSync(f.path + '.editor-lock'), false);
+});
+
+test('editing a numbered episode title updates the associated opening plate', async t => {
+  const f = fixture(t, { title: 'EP01 · 初稿', scenes: [{ mode: 'speaker', from: 0, to: 2, opening: { titlePlate: { episode: 'EP01', title: '初稿' } } }] });
+  const draft = await loadProject(f.path);
+  draft.episode.title = 'EP02 · 定稿';
+  const saved = await saveProject(f.path, draft);
+  assert.deepEqual(saved.episode.scenes[0].opening.titlePlate, { episode: 'EP02', title: '定稿' });
+});
+
+test('two sessions with the same starting revision cannot overwrite each other', async t => {
+  const f = fixture(t);
+  const a = await loadProject(f.path);
+  const b = structuredClone(a);
+  a.episode.title = '第一个';
+  b.episode.title = '第二个';
+  const results = await Promise.allSettled([saveProject(f.path, a), saveProject(f.path, b)]);
+  assert.equal(results[0].status, 'fulfilled');
+  assert.equal(results[1].reason.statusCode, 409);
+  assert.equal((await loadProject(f.path)).episode.title, '第一个');
+});
+
+test('undo after saving can restore old external scene references, subtitle text and opening title', async t => {
+  const f = fixture(t, {
+    title: '初稿',
+    scenes: [
+      { id: 'A', mode: 'speaker', from: 0, to: 1, opening: { titlePlate: { episode: 'EP01', title: '初稿' } } },
+      { id: 'B', mode: 'speaker', from: 1, to: 2, image: './already-approved.png' },
+    ],
+  });
+  const before = await loadProject(f.path);
+  const edited = structuredClone(before);
+  edited.episode.title = '编辑后';
+  edited.episode.scenes.length = 1;
+  edited.episode.scenes[0].to = 2;
+  edited.subtitles[0].text = '另一个版本';
+  const merged = await saveProject(f.path, edited);
+  const restored = await saveProject(f.path, { ...before, revision: merged.revision });
+  assert.deepEqual(restored.episode, before.episode);
+  assert.deepEqual(restored.subtitles, before.subtitles);
+});

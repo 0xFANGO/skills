@@ -387,10 +387,9 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
     const showFrom = typeof sc.showFrom === 'number' ? sc.showFrom : sc.from;
 
     if (pack === 'tactile-explainer') {
-      // High-density tech/knowledge explainer pack (Ali Abdaal / Fireship / 何同学 / 影视飓风 80/20 rule):
-      // ~80% ultra-short, pitchless real tactile foley (Thocky mechanical keys, short typing bursts, real mouse/UI clicks,
-      // dry crisp pops, micro air whooshes, warm paper slides, camera shutters) with round-robin variation;
-      // ~20% curated variety/* emotional accents reserved strictly for high-impact hooks, myth-busting, twists & reveals.
+      // High-density tech/knowledge explainer pack (100% pure tactile/* real-recorded desk & UI foley):
+      // ultra-short, pitchless mechanical keys (round-robin), short typing bursts, real mouse/UI clicks,
+      // dry crisp pops, micro air whooshes, warm paper slides & camera shutters — ZERO loud variety SFX.
       const explicitTimes = [];
       if (Array.isArray(sc.sfx)) {
         for (const cev of sc.sfx) {
@@ -431,39 +430,31 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
         }
       }
 
-      // Layer 2 (20%): Curated variety/* emotional punctuation — blended -2.0 dB so it meshes naturally with the tactile desk
-      const varietyAccentMap = [
-        ['hookAt',      'variety/hook-sparkle',       8, -2.0],
-        ['dripAt',      'variety/key-drip-eerie',     7, -2.0],
-        ['questionAt',  'variety/question-knock',     8, -2.0],
-        ['problemAt',   'variety/problem-dingdong',   8, -2.0],
-        ['tipAt',       'variety/tip-system-start',   7, -2.5],
-        ['exciteAt',    'variety/excite-heartbeat',   8, -2.0],
-        ['twistAt',     'variety/twist-spring',       8, -2.0],
-        ['contrastAt',  'variety/twist-spring',       8, -2.0],
-        ['attentionAt', 'variety/attention-gong',     8, -2.5],
-        ['correctAt',   'variety/correct-chime',      8, -2.0],
-        ['resolveAt',   'variety/correct-chime',      8, -2.0],
-        ['goodAt',      'variety/correct-chime',      7, -2.5],
-        ['revealAt',    'variety/correct-chime',      7, -2.5],
-        ['wrongAt',     'variety/wrong-dagger',       8, -2.0],
-        ['strikeAt',    'variety/wrong-dagger',       8, -2.0],
-        ['badAt',       'variety/wrong-dagger',       8, -2.0],
-        ['censorAt',    'variety/censor-beep',        9, -1.0],
-        ['breakdownAt', 'variety/breakdown-scream',   8, -2.5],
-        ['confusedAt',  'variety/confused-dizzy',     8, -2.0],
-        ['suspenseAt',  'variety/suspense-waterdrop', 8, -2.0],
-        ['setupAt',     'variety/setup-glissando',    8, -2.0],
-        ['weirdAt',     'variety/weird-charming',     8, -2.0],
-        ['mvpAt',       'variety/mvp-drop',           9, -2.0],
-        ['helplessAt',  'variety/helpless-down',      8, -2.0],
-        ['shockAt',     'variety/shock-gasp',         8, -2.0],
-        ['ideaAt',      'variety/idea-thinking',      8, -2.0],
+      // Semantic beat cues mapped strictly onto quiet, pitchless tactile/* foley (ZERO loud variety-show SFX)
+      const semanticTactileMap = [
+        ['hookAt',      () => 'tactile/paper-slide-warm',            6, -0.5],
+        ['questionAt',  () => 'tactile/key-topre-soft',              6,  0.0],
+        ['problemAt',   () => 'tactile/key-topre-soft',              6,  0.0],
+        ['tipAt',       () => pickRR('pop', TACTILE_POP_POOL),       6, -0.5],
+        ['twistAt',     () => 'tactile/key-space-settle',            7,  0.0],
+        ['contrastAt',  () => 'tactile/key-space-settle',            7,  0.0],
+        ['attentionAt', () => 'tactile/key-space-settle',            7,  0.0],
+        ['correctAt',   () => 'tactile/key-topre-soft',              6,  0.0],
+        ['resolveAt',   () => 'tactile/key-topre-soft',              6,  0.0],
+        ['goodAt',      () => pickRR('pop', TACTILE_POP_POOL),       6, -0.5],
+        ['revealAt',    () => pickRR('pop', TACTILE_POP_POOL),       6, -0.5],
+        ['wrongAt',     () => 'tactile/key-space-settle',            7,  0.0],
+        ['strikeAt',    () => 'tactile/key-space-settle',            7,  0.0],
+        ['badAt',       () => 'tactile/key-space-settle',            7,  0.0],
+        ['suspenseAt',  () => 'tactile/whoosh-air-micro',            5, -1.0],
+        ['setupAt',     () => 'tactile/paper-slide-warm',            6, -0.5],
+        ['shockAt',     () => 'tactile/shutter-focus',               7,  0.0],
+        ['ideaAt',      () => pickRR('pop', TACTILE_POP_POOL),       6, -0.5],
       ];
-      for (const [cueKey, sfxId, prio, gOff] of varietyAccentMap) {
+      for (const [cueKey, pickId, prio, gOff] of semanticTactileMap) {
         for (const t of asTimes(cues[cueKey])) {
           explicitTimes.push(t);
-          pushEv(sfxId, t, {
+          pushEv(pickId(), t, {
             sceneId: scId,
             reason: `cues.${cueKey}`,
             priority: prio,

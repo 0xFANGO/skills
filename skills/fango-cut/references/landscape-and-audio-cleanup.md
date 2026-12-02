@@ -103,7 +103,7 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
 ```
 
 
-## 三、口播节奏精剪与综艺情绪音效库规范（`speech_edit` 与 `variety-emotion`）
+## 三、口播节奏精剪与纯触觉音效规范（`speech_edit` 与 `tactile-explainer`）
 
 ### 1. 口播气口与句中卡顿精剪（先剪节奏，再对画面）
 
@@ -117,22 +117,20 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
   4. **录屏动态交互保护**：屏蔽右下角人像小窗后检测像素变化 `> 4%` 的滚动/点击窗口，避免切在连续 UI 滚动中间。
 - **零漂移拼接**：在静默内按 `30fps` 帧边界裁切视频，音频在切点静默区做原地 `10ms` `cos² / sin²` 淡出淡入，保证 150+ 刀后音画漂移 `< 10ms`；同步输出 `cut_map.json` 与重映射后的 `transcript_edited.json`，再跑 `subtitles.mjs align`。
 
-### 2. 高信息密度视频 80/20 触觉音效规范（`sfxPack: "tactile-explainer"`，技术/录屏/白板讲解默认推荐）
+### 2. 16 枚纯触觉实录音效库规范（`sfxPack: "tactile-explainer"`）
 
-借鉴 Ali Abdaal、Fireship、何同学、影视飓风等专业高信息密度知识/科技博主的混音铁律，把音效严格分为**双层结构**：
+高信息密度知识/科技/录屏视频**拒绝吵闹的综艺音效**（弹簧、匕首、锣声、惊呼等会干扰人声与注意力），统一使用 16 枚真实录制的 CC0 / MIT / Mixkit 商用安全物理与交互拟音（`sfx/tactile/`）：
 
-- **第一层（~80%）：触觉/物理底座（`tactile/*`，16 枚真实实录 CC0 / MIT / Mixkit 商用安全素材）**
-  - 极短（`85–540ms`）、无旋律、高频干爽，音量压在人声下 `15–20 dB`（`-11.9 ~ -15.9 dBFS`），绝不抢中频人声与认知带宽；
-  - 高频点击与按键自动启用 **Round-Robin 变体轮换**（`key-thock-01..04`、`click-mouse-01..02`、`pop-dry-soft / explainer-crisp`、`typing-burst-short / creamy`），防止连续触发产生机械听觉疲劳。
-- **第二层（~20%）：综艺情绪彩蛋（`variety/*`，20 枚综艺情绪音）**
-  - 在 `tactile-explainer` 中统一柔和衰减 `-2.0 dB`，**7 分钟长视频严格控制在 8–15 次（约 1.5 次/分）**，只打在开场 Hook、辟谣打叉、核心反转、高能揭晓、收束金句；
-  - 配合 **2–3 处 `0.45–0.65s` BGM 短留白（`audio.muteRanges`）** 放在最核心论点句，制造高级纪录片感。
+- **短促无旋律**：全部控制在 `85–540ms`、48 kHz 立体声 WAV、峰值 `≤ -2.0 dBFS`、混音自然压在人声下 `15–20 dB`；
+- **变体轮换防疲劳**：高频机械单键、鼠标点击、轻弹 Pop、短打字连击全部自动 Round-Robin 轮换，绝不机械重复；
+- **留白替代重音效**：在最核心论点句前插入 **2–3 处 `0.45–0.65s` BGM 短留白（`audio.muteRanges`）**，制造干净的高级感；
+- **硬规则**：纯 A-roll 口播跳切永远 **0 音效**；短镜头不配长拖尾音效；渲染前确认平稳在 `-16 LUFS`（横屏）/ `-14 LUFS`（竖屏）、True Peak `≤ -1.4 dBTP`。
 
 | # | 音效 ID | 中文名 | 许可 | `cues` 触发键 | 适用画面/语境 |
 |---|---|---|---|---|---|
 | 01–04 | `tactile/key-thock-01..04` | 温润机械单键 1–4（轮换） | CC0-1.0 | `keyAt` / `stepAt` / 编号 1-2-3 自动 | 流程步进、要点递进、编号步骤 |
-| 05 | `tactile/key-space-settle` | 机械空格键落定 | CC0-1.0 | `enterAt` / `settleAt` / 章节页自动 | “按下回车”、发送 Prompt、分支落定、大标题定格 |
-| 06 | `tactile/key-topre-soft` | 静电容轻润落键 | MIT | `softKeyAt` | 柔和概念切换 |
+| 05 | `tactile/key-space-settle` | 机械空格键落定 | CC0-1.0 | `enterAt` / `settleAt` / 章节页自动 | “按下回车”、发送 Prompt、重要论点落定 |
+| 06 | `tactile/key-topre-soft` | 静电容轻润落键 | MIT | `softKeyAt` | 柔和概念切换、温和收束 |
 | 07 | `tactile/typing-burst-short` | 麻将音短连击（Rainy75, 0.38s） | CC0-1.0 | `typeAt` / `typingAt`（轮换） | Prompt 输入、工具调用、日志启动 |
 | 08 | `tactile/typing-burst-creamy` | 奶油轴短连击（0.54s） | CC0-1.0 | `typeAt` / `typingAt`（轮换） | 多行文本/代码输入、任务重试 |
 | 09–10 | `tactile/click-mouse-01..02` | 真实鼠标单击 1–2（轮换） | Mixkit Free | `clickAt`（轮换） | 录屏开启开关、点开诊断面板、展开日志行 |
@@ -141,35 +139,3 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
 | 14 | `tactile/whoosh-air-micro` | 轻空气微风转场（0.24s） | Mixkit Free | `whooshAt` | 短促视角切换、数据回传（绝不拖尾串镜） |
 | 15 | `tactile/paper-slide-warm` | 暖手账轻翻纸（0.44s） | Mixkit Free | `paperAt` | 白板大卡片展开、手账总结页切入 |
 | 16 | `tactile/shutter-focus` | 相机微快门定格（0.32s） | Mixkit Free | `shutterAt` / `focusAt` | 局部放大定格、代码/JSON 关键截图聚焦 |
-
-### 3. 纯口播 20 枚综艺情绪音效库规范（`sfxPack: "variety-emotion"`）
-
-告别平庸机械的泛用素材，统一沉淀并替换为 20 枚按**口播情绪与叙事功能**精准分工的 `variety/*` 音效（全部峰值限幅 `≤ -3.0 dBFS`、实测 `lufs` 与防爆头 `defaultMixGainDb` 校准，且在 PR #8 本地工作台中可直接中文检索与试听）：
-
-| # | 情绪/场景 | 音效 ID | 原名 | `cues` 触发键 | 适用剪辑语境 |
-|---|---|---|---|---|---|
-| 01 | 钩子 | `variety/hook-sparkle` | 高音闪亮转场 | `hookAt` | 开场黄金 3 秒钩子、亮眼转场 |
-| 02 | 重点信息 | `variety/key-drip-eerie` | 诡异的滴水声 | `keyAt` / `spotlightAt` | 重点聚光、核心概念点出（`< 1.8s` 自动去重） |
-| 03 | 疑问 | `variety/question-knock` | 综艺清脆敲声 | `questionAt` | 抛出反问、设问、引导思考 |
-| 04 | 问题出现 | `variety/problem-dingdong` | 叮咚（紧张） | `problemAt` | 痛点暴露、问题浮现、关键隐患 |
-| 05 | 提示 | `variety/tip-system-start` | 综艺开始系统音 | `tipAt` / `clickAt` | 步骤 1-2-3 弹出、操作提示、UI 点击 |
-| 06 | 激动时刻 | `variety/excite-heartbeat` | 沉重心跳 | `exciteAt` | 高能时刻、揭晓前蓄力 |
-| 07 | 反转 | `variety/twist-spring` | 卡通弹簧拉伸 | `twistAt` / `contrastAt` | 打破误区、观点反转、出乎意料 |
-| 08 | 拉起注意力 | `variety/attention-gong` | 综艺开头-咚（空旷） | `attentionAt` / `chapterAt` | 大章节切换、重点提醒拉回注意力 |
-| 09 | 正确知识点 | `variety/correct-chime` | 正确 | `correctAt` / `resolveAt` | 正确结论、任务跑通、总结收束 |
-| 10 | 错误知识点 | `variety/wrong-dagger` | 匕首 | `wrongAt` / `strikeAt` | 辟谣纠错、错误示范打叉、避坑 |
-| 11 | 马赛克 | `variety/censor-beep` | 哔 短消音 | `censorAt` | 打码遮罩、吐槽消音 |
-| 12 | 崩溃 | `variety/breakdown-scream` | 土拨鼠尖叫音效 | `breakdownAt` | 灾难现场、崩溃吐槽（慎用、低增益） |
-| 13 | 莫名其妙 | `variety/confused-dizzy` | 转晕声 | `confusedAt` | 术语绕晕、黑盒看不懂 |
-| 14 | 悬疑氛围 | `variety/suspense-waterdrop` | 一滴水滴声 | `suspenseAt` | 关键留白、拆解底层前的神秘停顿 |
-| 15 | 问题铺垫 | `variety/setup-glissando` | 解密类综艺悬疑滑音 | `setupAt` | 准备拆解原理/打开底层日志前的铺垫 |
-| 16 | 异样感 | `variety/weird-charming` | 优雅迷人音效 | `weirdAt` | 微妙反差、轻松调侃 |
-| 17 | MVP | `variety/mvp-drop` | Se Acabo bgm特效音 | `mvpAt` | 全场高光、关键成果/封神演示 |
-| 18 | 无奈 | `variety/helpless-down` | 失落 | `helplessAt` | 能力局限、遗憾做不到（如纯模型不知实时汇率） |
-| 19 | 惊讶 | `variety/shock-gasp` | 吃惊 | `shockAt` | 颠覆认知、意外事实（如 1 次对话后台竟跑 4 步） |
-| 20 | 鬼点子生成 | `variety/idea-thinking` | 大脑思考音效 | `ideaAt` | 模型推理思考、思路打通、灵光一闪 |
-
-**克制与质感原则**：
-- 干货知识视频中，情绪音效是「标点符号」而非「背景噪音」：按真实语义触发，平均控制在 **4–7 次/分钟**；纯 A-roll 跳切永远 **0 音效**；
-- 强情绪/高能量音效（`censor-beep`、`breakdown-scream`、`mvp-drop`、`excite-heartbeat`）仅在真正对应的戏剧点出现，且保持低混音增益防止压过人声；
-- 渲染前务必跑 `compose.mjs --audio-preview` 检查每条触发事件与实际 `gainDb`，确认全片平稳在 `-16 LUFS`（横屏）/ `-14 LUFS`（竖屏）、True Peak `≤ -1.4 dBTP`。

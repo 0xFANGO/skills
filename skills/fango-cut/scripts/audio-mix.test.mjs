@@ -1020,7 +1020,7 @@ test('variety-emotion SFX pack schedules all 20 emotion cues, suppresses redunda
   assert.equal(plan.events.filter(e => e.sceneId === 'S01' && e.id === 'variety/key-drip-eerie').length, 1);
 });
 
-test('tactile-explainer pack pairs 80% round-robin tactile foley with 20% variety emotion accents', () => {
+test('tactile-explainer pack uses 100% pure round-robin tactile foley with zero variety SFX', () => {
   const fip = loadTheme('framed-ip');
   const ep = {
     audio: {
@@ -1059,24 +1059,19 @@ test('tactile-explainer pack pairs 80% round-robin tactile foley with 20% variet
   assert.equal(plan.events.filter(e => e.sceneId === 'A01').length, 0, 'plain A-roll jump cut must have zero SFX');
 
   const ids = plan.events.map(e => e.id);
-  // Round-robin mechanical keys on numbered steps
+  // Every single scheduled SFX must be tactile/* — zero noisy variety/* SFX
+  assert.ok(ids.every(id => id.startsWith('tactile/')), `expected 100% tactile/*, got ${ids.filter(id => !id.startsWith('tactile/'))}`);
   assert.ok(ids.includes('tactile/key-thock-01'));
   assert.ok(ids.includes('tactile/key-thock-02'));
   assert.ok(ids.includes('tactile/key-thock-03'));
-  // Round-robin typing bursts & mouse clicks
   assert.ok(ids.includes('tactile/typing-burst-short'));
   assert.ok(ids.includes('tactile/typing-burst-creamy'));
   assert.ok(ids.includes('tactile/click-mouse-01'));
   assert.ok(ids.includes('tactile/click-mouse-02'));
-  // Spacebar settle, shutter, pop, paper, whoosh
   assert.ok(ids.includes('tactile/key-space-settle'));
+  assert.ok(ids.includes('tactile/key-topre-soft'));
   assert.ok(ids.includes('tactile/shutter-focus'));
   assert.ok(ids.includes('tactile/pop-dry-soft'));
   assert.ok(ids.includes('tactile/paper-slide-warm'));
   assert.ok(ids.includes('tactile/whoosh-air-micro'));
-  // 20% variety accents blended softly (-2.0 dB)
-  const shockEv = plan.events.find(e => e.id === 'variety/shock-gasp');
-  assert.ok(shockEv && shockEv.gainOffsetDb === -2.0);
-  assert.ok(ids.includes('variety/wrong-dagger'));
-  assert.ok(ids.includes('variety/correct-chime'));
 });

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { constants, createReadStream } from 'node:fs';
+import { copyFile, lstat, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadProject, resolveVideoPath, saveProject } from './editor-project.mjs';
-
+import { activeCutRanges, retimeCues } from './edit-cuts.mjs';
+import { formatSrt, probeVideo } from './subtitles.mjs';
 import { waveform } from './editor-waveform.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,7 @@ const jobsConfig = new Map([
   ['render', ['--render', 'final.mp4']],
 ]);
 const mimeTypes = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png',
   '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
   '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.srt': 'application/x-subrip; charset=utf-8',
@@ -92,31 +93,159 @@ async function hasContent(file) {
   catch (err) { if (err.code === 'ENOENT') return false; throw err; }
 }
 
-export async function startEditor(episodePath, { port = 0, composeScript = join(scriptDir, 'compose.mjs') } = {}) {
+// A receipt records identity and media metadata only. Files served after restart
+// are always derived from the known export directory and fixed basenames.
+const exportName = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-([a-f0-9-]{36})$/;
+async function regularExport(root, dir, file) {
+  const path = join(dir, file);
+  try {
+    if (!(await lstat(root)).isDirectory() || !(await lstat(dir)).isDirectory() || !(await lstat(path)).isFile()) return null;
+    if (dirname(await realpath(path)) !== join(await realpath(root), basename(dir))) return null;
+    return await stat(path);
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return null;
+    throw err;
+  }
+}
+
+function checkMovie(project, file, requireAudio) {
+  let info;
+  try { info = probeVideo(file); }
+  catch { throw new Error('成片须包含可读取的视频轨。'); }
+  const ranges = activeCutRanges(project.episode.scenes, project.subtitles, project.duration, project.fps);
+  const duration = ranges ? ranges.reduce((sum, range) => sum + range.end - range.start, 0) : project.duration;
+  if (requireAudio && !info.audio) throw new Error('成片缺少音轨，请传入包含声音的 MP4。');
+  if (!Number.isFinite(info.duration) || Math.abs(info.duration - duration) > Math.max(0.05, 1 / project.fps)) {
+    throw new Error(`成片时长 ${info.duration.toFixed(3)} 秒，与当前剪辑的 ${duration.toFixed(3)} 秒不符。`);
+  }
+  return { hasAudio: Boolean(info.audio), duration: info.duration };
+}
+
+export async function startEditor(episodePath, { port = 0, previewPath, composeScript = join(scriptDir, 'compose.mjs') } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('端口必须在 0–65535 之间。');
   const episode = resolve(episodePath);
-  await loadProject(episode);
+  const initial = await loadProject(episode);
+  const exportRoot = join(dirname(episode), 'editor-exports');
   const jobs = new Map();
-  let busy = false;
+  let active = null;
+  let waiting = null;
+  let timer;
   let worker = null;
+  let running;
+  let superseded = false;
+  let closing = false;
   let url;
   let wave;
   const controller = new AbortController();
 
+  async function exportDir(id) {
+    await mkdir(exportRoot, { recursive: true });
+    if (!(await lstat(exportRoot)).isDirectory()) throw new Error('导出目录必须为本地目录。');
+    const dir = join(exportRoot, new Date().toISOString().replace(/[:.]/g, '-') + '-' + id);
+    await mkdir(dir);
+    return dir;
+  }
+
+  async function finishMovie(job, project, importing = false) {
+    const dir = dirname(job.path);
+    const media = await regularExport(exportRoot, dir, 'final.mp4');
+    if (!media?.size) throw new Error('合成器未生成有效成片。');
+    Object.assign(job, checkMovie(project, job.path, importing || project.hasAudio));
+    if ((await loadProject(episode)).revision !== job.revision) throw new Error('工程已修改，成片需要更新。');
+    const srtPath = join(dir, 'final.srt');
+    const base = '/api/jobs/' + job.id + '/';
+    if ((await regularExport(exportRoot, dir, 'final.srt'))?.size) Object.assign(job, { srtPath, srtUrl: base + 'final.srt' });
+    const receipt = { episode: basename(episode), revision: job.revision, bytes: media.size, mtime: media.mtimeMs };
+    await writeFile(join(dir, '.receipt.tmp'), JSON.stringify(receipt), { flag: 'wx' });
+    await rename(join(dir, '.receipt.tmp'), join(dir, 'receipt.json'));
+    job.url = base + 'final.mp4';
+  }
+
+  async function restoreMovie(project) {
+    let entries;
+    try { entries = await readdir(exportRoot, { withFileTypes: true }); }
+    catch (err) { if (err.code === 'ENOENT') return; throw err; }
+    for (const name of entries.filter(e => e.isDirectory() && exportName.test(e.name)).map(e => e.name).sort().reverse()) {
+      const dir = join(exportRoot, name);
+      try {
+        const receiptFile = await regularExport(exportRoot, dir, 'receipt.json');
+        if (!receiptFile || receiptFile.size > 2048) continue;
+        const receipt = JSON.parse(await readFile(join(dir, 'receipt.json'), 'utf8'));
+        if (receipt.episode !== basename(episode) || receipt.revision !== project.revision) continue;
+        const media = await regularExport(exportRoot, dir, 'final.mp4');
+        if (!media || receipt.bytes !== media.size || receipt.mtime !== media.mtimeMs) continue;
+        const id = exportName.exec(name)[1];
+        const path = join(dir, 'final.mp4'), base = '/api/jobs/' + id + '/';
+        const job = { id, revision: project.revision, action: 'render', state: 'done', log: '', path, url: base + 'final.mp4', ...checkMovie(project, path, project.hasAudio) };
+        if ((await regularExport(exportRoot, dir, 'final.srt'))?.size) Object.assign(job, { srtUrl: base + 'final.srt', srtPath: join(dir, 'final.srt') });
+        jobs.set(id, job);
+        return;
+      } catch { /* Ignore interrupted exports and receipts for replaced files. */ }
+    }
+  }
+
+  function stopWorker() {
+    if (!worker?.pid) return;
+    try {
+      if (process.platform === 'win32') worker.kill();
+      else process.kill(-worker.pid, 'SIGTERM');
+    } catch (err) { if (err.code !== 'ESRCH') throw err; }
+  }
+
+  function launch(job, project) {
+    active = job;
+    delete job.queued;
+    superseded = false;
+    running = run(job, project);
+  }
+
+  function available(revision) {
+    return [...jobs.values()].reverse().find(j => j.action === 'render' && j.revision === revision && j.state === 'done');
+  }
+
+  function previewFor(project, delay = 0) {
+    const done = available(project.revision);
+    if (waiting && waiting.project.revision !== project.revision) {
+      waiting.job.state = 'error';
+      waiting.job.log = '此版修改已由更新的工程取代。';
+      clearTimeout(timer);
+      waiting = null;
+    }
+    if (active?.background && active.revision !== project.revision) {
+      superseded = true;
+      stopWorker();
+    }
+    if (done) return done;
+    if (!superseded && active?.action === 'render' && active.revision === project.revision) return active;
+    if (waiting) return waiting.job;
+    const job = { id: randomUUID(), revision: project.revision, action: 'render', background: true, queued: true, state: 'running', log: '' };
+    jobs.set(job.id, job);
+    waiting = { job, project, ready: !delay };
+    if (delay) timer = setTimeout(() => { if (waiting?.job === job) { waiting.ready = true; pump(); } }, delay);
+    pump();
+    return job;
+  }
+
+  function pump() {
+    if (closing || active || !waiting?.ready) return;
+    const next = waiting;
+    waiting = null;
+    launch(next.job, next.project);
+  }
+
   // Check the revision both before and after compose: an agent/CLI can edit outside this server.
-  async function run(job, at) {
+  async function run(job, project) {
     const [flag, filename] = jobsConfig.get(job.action);
     const args = [composeScript, episode, flag];
     const addLog = text => { job.log = (job.log + text).slice(-logLimit); };
     try {
       if (filename) {
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-        const dir = join(dirname(episode), 'editor-exports', stamp + '-' + job.id);
-        await mkdir(dir, { recursive: true });
+        const dir = await exportDir(job.id);
         job.path = join(dir, filename);
         args.push(job.path);
       }
-      if (job.action === 'frame') args.push('--at', String(at));
+      if ((await loadProject(episode)).revision !== job.revision || closing || superseded) throw new Error('工程已更新。');
+      if (job.action === 'frame') args.push('--at', String(job.at));
       await new Promise((done, fail) => {
         worker = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
         for (const stream of [worker.stdout, worker.stderr]) {
@@ -136,15 +265,8 @@ export async function startEditor(episodePath, { port = 0, composeScript = join(
         if (!(await hasContent(job.path))) {
           throw new Error(job.action === 'audio' ? '未生成试听文件。请检查混音是否启用及音频库设置。' : '合成器未生成预期文件。');
         }
-        const base = '/api/jobs/' + job.id + '/';
-        job.url = base + filename;
-        if (job.action === 'render') {
-          const srt = join(dirname(job.path), 'final.srt');
-          if (await hasContent(srt)) {
-            job.srtPath = srt;
-            job.srtUrl = base + 'final.srt';
-          }
-        }
+        if (job.action === 'render') await finishMovie(job, project);
+        else job.url = '/api/jobs/' + job.id + '/' + filename;
       }
       job.state = 'done';
     } catch (err) {
@@ -152,10 +274,27 @@ export async function startEditor(episodePath, { port = 0, composeScript = join(
       job.state = 'error';
       delete job.path;
     } finally {
-      busy = false;
+      active = null;
       worker = null;
+      pump();
     }
   }
+
+  if (previewPath) {
+    const file = resolve(previewPath);
+    if (extname(file).toLowerCase() !== '.mp4') throw new Error('请提供 MP4 格式的成片。');
+    checkMovie(initial, file, true);
+    const job = { id: randomUUID(), revision: initial.revision, action: 'render', state: 'done', log: '' };
+    const dir = await exportDir(job.id);
+    job.path = join(dir, 'final.mp4');
+    await copyFile(file, job.path, constants.COPYFILE_FICLONE);
+    const cues = initial.subtitles.filter(cue => cue.omitted !== true);
+    const ranges = activeCutRanges(initial.episode.scenes, initial.subtitles, initial.duration, initial.fps);
+    const srt = formatSrt(ranges ? retimeCues(cues, ranges) : cues);
+    if (srt.trim()) await writeFile(join(dir, 'final.srt'), srt);
+    await finishMovie(job, initial, true);
+    jobs.set(job.id, job);
+  } else await restoreMovie(initial);
 
   const server = createServer(async (req, res) => {
     try {
@@ -168,6 +307,7 @@ export async function startEditor(episodePath, { port = 0, composeScript = join(
       }
       const { pathname } = new URL(req.url, url);
       const reading = req.method === 'GET' || req.method === 'HEAD';
+      if (reading && pathname === '/edit-cuts.mjs') return await sendFile(req, res, join(scriptDir, 'edit-cuts.mjs'));
       if (reading && pathname === '/media/source') return await sendFile(req, res, await resolveVideoPath(episode), true);
       if (reading && pathname === '/api/waveform') {
         const project = await loadProject(episode);
@@ -189,43 +329,41 @@ export async function startEditor(episodePath, { port = 0, composeScript = join(
           }
           latest = task;
         }
-        return sendJson(res, 200, { latest, artifacts: [...recent.values()] });
+        const revision = (await loadProject(episode)).revision;
+        const preview = available(revision) || null;
+        return sendJson(res, 200, { latest, artifacts: [...recent.values()], preview });
       }
       if (reading && pathname === '/api/project') return sendJson(res, 200, await loadProject(episode));
       if (req.method === 'PUT' && pathname === '/api/project') {
         const body = await readJson(req);
-        if (busy) throw httpError(409, '另一项保存或渲染进行中，请稍后重试。');
-        busy = true;
-        try { return sendJson(res, 200, await saveProject(episode, body)); }
-        finally { busy = false; }
+        const saved = await saveProject(episode, body);
+        if (saved.revision !== body.revision) previewFor(saved, 750);
+        return sendJson(res, 200, saved);
       }
       if (req.method === 'POST' && pathname === '/api/jobs') {
         const { action, revision, at } = await readJson(req);
         if (!jobsConfig.has(action)) throw httpError(400, '未知任务。');
-        if (busy) throw httpError(409, '另一项保存或渲染进行中，请稍后重试。');
-        busy = true;
-        try {
-          const current = await loadProject(episode);
-          if (revision !== current.revision) throw httpError(409, '工程版本已更新。请重新载入。');
-          if (action === 'frame' && (!Number.isFinite(at) || at < 0 || at >= current.duration)) {
-            throw httpError(400, '预览时间超出工程时长。');
-          }
-          const job = { id: randomUUID(), revision, action, ...(action === 'frame' ? { at } : {}), state: 'running', log: '' };
-          jobs.set(job.id, job);
-          void run(job, at);
-          return sendJson(res, 202, { id: job.id });
-        } catch (err) {
-          busy = false;
-          throw err;
+        const current = await loadProject(episode);
+        if (revision !== current.revision) throw httpError(409, '工程版本已更新。请重新载入。');
+        if (action === 'render') return sendJson(res, 202, { id: previewFor(current).id });
+        if (action === 'frame' && (!Number.isFinite(at) || at < 0 || at >= current.duration)) {
+          throw httpError(400, '预览时间超出工程时长。');
         }
+        if (active) throw httpError(409, '另一项渲染进行中，请稍后重试。');
+        const job = { id: randomUUID(), revision, action, ...(action === 'frame' ? { at } : {}), state: 'running', log: '' };
+        jobs.set(job.id, job);
+        launch(job, current);
+        return sendJson(res, 202, { id: job.id });
       }
       if (reading && pathname.startsWith('/api/jobs/')) {
         const id = pathname.split('/')[3];
         const job = jobs.get(id);
         if (!job) throw httpError(404, '找不到任务。');
         if (pathname === '/api/jobs/' + id) return sendJson(res, 200, job);
-        if (job.state === 'done' && pathname === job.url) return await sendFile(req, res, job.path);
-        if (job.state === 'done' && pathname === job.srtUrl) return await sendFile(req, res, job.srtPath);
+        const output = pathname === job.url ? job.path : pathname === job.srtUrl ? job.srtPath : null;
+        if (job.state === 'done' && output && await regularExport(exportRoot, dirname(output), basename(output))) {
+          return await sendFile(req, res, output);
+        }
       }
       const asset = pathname === '/' || pathname === '/editor/' ? 'index.html' : pathname.replace(/^\/(editor\/)?/, '');
       if (reading && staticFiles.has(asset)) return await sendFile(req, res, join(uiDir, asset));
@@ -240,15 +378,13 @@ export async function startEditor(episodePath, { port = 0, composeScript = join(
     server.listen(port, '127.0.0.1', done);
   });
   url = 'http://127.0.0.1:' + server.address().port;
+  if (!available(initial.revision) && initial.videoUrl) previewFor(initial);
   async function close() {
+    closing = true;
+    clearTimeout(timer);
     controller.abort();
-    if (worker?.pid) {
-      try {
-        if (process.platform === 'win32') worker.kill();
-        else process.kill(-worker.pid, 'SIGTERM');
-      } catch (err) { if (err.code !== 'ESRCH') throw err; }
-    }
-    await new Promise(done => { server.close(done); server.closeAllConnections(); });
+    stopWorker();
+    await Promise.all([running, new Promise(done => { server.close(done); server.closeAllConnections(); })]);
   }
   return { server, url, close };
 }
@@ -265,16 +401,20 @@ export async function launchEditor(episode, options) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [episode, flag, port, ...extra] = process.argv.slice(2);
-  if (!episode || episode.startsWith('--') || extra.length || (flag && (flag !== '--port' || !/^\d+$/.test(port)))) {
-    console.error('Usage: node editor-server.mjs <episode.json> [--port <0–65535>]');
-    process.exitCode = 1;
-  } else {
-    try {
-      await launchEditor(episode, { port: port ? Number(port) : 0 });
-    } catch (err) {
-      console.error(err.message);
-      process.exitCode = 1;
+  try {
+    const [episode, ...flags] = process.argv.slice(2);
+    const options = {};
+    if (!episode || episode.startsWith('--')) throw new Error('缺少工程路径。');
+    for (let i = 0; i < flags.length; i += 2) {
+      const value = flags[i + 1];
+      if (!value || value.startsWith('--')) throw new Error('参数缺少值。');
+      if (flags[i] === '--port' && /^\d+$/.test(value)) options.port = Number(value);
+      else if (flags[i] === '--preview') options.previewPath = value;
+      else throw new Error('未知参数。');
     }
+    await launchEditor(episode, options);
+  } catch (err) {
+    console.error(err.message + '\nUsage: node editor-server.mjs <episode.json> [--preview <finished.mp4>] [--port <0–65535>]');
+    process.exitCode = 1;
   }
 }

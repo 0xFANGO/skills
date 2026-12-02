@@ -87,21 +87,23 @@ npx --prefix .agents/skills/fango-cut playwright-chromium install chromium
 
 ### 在浏览器里试剪
 
-![口播剪辑工作台，含分镜、原片预览、镜头设置、字幕和原声波形](../assets/fango-cut/editor.webp)
+![成片播放器旁是口播稿，每句话都可以试听、改字或剪掉](../assets/fango-cut/editor.webp)
 
 ```sh
 SKILL=.agents/skills/fango-cut
 node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "我的口播" --edit
 ```
 
-打开终端打印的本机地址。点字幕可以跳到对应原声，右侧可改文字和起止时间。剪一句口误时，把播放头分别放在句首和句尾，点「分割镜头」，选中中间一段，点「剪掉这段」。原片会保留，随时可以恢复。导出的画面、声音和外挂字幕使用同一组剪点。
+打开终端打印的本机地址，点「播放成片」就能看视频、听声音。新工程会自动生成第一版成片。
 
-时间线下方显示原声波形，点波形可以定位停顿。编辑服务运行期间，刷新页面可以接着看任务进度和最近一次导出的文件。
+点口播稿里的一句话可以听这一句的原声。点「改字」校对字幕，遇到口误就点「剪掉」。这句话会被划掉，点「恢复」可以放回来。修改会自动保存，成片也会随之更新。
 
-点「预览当前合成帧」核对包装与字幕，点「混音试听」听声音，再点「导出成片」。每次导出都在 `episode.json` 旁边的 `editor-exports/` 下生成独立目录。页面提供 MP4 下载，有字幕时也提供 SRT。点「保存工程」后可用下面的命令继续编辑，也可以让 Agent 接着处理这份工程。
+点「下载视频」保存 MP4。对应的 SRT 字幕在「更多 → 下载字幕」里，这两个文件也保存在 `episode.json` 旁的 `editor-exports/` 目录中。
+
+要剪掉两句话之间的停顿，打开「更多 → 时间线」按波形分割镜头。工程已有同一版成片时，可以用以下命令直接打开。
 
 ```sh
-node "$SKILL/scripts/editor-server.mjs" "output/我的口播/_work/episode.json"
+node "$SKILL/scripts/editor-server.mjs" "output/我的口播/_work/episode.json" --preview "output/我的口播/我的口播.mp4"
 ```
 
 ### 口播一键起工程与渲染

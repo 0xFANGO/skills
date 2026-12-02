@@ -13,7 +13,7 @@ import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { openingErrors, openingFrameHash, openingFrameSpecs, openingFrameStamp, openingReview, requireOpeningApproval } from './opening-qa.mjs';
-import { keptRanges, retimeCues, cutVideoFilter, cutAudioFilter } from './edit-cuts.mjs';
+import { activeCutRanges, retimeCues, cutVideoFilter, cutAudioFilter } from './edit-cuts.mjs';
 import { collectFontsCss } from './fonts.mjs';
 export { collectFontsCss };
 import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
@@ -458,10 +458,10 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   if (themeJson.id === 'framed-ip' && (episode.sticker === undefined || episode.avatar === undefined)) {
     warnings.push('framed-ip is using the built-in 0xFANGO demo mascot/avatar (demo use only); before publishing, set custom "sticker"/"avatar" in .fango-cut.json or episode.json, or set them to false.');
   }
-  if (scenes.some(sc => sc?.omitted)) {
-    try { keptRanges(scenes.filter(Boolean), episode.duration || videoInfo?.duration || totalSec, episode.fps || videoInfo?.fps || 30); }
-    catch (error) { errors.push(error.message); }
-  }
+  try {
+    const cues = episode.subtitleCues || (epDir && episode.subtitles ? loadOrBuildSubtitles(episode, epDir) : []);
+    activeCutRanges(scenes.filter(Boolean), cues, episode.duration || videoInfo?.duration || totalSec, episode.fps || videoInfo?.fps || 30);
+  } catch (error) { errors.push(error.message); }
   const audioVal = validateEpisodeAudio(episode, {
     themeJson,
     orientation: orientation || 'portrait',
@@ -2084,8 +2084,10 @@ async function buildPreview(episodePath, outPath, at = null) {
   const { width: W, height: H } = canvas;
   const effSubBase = resolveSubtitlePreset(subtitlePreset, { width: W, height: H });
   const isHoriz = isHorizontalOrientation(orientation);
+  const sourceCues = loadOrBuildSubtitles(ep, epDir, { orientation, subtitlePreset });
+  const kept = activeCutRanges(ep.scenes, sourceCues, project.duration, project.fps);
   const cues = sliceCuesByScenes(
-    loadOrBuildSubtitles(ep, epDir, { orientation, subtitlePreset }),
+    sourceCues.filter(cue => cue.omitted !== true),
     ep.scenes,
     { baseYRatio: effSubBase?.yRatio || 0.722, isLandscape: isHoriz },
   );
@@ -2099,12 +2101,28 @@ async function buildPreview(episodePath, outPath, at = null) {
   if (at !== null) {
     const duration = Math.min(project.duration, vid.duration);
     if (!Number.isFinite(at) || at < 0 || at >= duration) throw new Error('预览时间超出素材范围');
-    const t = Math.floor(at * project.fps) / project.fps;
+    const t = Math.floor(at * project.fps + 1e-7) / project.fps;
+    if (kept && !kept.some(range => range.start <= t && t < range.end)) {
+      throw new Error('此处已剪掉，可在保留的口播处预览成片画面');
+    }
     const sc = episode.scenes.find(scene => scene.from <= t && t < scene.to)
       || { from: 0, to: duration, mode: 'speaker' };
     samples = [{ sc, t }];
   } else if (outPath) {
-    samples = episode.scenes.filter(sc => !sc.omitted).map(sc => ({ sc, t: scenePeakTime(sc) }));
+    samples = episode.scenes.filter(sc => !sc.omitted).flatMap(sc => {
+      const peak = scenePeakTime(sc);
+      if (!kept) return [{ sc, t: peak }];
+      // Pick the retained frame closest to the original scene sample.
+      const candidates = [];
+      for (const range of kept) {
+        const first = Math.ceil(Math.max(sc.from, range.start) * project.fps - 1e-7);
+        const last = Math.ceil(Math.min(sc.to, range.end) * project.fps - 1e-7) - 1;
+        if (first <= last) candidates.push(Math.max(first, Math.min(last, Math.round(peak * project.fps))) / project.fps);
+      }
+      if (!candidates.length) return [];
+      const t = candidates.reduce((best, next) => Math.abs(next - peak) < Math.abs(best - peak) ? next : best);
+      return [{ sc, t }];
+    });
     if (!samples.length) throw new Error('没有可制作联系表的保留镜头');
   } else {
     samples = openingFrameSpecs(episode).map(spec => {
@@ -2379,7 +2397,8 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   const project = await buildEpisodeProject(absEp, isolatedProjectDir);
   const { projectDir, vid, themePack, orientation, layout, episode: ep, focusGeometries,
     canvas: { width: W, height: H }, fps: FPS, duration: DUR, subtitlePreset } = project;
-  const cuts = episode.scenes.some(sc => sc.omitted) ? keptRanges(episode.scenes, DUR, FPS) : null;
+  const sourceCues = loadOrBuildSubtitles(episode, epDir, { orientation, subtitlePreset });
+  const cuts = activeCutRanges(episode.scenes, sourceCues, DUR, FPS);
   const outputDuration = cuts ? cuts.reduce((sum, r) => sum + r.end - r.start, 0) : DUR;
   const totalFrames = Math.ceil(outputDuration * FPS - 1e-7);
   const isHoriz = isHorizontalOrientation(orientation);
@@ -2388,7 +2407,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     : null;
 
   // 1. Subtitles (.json + .srt + ProRes 4444 alpha .mov)
-  const cues = loadOrBuildSubtitles(episode, epDir, { orientation, subtitlePreset });
+  const cues = sourceCues.filter(cue => cue.omitted !== true);
   mkdirSync(dirname(absOut), { recursive: true });
   const outputCues = cuts ? retimeCues(cues, cuts) : cues;
   const writeSidecar = () => {
@@ -3031,7 +3050,9 @@ async function main() {
         const comfort = buildAudioComfortFilter(episode, themePack, measureAudioLoudness(voicePath, dur, workDir));
         if (comfort) filters.push(comfort);
       }
-      if (episode.scenes.some(sc => sc.omitted)) filters.push(cutAudioFilter(keptRanges(episode.scenes, dur, episode.fps || vid.fps)));
+      const cues = loadOrBuildSubtitles(episode, epDir, { orientation });
+      const ranges = activeCutRanges(episode.scenes, cues, dur, episode.fps || vid.fps);
+      if (ranges) filters.push(cutAudioFilter(ranges));
       if (res?.masterWav && !filters.length && wav) copyFileSync(res.masterWav, out);
       else execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', res?.masterWav || voicePath, '-map', '0:a:0',
         ...(filters.length ? ['-af', filters.join(',')] : []),

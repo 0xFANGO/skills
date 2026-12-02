@@ -13,7 +13,7 @@ import { loadOrBuildSubtitles, loadTheme, resolveDefaultThemeId, resolveOrientat
 import { loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
 import { expandHome } from './config.mjs';
 import { openingFrameSpecs, openingFrameStamp } from './opening-qa.mjs';
-import { keptRanges } from './edit-cuts.mjs';
+import { activeCutRanges } from './edit-cuts.mjs';
 import { loadPreset, probeVideo } from './subtitles.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -22,7 +22,7 @@ const templates = new Set(listTemplates());
 const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes']);
 const sceneText = ['title', 'note', 'topText', 'bottomText', 'caption', 'badge', 'arcText', 'chars', 'handle', 'cta', 'subnote', 'pill'];
 const sceneFields = new Set([...sceneText, 'id', 'from', 'to', 'template', 'omitted']);
-const cueFields = new Set(['start', 'end', 'text']);
+const cueFields = new Set(['start', 'end', 'text', 'omitted']);
 const lockedFields = (obj, editable) => Object.fromEntries(Object.entries(obj).filter(([key]) => !editable.has(key)));
 
 function failure(message, status = 422) {
@@ -193,10 +193,6 @@ function checkScenes(items, old, duration, fps, previousScenes) {
     checkRange(scene.from, scene.to, previous, max, label);
     previous = scene.to;
   }
-  if (items.some(sc => sc.omitted)) {
-    try { keptRanges(items, duration, fps); }
-    catch (err) { throw failure(err.message); }
-  }
 }
 
 function checkSubtitles(cues, previousCues, duration, fps) {
@@ -206,6 +202,7 @@ function checkSubtitles(cues, previousCues, duration, fps) {
   let end = 0;
   for (const [index, cue] of cues.entries()) {
     if (typeof cue.text !== 'string' || !cue.text.trim()) throw failure(`第 ${index + 1} 条字幕没有文字。`);
+    if (cue.omitted !== undefined && typeof cue.omitted !== 'boolean') throw failure(`第 ${index + 1} 条字幕的 omitted 需要布尔值。`);
     const fields = lockedFields(cue, cueFields);
     if (Object.keys(fields).length && !known.some(original => equal(fields, original))) throw failure('字幕仅支持修改文本和时间。');
     const max = oldEnds.has(cue.end) ? Math.max(cue.end, duration) : duration + 0.5 / fps;
@@ -236,6 +233,8 @@ function editedEpisode(current, draft, previousScenes) {
     checkSubtitles(draft.subtitles, current.subtitles, current.duration, current.fps);
     ep.subtitleCues = draft.subtitles;
   }
+  try { activeCutRanges(ep.scenes, draft.subtitles, current.duration, current.fps); }
+  catch (err) { throw failure(err.message); }
   return ep;
 }
 

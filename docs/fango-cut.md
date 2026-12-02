@@ -87,21 +87,23 @@ System prerequisites:
 
 ### Edit in the browser
 
-![Talking-head editor with scene list, source preview, inspector, captions and audio waveform](../assets/fango-cut/editor.webp)
+![The finished video in the player, with one editable row per spoken line](../assets/fango-cut/editor.webp)
 
 ```sh
 SKILL=.agents/skills/fango-cut
 node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
 ```
 
-Open the local address printed in the terminal. Click a caption to seek to its first word. Play the source and edit the text or timing in the inspector. To cut a false start, place the playhead at each end of the phrase and split the scene. Select the middle segment and click **剪掉这段**. You can restore it later. The export cuts both picture and sound and adjusts the SRT timecodes.
+Open the local address printed in the terminal. Click **播放成片** to watch the finished cut with sound. On a new project the editor prepares the cut automatically.
 
-The waveform below the timeline helps locate pauses. While the editor server is running, refreshing the page restores the job status and the most recent export links.
+Click a line to hear the original recording. Choose **改字** to correct its caption or **剪掉** to remove that line from the video. Choose **恢复** to put it back. Edits save automatically and the editor prepares an updated cut.
 
-Use **预览当前合成帧** to check the layout and captions at the playhead, **混音试听** to hear the mix, and **导出成片** to export. Each export gets its own directory under `editor-exports/` beside `episode.json`. Download the MP4 and, when the edit contains captions, its SRT from the page. Click **保存工程** to save. Resume a saved portrait or landscape project with:
+Choose **下载视频** to save the MP4. The matching SRT is under **更多 → 下载字幕**. Both files also live in `editor-exports/` beside `episode.json`.
+
+To cut a pause between lines, choose **更多 → 时间线** and split the scene using the waveform. To reopen an episode with a finished video of that revision, pass the MP4 to the editor.
 
 ```sh
-node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json"
+node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" --preview "output/My episode/My episode.mp4"
 ```
 
 ### Talking-Head Scaffold & Render

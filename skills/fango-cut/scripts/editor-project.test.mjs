@@ -94,6 +94,29 @@ test('unsuitable time ranges, empty cuts, protected settings and file references
   assert.equal(existsSync(f.path + '.editor-lock'), false);
 });
 
+test('sentence cuts preserve complex camera scenes and source cues and reject an empty union before saving', async t => {
+  const scene = { id: 'A', mode: 'speaker', from: 0, to: 1, clip: { src: 'demo.mp4', from: 1.2 }, omitted: true };
+  const next = { id: 'B', mode: 'speaker', from: 1, to: 2, clipAnnotations: [{ at: 1, text: 'Demo' }] };
+  const f = fixture(t, { scenes: [scene, next], subtitles: 'external.json' });
+  const source = [{ start: 0.5, end: 1.4, text: 'Retake', speaker: 'A' }, { start: 1.4, end: 2, text: 'Last' }];
+  f.write('external.json', source);
+  const first = await loadProject(f.path);
+  first.subtitles[0].omitted = true;
+  const edited = await saveProject(f.path, first);
+  assert.equal((await loadProject(f.path)).subtitles[0].omitted, true);
+  assert.deepEqual(edited.episode.scenes, [scene, next]);
+  const invalid = structuredClone(edited);
+  invalid.subtitles[1].omitted = true;
+  await assert.rejects(saveProject(f.path, invalid), /保留一帧/);
+  invalid.subtitles[1].omitted = 1;
+  await assert.rejects(saveProject(f.path, invalid), /布尔值/);
+  delete edited.subtitles[0].omitted;
+  const restored = await saveProject(f.path, edited);
+  assert.deepEqual(restored.subtitles, source);
+  assert.deepEqual(restored.episode.scenes, [scene, next]);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'external.json'))), source);
+});
+
 test('editing a numbered episode title updates the associated opening plate', async t => {
   const f = fixture(t, { title: 'EP01 · 初稿', scenes: [{ mode: 'speaker', from: 0, to: 2, opening: { titlePlate: { episode: 'EP01', title: '初稿' } } }] });
   const draft = await loadProject(f.path);

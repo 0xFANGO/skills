@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { startEditor } from './editor-server.mjs';
 
-test('local editor serves seekable media, serializes revisioned work, and links only completed outputs', async t => {
+async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'fango-editor-http-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const episode = join(dir, 'episode.json');
@@ -16,16 +18,44 @@ test('local editor serves seekable media, serializes revisioned work, and links 
     '-f', 'lavfi', '-i', 'sine=frequency=220:duration=1', '-c:v', 'libx264', media]);
   const initial = { title: '测试', video: 'source.mp4', fps: 10, duration: 1, audio: false, scenes: [{ id: 'one', mode: 'speaker', from: 0, to: 1 }] };
   await writeFile(episode, JSON.stringify(initial));
+  return { dir, episode, media, initial };
+}
+
+function client(editor) {
+  const get = (route, opts) => fetch(editor.url + route, opts);
+  const send = (route, body, method = 'POST') => get(route, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const json = async route => (await get(route)).json();
+  async function startJob(body) {
+    const response = await send('/api/jobs', body);
+    assert.equal(response.status, 202);
+    return '/api/jobs/' + (await response.json()).id;
+  }
+  async function finish(route) {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const job = await json(route);
+      if (job.state !== 'running') return job;
+      await sleep(20);
+    }
+    assert.fail('worker failed to finish');
+  }
+  return { get, send, json, startJob, finish };
+}
+
+test('the editor prepares a playable movie automatically, keeps it across restarts and serves seekable outputs', async t => {
+  const { dir, episode, media } = await fixture(t);
   // Exercise real process, status and download boundaries without running HyperFrames for each failure case.
   const worker = join(dir, 'compose-double.mjs');
   await writeFile(worker, `
-    import { existsSync, writeFileSync } from 'node:fs';
+    import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
     import { dirname, join } from 'node:path';
     import { setTimeout as sleep } from 'node:timers/promises';
     const [episode, flag, output] = process.argv.slice(2);
     if (flag === '--render') {
       while (!existsSync(join(dirname(episode), 'release'))) await sleep(15);
-      writeFileSync(output, 'current video'); writeFileSync(output.replace(/\\.mp4$/, '.srt'), 'current cues');
+      copyFileSync(join(dirname(episode), 'source.mp4'), output); writeFileSync(output.replace(/\\.mp4$/, '.srt'), 'current cues');
       console.log('render finished');
     } else if (flag === '--frame') {
       if (process.argv.at(-2) !== '--at' || process.argv.at(-1) !== '0.4') process.exit(2);
@@ -36,24 +66,7 @@ test('local editor serves seekable media, serializes revisioned work, and links 
   `);
   const editor = await startEditor(episode, { composeScript: worker });
   t.after(() => editor.close());
-  const get = (route, opts) => fetch(editor.url + route, opts);
-  const send = (route, body, method = 'POST') => get(route, {
-    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
-  async function startJob(body) {
-    const response = await send('/api/jobs', body);
-    assert.equal(response.status, 202);
-    return '/api/jobs/' + (await response.json()).id;
-  }
-  async function finish(route) {
-    const deadline = Date.now() + 10000;
-    while (Date.now() < deadline) {
-      const job = await (await get(route)).json();
-      if (job.state !== 'running') return job;
-      await sleep(20);
-    }
-    assert.fail('worker failed to finish');
-  }
+  const { get, send, json, startJob, finish } = client(editor);
   const project = await (await get('/api/project')).json();
   assert.ok(project.revision);
   const peaks = await (await get('/api/waveform')).json();
@@ -61,6 +74,9 @@ test('local editor serves seekable media, serializes revisioned work, and links 
   assert.ok(peaks.some(value => value > 0));
   assert.deepEqual(await (await get('/api/waveform')).json(), peaks);
   assert.equal((await get('/')).status, 200);
+  const sharedCuts = await get('/edit-cuts.mjs');
+  assert.equal(sharedCuts.status, 200);
+  assert.match(sharedCuts.headers.get('content-type'), /javascript/);
   assert.equal((await get('/api/project', { headers: { Origin: 'https://other.example' } })).status, 403);
   const source = await get('/media/source', { headers: { Range: 'bytes=0-63' } });
   assert.equal(source.status, 206);
@@ -71,9 +87,13 @@ test('local editor serves seekable media, serializes revisioned work, and links 
   assert.equal((await send('/api/jobs', { action: 'check', revision: 'old' })).status, 409);
   const body = { revision: project.revision, action: 'render' };
   const route = await startJob(body);
-  assert.equal((await send('/api/jobs', body)).status, 409);
-  assert.equal((await send('/api/project', project, 'PUT')).status, 409);
-  assert.equal((await (await get('/api/jobs')).json()).latest.state, 'running');
+  const status = await json('/api/jobs');
+  assert.equal(status.latest.state, 'running');
+  assert.equal(status.latest.background, true);
+  assert.equal(status.preview, null);
+  assert.equal(route, '/api/jobs/' + status.latest.id);
+  assert.equal(await startJob(body), route);
+  assert.equal((await send('/api/project', project, 'PUT')).status, 200);
   await writeFile(join(dir, 'release'), '');
   const job = await finish(route);
   assert.equal(job.state, 'done', job.log);
@@ -81,7 +101,10 @@ test('local editor serves seekable media, serializes revisioned work, and links 
   assert.equal(restored.artifacts[0].url, job.url);
   assert.equal(restored.latest.id, job.id);
   assert.match(job.log, /render finished/);
-  assert.equal(await (await get(job.url)).text(), 'current video');
+  assert.equal(restored.preview.hasAudio, true);
+  assert.equal(restored.preview.duration, 1);
+  assert.equal(restored.preview.revision, project.revision);
+  assert.deepEqual(Buffer.from(await (await get(job.url)).arrayBuffer()), await readFile(media));
   assert.equal(await (await get(job.srtUrl)).text(), 'current cues');
   assert.equal((await get(route + '/episode.json')).status, 404);
   const frame = await finish(await startJob({ ...body, action: 'frame', at: 0.4 }));
@@ -94,11 +117,110 @@ test('local editor serves seekable media, serializes revisioned work, and links 
   const failed = await finish(await startJob({ ...body, action: 'check' }));
   assert.equal(failed.state, 'error');
   await rm(join(dir, 'release'));
-  const staleRoute = await startJob(body);
-  await writeFile(episode, JSON.stringify({ ...initial, title: 'external edit' }));
+  const reopened = await startEditor(episode, { composeScript: worker });
+  t.after(() => reopened.close());
+  const next = client(reopened);
+  assert.equal((await next.json('/api/jobs')).preview.id, job.id);
+  assert.equal((await next.get(job.url, { headers: { Range: 'bytes=0-15' } })).status, 206);
+
+  project.episode.title = '新一版';
+  const saved = await next.send('/api/project', project, 'PUT');
+  assert.equal(saved.status, 200);
+  const revised = await saved.json();
+  assert.notEqual(revised.revision, project.revision);
+  assert.equal((await next.json('/api/jobs')).preview, null);
+  assert.equal((await next.get(job.url, { method: 'HEAD' })).status, 200);
+  const staleRoute = await next.startJob({ action: 'render', revision: revised.revision });
+  await writeFile(episode, JSON.stringify({ ...revised.episode, title: 'external edit' }));
   await writeFile(join(dir, 'release'), '');
-  const stale = await finish(staleRoute);
+  const stale = await next.finish(staleRoute);
   assert.equal(stale.state, 'error');
   assert.equal(stale.url, undefined);
-  assert.notEqual((await (await get('/api/project')).json()).revision, body.revision);
+  assert.equal((await next.json('/api/jobs')).preview, null);
+});
+
+test('supplied movies require sound and the edited duration; the CLI immediately serves the copied movie', async t => {
+  const { dir, episode, initial, media } = await fixture(t);
+  const cues = [
+    { start: 0, end: 0.3, text: '前' },
+    { start: 0.3, end: 0.7, text: '剪掉', omitted: true },
+    { start: 0.7, end: 1, text: '后' },
+  ];
+  await writeFile(episode, JSON.stringify({ ...initial, subtitleCues: cues }));
+  const movie = join(dir, 'finished.mp4'), silent = join(dir, 'silent.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-i', media, '-t', '0.6', '-c:v', 'libx264', '-c:a', 'aac', movie]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-i', movie, '-an', '-c:v', 'copy', silent]);
+  await assert.rejects(() => startEditor(episode, { previewPath: silent }), /音轨/);
+  await assert.rejects(() => startEditor(episode, { previewPath: media }), /时长/);
+
+  const proc = spawn(process.execPath, [fileURLToPath(new URL('./editor-server.mjs', import.meta.url)), episode, '--port', '0', '--preview', movie],
+    { stdio: ['ignore', 'pipe', 'pipe'] });
+  const closed = once(proc, 'close');
+  t.after(async () => { if (proc.exitCode === null) proc.kill(); await closed; });
+  const url = await new Promise((resolve, reject) => {
+    let log = '';
+    proc.stdout.on('data', bytes => {
+      log += bytes;
+      const found = log.match(/http:\/\/127\.0\.0\.1:\d+/);
+      if (found) resolve(found[0]);
+    });
+    proc.stderr.on('data', bytes => { log += bytes; });
+    proc.once('error', reject);
+    proc.once('close', () => reject(new Error(log)));
+  });
+  const api = client({ url });
+  const { preview } = await api.json('/api/jobs');
+  assert.equal(preview.state, 'done');
+  assert.equal(preview.hasAudio, true);
+  assert.equal(preview.duration, 0.6);
+  const movieBytes = await readFile(movie);
+  await rm(movie);
+  assert.deepEqual(Buffer.from(await (await api.get(preview.url)).arrayBuffer()), movieBytes);
+  const srt = await (await api.get(preview.srtUrl)).text();
+  assert.match(srt, /00:00:00,300 --> 00:00:00,600\n后/);
+  assert.doesNotMatch(srt, /剪掉/);
+});
+
+test('successive saves while a preview is pending publish only the last revision with real picture, sound and captions', async t => {
+  const { dir, episode, initial } = await fixture(t);
+  const cues = [
+    { start: 0, end: 0.3, text: '前' },
+    { start: 0.3, end: 0.7, text: '中' },
+    { start: 0.7, end: 1, text: '后' },
+  ];
+  await writeFile(episode, JSON.stringify({ ...initial, videoPrecomposed: true, frameChrome: false,
+    audioComfort: false, sticker: false, avatar: false, subtitleCues: cues }));
+  const editor = await startEditor(episode);
+  t.after(() => editor.close());
+  const api = client(editor);
+  let draft = await api.json('/api/project');
+  const first = (await api.json('/api/jobs')).latest;
+  assert.equal(first.state, 'running');
+
+  draft.episode.title = '第一版';
+  let response = await api.send('/api/project', draft, 'PUT');
+  assert.equal(response.status, 200);
+  draft = await response.json();
+  const middle = (await api.json('/api/jobs')).latest;
+  assert.equal(middle.revision, draft.revision);
+  draft.subtitles[1].omitted = true;
+  response = await api.send('/api/project', draft, 'PUT');
+  assert.equal(response.status, 200);
+  const saved = await response.json();
+  assert.equal((await api.json('/api/jobs')).preview, null);
+  const route = await api.startJob({ action: 'render', revision: saved.revision });
+  const done = await api.finish(route);
+  assert.equal(done.state, 'done', done.log);
+  for (const id of [first.id, middle.id]) assert.equal((await api.json('/api/jobs/' + id)).state, 'error');
+  assert.equal(done.revision, saved.revision);
+  assert.equal(done.hasAudio, true);
+  assert.equal(done.duration, 0.6);
+  assert.equal((await api.json('/api/jobs')).preview.id, done.id);
+  const srt = await (await api.get(done.srtUrl)).text();
+  assert.match(srt, /00:00:00,300 --> 00:00:00,600\n后/);
+  assert.doesNotMatch(srt, /中/);
+  const downloaded = join(dir, 'download.mp4');
+  await writeFile(downloaded, Buffer.from(await (await api.get(done.url)).arrayBuffer()));
+  const pcm = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', downloaded, '-vn', '-ac', '1', '-ar', '48000', '-f', 's16le', '-']);
+  assert.ok(pcm.length >= 0.59 * 48000 * 2 && pcm.some(byte => byte !== 0));
 });

@@ -82,15 +82,17 @@ Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `-
 
 ### Open the visual editor
 
-When the user wants to adjust a cut, start the local editor and give them the printed address. Keep the server running while they edit. Use an existing episode directly, including landscape episodes:
+When the user wants to review or adjust a cut, open the episode with the finished MP4 from the same revision. Give the user the local address and keep the server running while they edit.
 
 ```bash
-node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json"
+node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" --preview "output/My episode/My episode.mp4"
 ```
 
-For new talking-head footage, add `--edit` to the scaffold command. Running it again with the same footage and output directory reopens the saved edit. The editor uses the source clock for splitting scenes and timing captions. **剪掉这段** marks a scene with `omitted: true`. The export cuts picture and sound together and shifts the SRT cues to the finished timeline. Edited captions live in `episode.subtitleCues`; removing that field restores the configured subtitle or transcript source.
+If you only have the episode, omit `--preview`. The editor reuses a matching local render or prepares one automatically. For a new talking-head project, add `--edit` to the scaffold command. Repeating it with the same source and output directory reopens the saved cut.
 
-Use **预览当前合成帧** to inspect a frame with its layout and captions. The workbench can also run QA, build the contact sheet, preview the mix and export a version to `editor-exports/` beside the episode JSON. After a hand edit, read the saved episode before making further changes. Use the Gate 3 render command for the normal publishing-folder output.
+The opening player shows the finished cut. Click **播放成片** to watch it with sound. Clicking a line in the transcript plays the original line. Users can correct, cut or restore a line in place. The editor saves changes and prepares a new cut automatically. A cut marks the cue `omitted: true` in `episode.subtitleCues`. A timeline cut marks the scene instead. Both use source time. Export joins the retained picture and audio and shifts the SRT timecodes. Read the saved episode before editing it again as an agent.
+
+Choose **下载视频** for the current MP4 or **更多 → 下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. Open **更多 → 时间线** for waveform splits, scene layouts, frame checks and mix previews. Use the Gate 3 render command for the normal publishing-folder output.
 
 ### Gate 1: Transcribe & Plan Storyboard
 

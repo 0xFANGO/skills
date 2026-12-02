@@ -3,23 +3,35 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <title>Fango Cut · 剪辑工作台</title>
     <link href="/editor.css" rel="stylesheet" />
     <script type="module" src="/editor.js"></script>
   </head>
-  <body>
+  <body data-view="script">
     <header class="masthead">
       <div class="brand"><i class="mark" aria-hidden="true"></i>Fango Cut</div>
       <div class="project">
         <span class="slash">/</span>
         <h1 id="projectName">剪辑工作台</h1>
       </div>
+      <button id="scriptMode" class="advanced-only" aria-pressed="true">返回逐句剪辑</button>
+      <details class="tools-menu" id="toolsMenu">
+        <summary>更多</summary>
+        <div>
+          <button id="timelineMode" aria-pressed="false">时间线</button>
+          <a id="downloadSubs" hidden download>下载字幕</a>
+        </div>
+      </details>
       <div class="actions">
         <span class="status" id="saveStatus" role="status">正在打开</span>
-        <button id="undo" class="icon" title="撤销 (⌘/Ctrl Z)" aria-label="撤销">↶</button>
+        <button id="undo" class="icon" title="撤销 (⌘/Ctrl Z)" aria-label="撤销">
+          ↶ <span class="undo-word">撤销</span>
+        </button>
         <button id="redo" class="icon" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做">↷</button>
-        <button id="save">保存工程</button><button class="accent" data-action="render">导出成片 ↗</button>
+        <button id="save" class="advanced-only">保存工程</button
+        ><button class="accent" data-action="render">生成成片</button
+        ><a class="accent" id="downloadVideo" download hidden>下载视频</a>
       </div>
     </header>
     <div id="notice" role="alert" hidden>
@@ -29,6 +41,13 @@
     </div>
     <main>
       <div class="workspace">
+        <section class="script-pane" aria-label="逐句剪辑">
+          <div class="script-heading">
+            <h2 id="scriptTitle">口播稿</h2>
+            <span id="scriptStats"></span>
+          </div>
+          <div id="sentenceList" class="sentence-list"></div>
+        </section>
         <aside class="library panel">
           <div class="panel-head">
             <h2>剪辑清单</h2>
@@ -42,10 +61,14 @@
           <div id="items" class="items"></div>
           <button id="addItem" class="add">＋ 添加镜头</button>
         </aside>
-        <section class="monitor panel" aria-label="原片监看">
+        <section class="monitor panel" aria-label="视频预览">
           <div class="panel-head">
-            <h2 id="monitorTitle"><i class="live-dot"></i>原片监看</h2>
-            <div class="monitor-tools">
+            <h2 id="monitorTitle"><i class="live-dot"></i>剪后预览</h2>
+            <div class="script-only preview-options">
+              <span class="source-type" id="sourceType">原片原声</span
+              ><button id="mediaSwitch" hidden>原片试剪</button>
+            </div>
+            <div class="monitor-tools advanced-only">
               <span id="format" class="mono muted"></span
               ><button id="frame" data-action="frame">预览当前合成帧</button>
             </div>
@@ -59,16 +82,20 @@
             </div>
             <img id="composition" alt="当前工程合成帧" hidden />
             <div id="frameInfo" hidden><span></span><button id="source">返回原片</button></div>
+            <button id="stagePlay" class="script-only" aria-label="在画面中播放" hidden>
+              <span aria-hidden="true">▶</span><b>播放成片</b>
+            </button>
             <span id="videoHint" class="video-hint" hidden></span>
           </div>
           <div class="transport">
-            <button class="icon" id="play" aria-label="播放" title="播放或暂停（空格）">▶</button>
+            <button class="script-only" id="restart">从头播放</button>
+            <button id="play" aria-label="播放" title="播放或暂停（空格）">▶ 播放</button>
             <span class="time"
               ><b id="now">00:00.00</b> <span>/</span> <span id="duration">00:00.00</span></span
             >
             <input type="range" id="seek" aria-label="原片播放位置" min="0" max="1" step="any" value="0" />
             <button id="cc" title="叠加字幕草稿" aria-pressed="true" aria-label="叠加字幕草稿">CC</button>
-            <button id="mute" class="icon" title="静音" aria-label="静音" aria-pressed="false">♪</button>
+            <button id="mute" title="静音" aria-label="静音" aria-pressed="false">声音开</button>
           </div>
         </section>
         <aside class="inspector panel">
@@ -104,14 +131,15 @@
         </div>
       </section>
       <section class="delivery panel">
-        <div class="panel-head">
+        <div class="panel-head advanced-only">
           <h2>质检与交付</h2>
           <span class="muted">使用已保存的工程</span>
         </div>
-        <div class="job-tools">
+        <div class="job-tools advanced-only">
           <button data-action="check">运行质检</button><button data-action="sheet">生成构图样张</button
-          ><button data-action="audio">混音试听</button><span id="jobStatus" role="status"></span>
+          ><button data-action="audio">混音试听</button>
         </div>
+        <div id="jobStatus" role="status"></div>
         <div id="results" aria-live="polite"></div>
         <details id="logPanel" hidden>
           <summary>任务日志</summary>

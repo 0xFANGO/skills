@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { renderEpisode } from './compose.mjs';
-import { keptRanges, retimeCues } from './edit-cuts.mjs';
+import { activeCutRanges, keptRanges, retimeCues } from './edit-cuts.mjs';
 
 const compose = fileURLToPath(new URL('./compose.mjs', import.meta.url));
 const ffmpeg = args => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
@@ -31,6 +31,16 @@ test('kept ranges union adjacent cuts, retain timeline gaps and snap to output f
   ]);
 });
 
+test('sentence and scene cuts are unioned on the frame grid and restored independently', () => {
+  const scenes = [{ mode: 'speaker', from: 1, to: 2, omitted: true }];
+  const cues = [{ start: 0.705, end: 1.601, omitted: true }];
+  assert.deepEqual(activeCutRanges(scenes, cues, 3, 30), [{ start: 0, end: 0.7 }, { start: 2, end: 3 }]);
+  cues[0].omitted = false;
+  assert.deepEqual(activeCutRanges(scenes, cues, 3, 30), [{ start: 0, end: 1 }, { start: 2, end: 3 }]);
+  scenes[0].omitted = false;
+  assert.equal(activeCutRanges(scenes, cues, 3, 30), null);
+});
+
 test('precomposed middle cut delivers matching picture frames, voice samples, preview and subtitles', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cut-preview-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -49,13 +59,13 @@ test('precomposed middle cut delivers matching picture frames, voice samples, pr
     audioComfort: false, audio: false, autoReframe: false, sticker: false, avatar: false,
     scenes: [
       { id: 'first', mode: 'speaker', from: 0, to: 0.94 },
-      { id: 'drop', mode: 'speaker', from: 0.94, to: 2.06, omitted: true },
+      { id: 'drop', mode: 'speaker', from: 0.94, to: 1.4, omitted: true },
       { id: 'last', mode: 'speaker', from: 2.06, to: 3 },
     ],
     subtitleCues: [
       { start: 0.1, end: 0.95, text: 'Before' },
-      { start: 1.1, end: 1.9, text: 'Removed' },
-      { start: 2.01, end: 2.8, text: 'After' },
+      { start: 1.28, end: 2.06, text: 'Removed', omitted: true },
+      { start: 2.06, end: 2.8, text: 'After' },
     ],
   }));
   const original = readFileSync(source);
@@ -85,6 +95,7 @@ test('precomposed middle cut delivers matching picture frames, voice samples, pr
     assert.ok(i < 9 ? r > 230 && g < 20 && b < 20 : b > 230 && r < 20 && g < 20, 'frame ' + i);
   }
   const frame = join(dir, 'peek.png');
+  assert.throws(() => execFileSync(process.execPath, [compose, manifest, '--frame', frame, '--at', '1.7'], { stdio: 'pipe' }), /已剪掉/);
   execFileSync(process.execPath, [compose, manifest, '--frame', frame, '--at', '2.3']);
   const pixels = file => ffmpeg(['-i', file, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']);
   const raw = pixels(frame);
@@ -127,7 +138,8 @@ test('dry voice audition keeps its final syllable after loudness normalization a
   const episode = join(dir, 'episode.json'), out = join(dir, 'mix.mp3');
   writeFileSync(episode, JSON.stringify({
     theme: 'framed-ip', video: 'voice.mp4', audio: false,
-    scenes: [{ from: 1.25, to: 2.375, mode: 'speaker', omitted: true }],
+    scenes: [{ from: 0, to: 6, mode: 'speaker' }],
+    subtitleCues: [{ start: 1.25, end: 2.375, text: 'Retake', omitted: true }],
   }));
   execFileSync(process.execPath, [compose, episode, '--audio-preview', out]);
   const pcm = ffmpeg(['-i', out, '-ac', '1', '-ar', '48000', '-f', 's16le', '-']);

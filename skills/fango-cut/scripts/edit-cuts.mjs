@@ -1,15 +1,24 @@
 // Scene boundaries stay on the source clock. Apply the same frame-aligned edit
 // list to the final video, mix and sidecar, after placing all timed overlays.
-export function keptRanges(scenes, duration, fps) {
+export function activeCutRanges(scenes, cues, duration, fps) {
+  if (!scenes.some(scene => scene.omitted === true) && !cues.some(cue => cue.omitted === true)) return null;
+  return keptRanges(scenes, duration, fps, cues);
+}
+
+export function keptRanges(scenes, duration, fps, cues = []) {
   if (!(duration > 0 && Number.isFinite(duration) && fps > 0 && Number.isFinite(fps))) {
     throw new Error('素材时长或帧率无效');
   }
   const frame = t => Math.min(duration, Math.max(0, Math.round(t * fps) / fps));
   const ranges = [];
   let cursor = 0;
-  for (const scene of scenes.filter(s => s.omitted === true).sort((a, b) => a.from - b.from)) {
+  const omitted = [
+    ...scenes.filter(scene => scene.omitted === true),
+    ...cues.filter(cue => cue.omitted === true).map(cue => ({ from: cue.start, to: cue.end })),
+  ];
+  for (const scene of omitted.sort((a, b) => a.from - b.from)) {
     if (!Number.isFinite(scene.from) || !Number.isFinite(scene.to) || scene.to <= scene.from) {
-      throw new Error('被剪镜头需要有效的起止时间');
+      throw new Error('剪除的片段需要有效的起止时间');
     }
     const from = frame(scene.from);
     const to = scene.to >= duration - 0.005 ? duration : frame(scene.to);

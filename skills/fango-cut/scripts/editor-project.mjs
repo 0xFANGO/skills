@@ -5,12 +5,13 @@ import {
   closeSync, existsSync, openSync, readFileSync, realpathSync, renameSync,
   statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { listTemplates } from '../themes/framed-ip/scenes.js';
 import { loadOrBuildSubtitles, loadTheme, resolveDefaultThemeId, resolveOrientation, resolveThemeLayout } from './compose.mjs';
-import { loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
+import { listSfxLayers, loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
+import { listImageLayers } from './image-layers.mjs';
 import { expandHome } from './config.mjs';
 import { openingFrameSpecs, openingFrameStamp } from './opening-qa.mjs';
 import { activeCutRanges } from './edit-cuts.mjs';
@@ -19,9 +20,9 @@ import { loadPreset, probeVideo } from './subtitles.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const templates = new Set(listTemplates());
-const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes']);
+const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes', 'hiddenImages', 'omittedSfx']);
 const sceneText = ['title', 'note', 'topText', 'bottomText', 'caption', 'badge', 'arcText', 'chars', 'handle', 'cta', 'subnote', 'pill'];
-const sceneFields = new Set([...sceneText, 'id', 'from', 'to', 'template', 'omitted']);
+const sceneFields = new Set([...sceneText, 'id', 'from', 'to', 'template', 'omitted', 'hiddenImages']);
 const cueFields = new Set(['start', 'end', 'text', 'omitted']);
 const lockedFields = (obj, editable) => Object.fromEntries(Object.entries(obj).filter(([key]) => !editable.has(key)));
 
@@ -61,8 +62,7 @@ function inspectVideo(dir, file) {
 }
 
 let lastAudio;
-function audioVersions(episode, dir, theme, orientation, duration) {
-  const { config } = resolveAudioConfig(episode, theme, orientation, { epDir: dir });
+function audioVersions(episode, dir, config, duration) {
   if (!config.enabled) return [];
   const { events } = planSceneSfxEvents(episode, config, { duration });
   const ids = [...new Set(events.map(event => event.id))];
@@ -108,7 +108,7 @@ function mediaVersions(episode, dir, themeDir, theme) {
   for (const scene of episode.scenes) {
     add(scene.clip?.src);
     // These are the file-backed image slots consumed by compose.resolveSceneAssets.
-    const images = [scene.image, scene.beforeImage, scene.afterImage, scene.preview?.image,
+    const images = [scene.image, scene.avatar, scene.beforeImage, scene.afterImage, scene.preview?.image,
       scene.preview?.afterImage, scene.slip?.sticker,
       ...(Array.isArray(scene.images) ? scene.images : []),
       ...(Array.isArray(scene.items) ? scene.items.map(item => item?.image) : [])];
@@ -119,6 +119,41 @@ function mediaVersions(episode, dir, themeDir, theme) {
     }
   }
   return Array.from(files, fileVersion);
+}
+
+const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg']);
+
+function projectImages(episode, theme, themeDir, duration) {
+  const defaults = {};
+  for (const slot of ['sticker', 'avatar']) {
+    if (theme.assets?.[slot]) {
+      const path = join(themeDir, theme.assets[slot]);
+      if (existsSync(path)) defaults[slot] = path;
+    }
+  }
+  return listImageLayers(episode, defaults, duration);
+}
+
+function thumbnail(source, dir) {
+  if (/^https?:\/\//i.test(source) || /^data:image\/(png|jpeg|webp|gif|avif);base64,/i.test(source)) {
+    return { url: source };
+  }
+  if (source.startsWith('data:')) return {};
+  const path = source.startsWith('file:') ? fileURLToPath(source) : resolve(dir, expandHome(source));
+  if (!imageExtensions.has(extname(path).toLowerCase())) return {};
+  return { path, url: '/media/image/' + hash(path) };
+}
+
+// Only serve files referenced by the current project. The URL carries no filesystem path.
+export function resolveProjectImage(episodePath, url) {
+  const episode = readEpisode(episodePath);
+  const orientation = resolveOrientation(episode) || 'portrait';
+  const { theme, themeDir } = loadTheme(resolveDefaultThemeId(episode, orientation));
+  for (const { source } of projectImages(episode, theme, themeDir, episode.duration)) {
+    const image = thumbnail(source, dirname(episodePath));
+    if (image.path && image.url === url) return image.path;
+  }
+  throw failure('这个工程没有这张图片。', 404);
 }
 
 function snapshot(path) {
@@ -133,12 +168,18 @@ function snapshot(path) {
   const fps = episode.fps || video?.fps || resolveThemeLayout(theme, orientation).canvas.fps;
   const duration = episode.duration || video?.duration || Math.max(...episode.scenes.map(sc => sc.to));
   if (!Number.isFinite(duration) || duration <= 0) throw failure('无法确定工程时长。');
+  const { config } = resolveAudioConfig(episode, theme, orientation, { epDir: dir });
+  const imageLayers = projectImages(episode, theme, themeDir, duration).map(({ source, ...layer }) => ({
+    ...layer, thumbnailUrl: thumbnail(source, dir).url,
+    filename: /^(data:|https?:)/i.test(source) ? undefined : basename(source),
+  }));
+  const sfxLayers = listSfxLayers(episode, config, { duration });
   const revision = hash(JSON.stringify([
     episode, subtitles, video?.signature, theme, themeCss, scenesJs, preset,
-    mediaVersions(episode, dir, themeDir, theme), audioVersions(episode, dir, theme, orientation, duration),
+    mediaVersions(episode, dir, themeDir, theme), audioVersions(episode, dir, config, duration),
   ]));
   const projectName = episode.title || basename(basename(dir) === '_work' ? dirname(dir) : dir);
-  return { episode, revision, duration, subtitles, projectName, fps, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
+  return { episode, revision, duration, subtitles, projectName, fps, imageLayers, sfxLayers, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
 }
 
 // Expose cues only once. Browser undo snapshots remain usable after the first
@@ -211,7 +252,13 @@ function checkSubtitles(cues, previousCues, duration, fps) {
   }
 }
 
-function editedEpisode(current, draft, previousScenes) {
+function checkLayerSelection(selection, previous, available) {
+  if (selection === undefined || equal(selection, previous)) return;
+  const allowed = new Set([...available, ...(Array.isArray(previous) ? previous : [])]);
+  if (selection.some(key => !allowed.has(key))) throw failure('所选元素不属于此工程。');
+}
+
+function editedEpisode(current, draft, previousScenes, dir) {
   if (!record(draft) || !record(draft.episode) || !Array.isArray(draft.subtitles)) throw failure('保存请求缺少工程或字幕。', 400);
   if (draft.revision !== current.revision) throw failure('工程已在其他窗口或磁盘上更新。请重新载入后再编辑。', 409);
   const ep = structuredClone(draft.episode);
@@ -223,6 +270,31 @@ function editedEpisode(current, draft, previousScenes) {
     if (ep[key] !== undefined && !equal(ep[key], old[key]) && typeof ep[key] !== 'string') throw failure(`${key} 需要文本。`);
   }
   if (!equal(ep.scenes, old.scenes)) checkScenes(ep.scenes, old.scenes, current.duration, current.fps, previousScenes);
+  // Validate against the proposed scene layout too, so a split, undo or template
+  // change can be saved together with its layer selections.
+  const masksChanged = !equal(ep.hiddenImages, old.hiddenImages) ||
+    !equal(ep.omittedSfx, old.omittedSfx) || ep.scenes.some((scene, i) =>
+      !equal(scene.hiddenImages, old.scenes[i]?.hiddenImages));
+  if (masksChanged) {
+    for (const selection of [ep.hiddenImages, ep.omittedSfx, ...ep.scenes.map(scene => scene.hiddenImages)]) {
+      if (selection !== undefined && (!Array.isArray(selection) || selection.some(key => typeof key !== 'string') ||
+          new Set(selection).size !== selection.length)) throw failure('移除的元素需要有效且唯一的标识。');
+    }
+    const orientation = resolveOrientation(ep) || 'portrait';
+    const { theme, themeDir } = loadTheme(resolveDefaultThemeId(ep, orientation));
+    const layers = projectImages(ep, theme, themeDir, current.duration);
+    const slots = i => layers.filter(layer => layer.sceneIndex === i).map(layer => layer.slot);
+    checkLayerSelection(ep.hiddenImages, old.hiddenImages, slots(-1));
+    for (const [i, scene] of ep.scenes.entries()) {
+      const original = scene.id ? old.scenes.find(sc => sc.id === scene.id) : old.scenes[i];
+      checkLayerSelection(scene.hiddenImages, original?.hiddenImages, slots(i));
+    }
+    if (!equal(ep.omittedSfx, old.omittedSfx)) {
+      const { config } = resolveAudioConfig(ep, theme, orientation, { epDir: dir });
+      const effects = listSfxLayers(ep, config, { duration: current.duration });
+      checkLayerSelection(ep.omittedSfx, old.omittedSfx, effects.map(effect => effect.key));
+    }
+  }
   if (ep.title !== old.title && ep.scenes[0]?.opening?.titlePlate) {
     const plate = ep.scenes[0].opening.titlePlate;
     const numbered = /^(EP\d+)\s*[·:：|｜—-]\s*(.+)$/iu.exec(ep.title?.trim() || '');
@@ -256,7 +328,7 @@ export async function saveProject(episodePath, draft) {
   try {
     const current = snapshot(path);
     const history = savedHistory?.path === path && savedHistory.revision === current.revision ? savedHistory.scenes : [];
-    const episode = editedEpisode(current, draft, history.flat());
+    const episode = editedEpisode(current, draft, history.flat(), dirname(path));
     if (equal(episode, current.episode)) return editorView(current);
     writeFileSync(tmp, JSON.stringify(episode, null, 2) + '\n', { flag: 'wx', mode: statSync(target).mode & 0o777 });
     // Recheck after staging, including external subtitle edits made by another tool.

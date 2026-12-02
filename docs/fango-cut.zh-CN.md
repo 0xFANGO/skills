@@ -87,7 +87,7 @@ npx --prefix .agents/skills/fango-cut playwright-chromium install chromium
 
 ### 在浏览器里试剪
 
-![成片播放器旁是口播稿，每句话都可以试听、改字或剪掉](../assets/fango-cut/editor.webp)
+![播放器、可选的图片与字幕，以及下方的三条元素轨道](../assets/fango-cut/editor.webp)
 
 ```sh
 SKILL=.agents/skills/fango-cut
@@ -96,7 +96,9 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "我的口播" --ed
 
 打开终端打印的本机地址，点「播放成片」就能看视频、听声音。新工程会自动生成第一版成片。
 
-点口播稿里的句子，就能听这一句。点「改字」校对字幕，遇到口误就点「剪掉」。这句话会被划掉，点「恢复」可以放回来。修改会自动保存，成片也会随之更新。
+在「片中元素」里点图片缩略图、字幕或音效，可以定位到它出现的位置。点「移除」拿掉这一处配图或音效，点「改字」校对字幕。修改会自动保存，新成片准备好后会接替上一版。需要改回时，点「恢复」或「撤销」。
+
+要剪掉口误，打开「逐句剪辑」，点一句试听，再点「剪掉」。工程需要保留原片和分层素材。只有压制好的 MP4 时，画面里的图片和声音已经合在片中，字幕修改可单独导出为 SRT。
 
 点「下载视频」保存 MP4。对应的 SRT 字幕在「更多 → 下载字幕」里，这两个文件也保存在 `episode.json` 旁的 `editor-exports/` 目录中。
 

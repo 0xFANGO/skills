@@ -140,6 +140,8 @@ function finishInput() {
 }
 // The same frame-aligned ranges drive the browser clock and the export.
 let kept = [];
+let cutMap = '';
+let renderedCutMap = null;
 let outputDuration = 0;
 let audition = null;
 let editRow = null;
@@ -162,6 +164,7 @@ function currentRender() {
 }
 function setMedia(artifact = null) {
   const url = artifact?.url || project.videoUrl;
+  if (artifact?.id !== rendered?.id) renderedCutMap = artifact ? cutMap : null;
   rendered = artifact;
   if (video.getAttribute('src') !== url) {
     video.pause();
@@ -179,7 +182,12 @@ function previewState() {
   if (!doc) return;
   const artifact = currentRender();
   const useRender = scriptView() && artifact && !preferSource && !audition && (rendered || video.paused);
-  setMedia(audition ? audition.artifact : useRender ? artifact : null);
+  // Keep the reviewed picture while its replacement is being composed.
+  // A changed cut alters source-to-output time. Use the local cut instead
+  // of seeking the superseded movie with the new cut's clock.
+  const previous =
+    scriptView() && !artifact && !preferSource && !audition && renderedCutMap === cutMap ? rendered : null;
+  setMedia(audition ? audition.artifact : useRender ? artifact : previous);
   const current = backgroundRender?.revision === project.revision ? backgroundRender : null;
   const working = current?.state === 'running' || job?.action === 'render';
   const failed = current?.state === 'error';
@@ -191,10 +199,15 @@ function previewState() {
           ? '单句试听'
           : '原片试剪'
       : '原片监看';
+  const outdated = rendered && (!artifact || rendered.revision !== project.revision);
+  $('previewStatus').hidden = !outdated;
+  $('previewStatus').textContent = failed ? '更新失败 · 显示上一版' : '正在更新 · 显示上一版';
   $('sourceType').textContent = rendered
-    ? rendered.hasAudio === false
-      ? '无音轨'
-      : '成片声音'
+    ? outdated
+      ? '上一版成片'
+      : rendered.hasAudio === false
+        ? '无音轨'
+        : '成片声音'
     : audition
       ? '原片原声'
       : working
@@ -217,8 +230,9 @@ function previewState() {
   }
   const generate = document.querySelector('[data-action="render"]');
   generate.hidden = !!artifact;
-  generate.textContent = working ? '正在生成…' : failed ? '重新生成成片' : '生成成片';
-  generate.disabled = !!working || saving || !!job || conflict;
+  generate.textContent =
+    working || (outdated && !failed) ? '正在更新成片…' : failed ? '重新生成成片' : '生成成片';
+  generate.disabled = !!working || !!(outdated && !failed) || saving || !!job || conflict;
   $('restart').disabled = $('play').disabled = !video.getAttribute('src');
   $('seek').setAttribute('aria-label', scriptView() && !audition ? '剪后播放位置' : '原片播放位置');
   mediaState();
@@ -275,6 +289,7 @@ $('timelineMode').onclick = () => setView('timeline');
 
 function refreshRanges() {
   kept = keptRanges(scenes(), project.duration, project.fps, doc.subtitles);
+  cutMap = JSON.stringify(kept);
   outputDuration = kept.reduce((total, range) => total + range.end - range.start, 0);
 }
 
@@ -363,6 +378,7 @@ function openTextEditor(row, item, kind) {
     row.classList.remove('editing');
     textButton.textContent = label(item, kind);
     editButton.onclick = () => openTextEditor(row, item, kind);
+    if (row.closest('#layerList')) renderLayers();
     updateTime(false);
     controls();
     renderResults();
@@ -414,8 +430,316 @@ async function listenTo(item, index, kind) {
   markSentence();
 }
 
+const layerNames = { image: '图片', subtitle: '字幕', sfx: '音效' };
+let layerFilter = 'all';
+let layerKey = null;
+let layerRows = [];
+let layers = [];
+
+function setPanel(panel) {
+  editRow?.finish();
+  document.body.dataset.panel = panel;
+  $('elementsPane').hidden = panel !== 'layers';
+  $('transcriptPane').hidden = panel !== 'transcript';
+  $('layerTimeline').hidden = panel !== 'layers';
+  $('layerMode').setAttribute('aria-pressed', String(panel === 'layers'));
+  $('transcriptMode').setAttribute('aria-pressed', String(panel === 'transcript'));
+  if (doc) paint();
+}
+$('layerMode').onclick = () => setPanel('layers');
+$('transcriptMode').onclick = () => setPanel('transcript');
+
+function projectLayers() {
+  const images = (project.imageLayers || []).flatMap((image) => {
+    const owner = image.sceneIndex === -1 ? doc.episode : scenes()[image.sceneIndex];
+    if (!owner) return [];
+    return [
+      {
+        id: 'image:' + image.sceneIndex + ':' + image.slot,
+        kind: 'image',
+        title: image.filename || image.label,
+        roleLabel: image.label,
+        from: image.start,
+        to: image.end,
+        thumb: image.thumbnailUrl,
+        owner,
+        field: 'hiddenImages',
+        key: image.slot,
+        removed: owner.hiddenImages?.includes(image.slot),
+      },
+    ];
+  });
+  const effects = (project.sfxLayers || []).map((sound) => ({
+    id: 'sfx:' + sound.key,
+    kind: 'sfx',
+    title: sound.label,
+    from: sound.from,
+    to: sound.to,
+    owner: doc.episode,
+    field: 'omittedSfx',
+    key: sound.key,
+    removed: doc.episode.omittedSfx?.includes(sound.key),
+  }));
+  const captions = doc.subtitles.map((cue, i) => ({
+    id: 'subtitle:' + i,
+    kind: 'subtitle',
+    title: cue.text,
+    from: cue.start,
+    to: cue.end,
+    cue,
+  }));
+  return [...images, ...effects, ...captions].sort((a, b) => a.from - b.from);
+}
+
+function layerTime(layer) {
+  const from = sourceToOutput(layer.from),
+    to = sourceToOutput(layer.to);
+  return clock(from) + (to - from >= 1 / project.fps ? ' – ' + clock(to) : '');
+}
+
+function locateLayer(layer, reveal = false) {
+  video.pause();
+  audition = null;
+  preferSource = false;
+  previewState();
+  layerKey = layer.id;
+  // Pick a retained frame when an element extends across a cut.
+  const visible = kept.find((range) => range.end > layer.from && range.start < layer.to);
+  const from = visible ? Math.max(layer.from, visible.start) : layer.from;
+  const to = visible ? Math.min(layer.to, visible.end) : layer.to;
+  // Image entrances often start transparent; land where the image can be inspected.
+  const inside = layer.kind === 'image' ? Math.min(0.6, (to - from) / 2) : 0;
+  const target = visible && pos >= from + inside && pos < to ? pos : from + inside;
+  seek(target, { sync: false });
+  if (reveal) {
+    if (layerFilter !== 'all' && layerFilter !== layer.kind) layerFilter = layer.kind;
+    renderLayerList();
+    const selectedRow = layerRows.find((entry) => entry.layer.id === layer.id)?.row;
+    if (selectedRow) {
+      const list = $('layerList');
+      list.scrollTop += selectedRow.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      selectedRow.querySelector('.locate-layer').focus({ preventScroll: true });
+    }
+  }
+  updateLayerTime();
+}
+
+async function auditionEffect(layer) {
+  if (!video.paused && audition?.layerId === layer.id) {
+    video.pause();
+    return;
+  }
+  const artifact = currentRender();
+  locateLayer(layer);
+  if (!artifact || !artifact.hasAudio) {
+    notice(artifact ? '这版成片没有音轨。' : '成片生成后可以试听此处。');
+    return;
+  }
+  // Audition the mix at the event, including its attack and short decay.
+  const from = Math.max(0, layer.from - 0.08);
+  const to = Math.min(project.duration, Math.max(layer.from + 0.25, layer.to) + 0.12);
+  if (sourceToOutput(to) <= sourceToOutput(from)) return;
+  audition = { index: -1, layerId: layer.id, start: from, end: to, artifact };
+  setMedia(artifact);
+  seek(from, { sync: false });
+  try {
+    await video.play();
+  } catch (error) {
+    audition = null;
+    if (error.name !== 'AbortError') notice(error.message);
+  }
+}
+
+function toggleLayer(layer) {
+  if (saving || job || conflict) return;
+  locateLayer(layer);
+  change(() => {
+    const values = layer.owner[layer.field] || [];
+    const next = values.includes(layer.key)
+      ? values.filter((key) => key !== layer.key)
+      : [...values, layer.key];
+    if (next.length) layer.owner[layer.field] = next;
+    else delete layer.owner[layer.field];
+  });
+}
+
+function renderLayerList() {
+  const filters = document.createDocumentFragment();
+  for (const [kind, name] of Object.entries({ all: '全部', ...layerNames })) {
+    const button = action(name, () => {
+      layerFilter = kind;
+      renderLayerList();
+      updateLayerTime();
+    });
+    button.dataset.kind = kind;
+    button.setAttribute('aria-pressed', String(kind === layerFilter));
+    if (kind !== 'all') button.append(el('span', '', layers.filter((layer) => layer.kind === kind).length));
+    filters.append(button);
+  }
+  $('layerFilters').replaceChildren(filters);
+  const fragment = document.createDocumentFragment();
+  layerRows = [];
+  for (const layer of layers) {
+    if (layerFilter !== 'all' && layer.kind !== layerFilter) continue;
+    const row = el('article', 'element-row');
+    row.dataset.kind = layer.kind;
+    row.dataset.layer = layer.id;
+    row.classList.toggle('removed', !!layer.removed);
+    const auditionable =
+      layer.kind === 'sfx' && !layer.removed && sourceToOutput(layer.to) > sourceToOutput(layer.from);
+    const locate = action(
+      '',
+      () => (auditionable ? auditionEffect(layer) : locateLayer(layer)),
+      'locate-layer'
+    );
+    locate.setAttribute('aria-label', '定位' + layerNames[layer.kind] + '：' + layer.title);
+    if (auditionable) {
+      locate.title = '试听此处成片';
+      locate.setAttribute('aria-label', '试听此处音效：' + layer.title);
+    }
+    if (layer.thumb) {
+      const image = el('img', 'layer-thumb');
+      image.src = layer.thumb;
+      image.alt = '';
+      image.loading = 'lazy';
+      locate.append(image);
+    } else {
+      const icon = el(
+        'span',
+        'layer-icon',
+        { image: '▧', subtitle: 'Tt', sfx: auditionable ? '▶' : '♪' }[layer.kind]
+      );
+      icon.setAttribute('aria-hidden', 'true');
+      locate.append(icon);
+    }
+    const body = el('div', 'element-body');
+    const meta = el('div', 'element-meta');
+    meta.append(
+      el('span', '', layer.roleLabel || layerNames[layer.kind]),
+      el('time', '', layerTime(layer))
+    );
+    if (layer.removed) meta.append(el('span', 'element-state', '已移除'));
+    else if (layer.kind === 'subtitle' && doc.episode.videoPrecomposed)
+      meta.append(el('span', 'element-state', '仅改字幕文件'));
+    else if (layer.to > layer.from && sourceToOutput(layer.to) === sourceToOutput(layer.from))
+      meta.append(el('span', 'element-state', '片段已剪'));
+    const title = action(layer.title, () => locateLayer(layer), 'sentence-text');
+    body.append(meta, title);
+    let edit;
+    if (layer.kind === 'subtitle') {
+      edit = action(
+        '改字',
+        () => {
+          locateLayer(layer);
+          openTextEditor(row, layer.cue, 'subtitles');
+        },
+        'edit-word'
+      );
+      edit.title = '修改字幕文字';
+    } else {
+      edit = action(layer.removed ? '恢复' : '移除', () => toggleLayer(layer), 'remove-layer');
+      edit.title =
+        (layer.removed ? '恢复' : '从成片移除') + '这' + (layer.kind === 'image' ? '张图片' : '条音效');
+    }
+    edit.disabled = saving || !!job || conflict;
+    row.append(locate, body, edit);
+    fragment.append(row);
+    layerRows.push({ layer, row });
+  }
+  $('layerList').replaceChildren(fragment);
+  $('layerEmpty').hidden = !!layerRows.length;
+  $('layerEmpty').textContent =
+    layerFilter === 'all'
+      ? '工程里还没有可编辑元素'
+      : '这条片子没有单独的' + layerNames[layerFilter] + '元素';
+}
+
+function renderLayerTracks() {
+  const tracks = document.createDocumentFragment();
+  const duration = outputDuration || 1;
+  for (const [kind, name] of Object.entries(layerNames)) {
+    const label = action(
+      name,
+      () => {
+        layerFilter = kind;
+        renderLayerList();
+        updateLayerTime();
+      },
+      'layer-lane-name'
+    );
+    label.dataset.kind = kind;
+    const track = el('div', 'layer-lane');
+    track.dataset.kind = kind;
+    const levels = [];
+    for (const layer of layers.filter((entry) => entry.kind === kind)) {
+      const from = sourceToOutput(layer.from),
+        to = sourceToOutput(layer.to);
+      if (layer.to > layer.from && to === from) continue;
+      let level = levels.findIndex((end) => end <= from);
+      if (level === -1) level = levels.length;
+      levels[level] = Math.max(to, from + 0.001);
+      const bar = action(layer.title, () => locateLayer(layer, true), 'layer-clip');
+      bar.dataset.layer = layer.id;
+      bar.title = name + ' · ' + layer.title + ' · ' + layerTime(layer);
+      bar.setAttribute('aria-label', bar.title);
+      bar.classList.toggle('removed', !!layer.removed);
+      bar.style.left = Math.min(99.65, (from / duration) * 100) + '%';
+      bar.style.width = Math.min(100, ((to - from) / duration) * 100) + '%';
+      bar.style.top = level * 20 + 3 + 'px';
+      track.append(bar);
+    }
+    track.style.height = Math.max(1, levels.length) * 20 + 6 + 'px';
+    track.onclick = (event) => {
+      if (event.target !== track) return;
+      const rect = track.getBoundingClientRect();
+      video.pause();
+      seek(outputToSource(((event.clientX - rect.left) / rect.width) * duration));
+    };
+    tracks.append(label, track);
+  }
+  $('layerTracks').replaceChildren(tracks);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => el('span', '', clock(duration * f)));
+  $('layerRuler').replaceChildren(...ticks);
+}
+
+function updateLayerTime() {
+  if (!doc || !scriptView() || document.body.dataset.panel !== 'layers') return;
+  $('layerTimelineClock').textContent = clock(sourceToOutput(pos)) + ' / ' + clock(outputDuration);
+  $('layerTracks').style.setProperty(
+    '--playhead',
+    (outputDuration ? (sourceToOutput(pos) / outputDuration) * 100 : 0) + '%'
+  );
+  for (const { layer, row } of layerRows) {
+    row.classList.toggle('selected', layer.id === layerKey);
+    if (layer.kind === 'sfx' && !layer.removed) {
+      const icon = row.querySelector('.layer-icon');
+      if (icon && row.querySelector('.locate-layer').title) {
+        const listening = !video.paused && audition?.layerId === layer.id;
+        const glyph = listening ? 'Ⅱ' : '▶';
+        if (icon.textContent !== glyph) icon.textContent = glyph;
+      }
+    }
+    row.classList.toggle('at-playhead', !layer.removed && pos >= layer.from && pos < layer.to);
+  }
+  const active = $('layerTracks').querySelector('.selected');
+  if (active?.dataset.layer !== layerKey) {
+    active?.classList.remove('selected');
+    if (layerKey)
+      $('layerTracks')
+        .querySelector('[data-layer="' + CSS.escape(layerKey) + '"]')
+        ?.classList.add('selected');
+  }
+}
+
+function renderLayers() {
+  if (editRow || document.body.dataset.panel !== 'layers') return;
+  layers = projectLayers();
+  renderLayerList();
+  renderLayerTracks();
+}
+
 function renderScript() {
-  if (!scriptView() || editRow) return;
+  if (!scriptView() || editRow || document.body.dataset.panel !== 'transcript') return;
   const kind = scriptKind(),
     items = list(kind),
     fragment = document.createDocumentFragment();
@@ -475,7 +799,7 @@ function renderScript() {
 }
 let activeRow = null;
 function markSentence() {
-  if (!doc || !scriptView()) return;
+  if (!doc || !scriptView() || document.body.dataset.panel !== 'transcript') return;
   const index = audition && !video.paused ? audition.index : atIndex(scriptKind());
   const row = index < 0 ? null : $('sentenceList').children[index];
   if (activeRow !== row) {
@@ -579,6 +903,7 @@ function updateTime(sync = true) {
   $('seek').max = total;
   $('seek').value = clockTime;
   markSentence();
+  updateLayerTime();
   $('playhead').style.left = (100 * pos) / project.duration + '%';
   const subIndex = atIndex('subtitles');
   const caption = $('caption');
@@ -1182,7 +1507,8 @@ function paint(resetInputs = true) {
     renderItems();
     renderFields();
     renderTracks();
-  } else renderScript();
+  } else if (document.body.dataset.panel === 'layers') renderLayers();
+  else renderScript();
   updateTime(false);
   controls();
   renderResults();

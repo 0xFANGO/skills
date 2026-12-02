@@ -10,6 +10,7 @@ import {
   resolveAudioConfig,
   resolveBgmSelection,
   planSceneSfxEvents,
+  listSfxLayers,
   validateEpisodeAudio,
   renderEpisodeAudioMix,
   measureAudioLoudness,
@@ -725,4 +726,80 @@ test('broadcast-chime SFX pack schedules ding-metric on 1-2-3 enumerations and U
     'immediate enum item at scene start should suppress redundant velvet whoosh');
   assert.ok(!plan.events.some(e => e.sceneId === 'S04' && e.id === 'transition/soft-whoosh-short'),
     'immediate clipAnnotation at scene start should suppress redundant splitStage whoosh');
+});
+
+
+test('a removed sound stays out of the mix without promoting a different automatic cue', () => {
+  const episode = { scenes: [0, 3, 6, 9].map((from, i) => ({
+    id: 'S' + i, from, to: from + 3, mode: 'speaker', template: 'cornerNote',
+  })) };
+  const { config } = resolveAudioConfig(episode, { id: 'framed-ip' });
+  const original = planSceneSfxEvents(episode, config, { duration: 12 }).events;
+  assert.equal(original.length, 2);
+  episode.omittedSfx = [original[0].key];
+  assert.deepEqual(planSceneSfxEvents(episode, config, { duration: 12 }).events, original.slice(1));
+  episode.scenes[0].from += 0.2;
+  assert.deepEqual(planSceneSfxEvents(episode, config, { duration: 12 }).events, original.slice(1));
+});
+
+test('removing one use of a sound preserves the other use, speech and music in the exported AAC', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-single-sfx-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const libraryDir = createTempAudioLibrary(dir);
+  const source = join(dir, 'voice.mp4');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=64x64:r=20:d=4',
+    '-f', 'lavfi', '-i', 'sine=frequency=300:sample_rate=48000:duration=4',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source]);
+  const episode = {
+    video: 'voice.mp4', videoPrecomposed: true, duration: 4, fps: 20, theme: 'framed-ip',
+    audio: { libraryDir, bgm: 'upbeat-groove/rhodes-workbench-96bpm', bgmEnterAt: 0, bgmFadeInSec: 0, bgmFadeOutSec: 0 },
+    scenes: [
+      { id: 'intro', from: 0, to: 1, mode: 'speaker' },
+      { id: 'note', from: 1, to: 4, mode: 'speaker', template: 'cornerNote',
+        sfxEvents: [{ id: 'marker-highlight', at: 2.08 }] },
+    ],
+  };
+  const { config } = resolveAudioConfig(episode, loadTheme('framed-ip').theme);
+  const layers = () => listSfxLayers(episode, config, { duration: 4 });
+  const [automatic, authored] = layers();
+  assert.equal(automatic.from, 1.08);
+  assert.equal(authored.from, 2.08);
+  assert.ok(Math.abs(authored.to - authored.from - 0.14) < 0.001);
+  assert.notEqual(automatic.key, authored.key);
+
+  const episodePath = join(dir, 'episode.json');
+  async function render(name) {
+    writeFileSync(episodePath, JSON.stringify(episode));
+    const outPath = join(dir, name + '.mp4');
+    await renderEpisode(episodePath, outPath, { skipCheck: true });
+    const bytes = execFileSync('ffmpeg', ['-v', 'error', '-i', outPath, '-map', '0:a:0',
+      '-f', 'f32le', '-ac', '1', '-ar', '16000', '-']);
+    return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+  }
+  // A short Fourier projection isolates each fixture tone in the final soundtrack.
+  function level(samples, from, frequency) {
+    const length = 1600, offset = Math.round(from * 16000);
+    let real = 0, imaginary = 0;
+    for (let n = 0; n < length; n++) {
+      const angle = 2 * Math.PI * frequency * n / 16000;
+      real += samples[offset + n] * Math.cos(angle);
+      imaginary += samples[offset + n] * Math.sin(angle);
+    }
+    return 2 * Math.hypot(real, imaginary) / length;
+  }
+  const original = await render('original');
+  episode.omittedSfx = [automatic.key];
+  assert.deepEqual(layers(), [{ ...automatic, removed: true }, authored]);
+  const edited = await render('edited');
+  assert.ok(level(original, 1.11, 580) > level(edited, 1.11, 580) * 8, 'selected 580 Hz sound removed');
+  assert.ok(level(edited, 2.11, 580) > 0.003, 'second use of the same sound retained');
+  assert.ok(level(edited, 1.11, 300) > 0.01, 'voice retained');
+  assert.ok(level(edited, 1.11, 220) > 0.003, 'music retained');
+  delete episode.omittedSfx;
+  assert.deepEqual(layers(), [automatic, authored]);
+  const restored = await render('restored');
+  const before = level(original, 1.11, 580), after = level(edited, 1.11, 580);
+  const restoredLevel = level(restored, 1.11, 580);
+  assert.ok(Math.abs(restoredLevel - before) < before * 0.02, 'restored cue matches the original level');
+  t.diagnostic(`580 Hz amplitude: selected ${before.toFixed(4)} → ${after.toFixed(4)} → ${restoredLevel.toFixed(4)}; other use ${level(edited, 2.11, 580).toFixed(4)}`);
 });

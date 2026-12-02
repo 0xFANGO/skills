@@ -90,7 +90,9 @@ node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" -
 
 If you only have the episode, omit `--preview`. The editor reuses a matching local render or prepares one automatically. For a new talking-head project, add `--edit` to the scaffold command. Repeating it with the same source and output directory reopens the saved cut.
 
-The opening player shows the finished cut. Click **播放成片** to watch it with sound. Click a line in the transcript to hear it. Users can correct, cut or restore a line in place. The editor saves changes and prepares a new cut automatically. A cut marks the cue `omitted: true` in `episode.subtitleCues`. A timeline cut marks the scene instead. Both use source time. Export joins the retained picture and audio and shifts the SRT timecodes. Read the saved episode before editing it again as an agent.
+Hand off the editable episode with its source footage, image references, separate sound effects and subtitle cues alongside the corresponding finished MP4. Open that episode with `--preview` so the user can play the cut with sound and change its elements. Opening a flattened MP4 as source cannot recover artwork, captions or sounds baked into it.
+
+**片中元素** lists the project's images, captions and sound effects with their positions. Choose an element in the list or on the tracks, then **移除**, **恢复**, or **改字**. Removing an image or sound changes only that occurrence. The editor autosaves and switches to the new preview when the render completes. **逐句剪辑** remains available to audition and cut lines. A sentence cut marks `episode.subtitleCues[].omitted`, and a scene cut marks the scene. Both use source time. Read the saved episode before making a further agent edit.
 
 Choose **下载视频** for the current MP4 or **更多 → 下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. Open **更多 → 时间线** for waveform splits, scene layouts, frame checks and mix previews. Use the Gate 3 render command for the normal publishing-folder output.
 

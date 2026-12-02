@@ -10,7 +10,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -286,7 +286,7 @@ function asTimes(val) {
   return [];
 }
 
-export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
+function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
   const errors = [];
   const scenes = Array.isArray(episode?.scenes) ? episode.scenes : [];
   if (!audioCfg?.enabled || audioCfg.sfxDensity === 'off' || audioCfg.sfxPack === 'off') {
@@ -295,14 +295,21 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
 
   const maxT = duration ?? Math.max(0, ...scenes.map(s => Number(s?.to || 0)));
   const rawEvents = [];
+  const occurrences = new Map();
   const pack = audioCfg.sfxPack;
   const isNormal = audioCfg.sfxDensity === 'normal';
 
   const pushEv = (id, at, { sceneId, reason, priority = 2, gainOffsetDb = 0, explicit = false, leadIn = false } = {}) => {
     if (typeof at !== 'number' || !Number.isFinite(at)) return;
+    // Template events follow their scene when it moves. Authored cues retain
+    // their absolute source timestamp even if another cue is inserted earlier.
+    const source = JSON.stringify([sceneId ?? null, id, reason ?? id, explicit ? at : null]);
+    const occurrence = occurrences.get(source) || 0;
+    occurrences.set(source, occurrence + 1);
     if (at < 0 || (maxT > 0 && at > maxT - 0.04)) return;
+    const key = 'sfx-' + createHash('sha256').update(JSON.stringify([source, occurrence])).digest('hex').slice(0, 24);
     rawEvents.push({
-      id,
+      key, id,
       at: Number(at.toFixed(3)),
       sceneId: sceneId || null,
       reason: reason || id,
@@ -830,6 +837,54 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
   }
 
   return { events: deduped, errors };
+}
+
+export function planSceneSfxEvents(episode, config, options) {
+  const { events, errors } = selectSceneSfxEvents(episode, config, options);
+  const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
+  // Remove after clustering and density limits. Removing a sound must not
+  // promote a different, previously inaudible candidate into the mix.
+  return { events: events.filter(event => !removed.has(event.key)), errors };
+}
+
+const clipDurations = new Map();
+
+function sfxDuration(file, entry, stat) {
+  if (Number.isFinite(entry.duration) && entry.duration > 0) return entry.duration;
+  const version = stat.size + ':' + stat.ctimeMs;
+  const cached = clipDurations.get(file);
+  if (cached?.version === version) return cached.duration;
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration',
+    '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' });
+  const duration = Number(probe.stdout);
+  const seconds = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  clipDurations.set(file, { version, duration: seconds });
+  return seconds;
+}
+
+export function listSfxLayers(episode, config, { duration } = {}) {
+  const { events } = selectSceneSfxEvents(episode, config, { duration });
+  if (!events.length) return [];
+  let catalog;
+  try { catalog = loadAudioCatalog(config.libraryDir); }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+  if (!catalog) return [];
+  const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
+  const layers = [];
+  for (const { key, id, at, sceneId } of events) {
+    const entry = catalog.sfxById.get(id);
+    if (!entry?.path || entry.commercialSafe === false || !isCommercialSafeLicense(entry.license)) continue;
+    const file = join(catalog.libraryDir, entry.path);
+    const stat = statSync(file, { throwIfNoEntry: false });
+    if (!stat?.isFile()) continue;
+    layers.push({
+      kind: 'sfx', key, sceneId,
+      label: entry.title || id.split('/').at(-1).replaceAll('-', ' '),
+      from: at, to: Math.min(duration ?? Infinity, at + sfxDuration(file, entry, stat)),
+      removed: removed.has(key),
+    });
+  }
+  return layers;
 }
 
 export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() } = {}) {

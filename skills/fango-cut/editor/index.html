@@ -8,14 +8,14 @@
     <link href="/editor.css" rel="stylesheet" />
     <script type="module" src="/editor.js"></script>
   </head>
-  <body data-view="script">
+  <body data-view="script" data-panel="layers">
     <header class="masthead">
       <div class="brand"><i class="mark" aria-hidden="true"></i>Fango Cut</div>
       <div class="project">
         <span class="slash">/</span>
         <h1 id="projectName">剪辑工作台</h1>
       </div>
-      <button id="scriptMode" class="advanced-only" aria-pressed="true">返回逐句剪辑</button>
+      <button id="scriptMode" class="advanced-only" aria-pressed="true">返回工作台</button>
       <details class="tools-menu" id="toolsMenu">
         <summary>更多</summary>
         <div>
@@ -41,12 +41,23 @@
     </div>
     <main>
       <div class="workspace">
-        <section class="script-pane" aria-label="逐句剪辑">
-          <div class="script-heading">
-            <h2 id="scriptTitle">口播稿</h2>
-            <span id="scriptStats"></span>
+        <section class="script-pane" aria-label="编辑面板">
+          <nav class="panel-tabs" aria-label="编辑方式">
+            <button id="layerMode" aria-pressed="true">片中元素</button>
+            <button id="transcriptMode" aria-pressed="false">逐句剪辑</button>
+          </nav>
+          <div id="elementsPane">
+            <div class="layer-filters" id="layerFilters" aria-label="筛选元素"></div>
+            <div id="layerList" aria-label="可编辑元素"></div>
+            <p class="layer-empty" id="layerEmpty" hidden></p>
           </div>
-          <div id="sentenceList" class="sentence-list"></div>
+          <div id="transcriptPane" hidden>
+            <div class="script-heading">
+              <h2 id="scriptTitle">口播稿</h2>
+              <span id="scriptStats"></span>
+            </div>
+            <div id="sentenceList" class="sentence-list"></div>
+          </div>
         </section>
         <aside class="library panel">
           <div class="panel-head">
@@ -74,9 +85,10 @@
             </div>
           </div>
           <div class="precomposed" id="baked" hidden>
-            预合成底片已包含包装，剪段与混音会应用到成片，字幕修改单独输出为 SRT。
+            此片的图片和字幕已合入画面。修改字幕会更新随片下载的字幕文件。
           </div>
           <div class="stage" id="stage">
+            <div id="previewStatus" role="status" hidden></div>
             <div class="picture" id="picture">
               <video id="video" playsinline preload="auto"></video><span id="caption" hidden></span>
             </div>
@@ -106,6 +118,17 @@
           <div id="fields" class="fields"></div>
         </aside>
       </div>
+      <section id="layerTimeline" class="script-only" aria-labelledby="layerTimelineTitle">
+        <div class="layers-timeline-head">
+          <h2 id="layerTimelineTitle">元素时间线</h2>
+          <span id="layerTimelineClock" class="mono"></span>
+        </div>
+        <div class="layer-track-grid">
+          <div class="track-corner"></div>
+          <div id="layerRuler" aria-hidden="true"></div>
+          <div id="layerTracks"></div>
+        </div>
+      </section>
       <section class="timeline panel">
         <div class="panel-head">
           <h2>时间线 <span id="timelineStats" class="muted"></span></h2>

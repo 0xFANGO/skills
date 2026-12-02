@@ -87,7 +87,7 @@ System prerequisites:
 
 ### Edit in the browser
 
-![The finished video in the player, with one editable row per spoken line](../assets/fango-cut/editor.webp)
+![The prepared video beside its editable elements and three timed tracks](../assets/fango-cut/editor.webp)
 
 ```sh
 SKILL=.agents/skills/fango-cut
@@ -96,7 +96,9 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
 
 Open the local address printed in the terminal. Click **播放成片** to watch the finished cut with sound. On a new project the editor prepares the cut automatically.
 
-Click a transcript line to hear that sentence. Choose **改字** to correct its caption or **剪掉** to remove that line from the video. Choose **恢复** to put it back. Edits save automatically and the editor prepares an updated cut.
+Choose a thumbnail, caption or sound effect under **片中元素** or on its track to seek to that point. **移除** removes that occurrence of an image or sound, **恢复** brings it back, and **改字** edits a caption. Changes save automatically. The last export stays visible until the updated preview is ready.
+
+For retakes, open **逐句剪辑** to audition a line and cut it with **剪掉**. Keep the original footage and editable episode with the finished MP4. Images and sound already baked into a source video require the original layers. For precomposed sources, caption edits update the SRT sidecar.
 
 Choose **下载视频** to save the MP4. The matching SRT is under **更多 → 下载字幕**. Both files also live in `editor-exports/` beside `episode.json`.
 

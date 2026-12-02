@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadProject, saveProject, resolveVideoPath } from './editor-project.mjs';
+import { loadProject, saveProject, resolveVideoPath, resolveProjectImage } from './editor-project.mjs';
 import { loadOrBuildSubtitles } from './compose.mjs';
 import { formatSrt } from './subtitles.mjs';
 
@@ -206,4 +206,37 @@ test('revisions track selected BGM stems, SFX alias targets, catalog changes and
   const custom = await loadProject(f.path);
   writeFileSync(join(f.dir, 'custom.mp3'), 'new track');
   await assert.rejects(saveProject(f.path, custom), { statusCode: 409 });
+});
+
+test('image selections persist per use and can only address layers carried by the project', async t => {
+  const scenes = ['first', 'second'].map((id, i) => ({
+    id, from: i, to: i + 1, mode: 'speaker', template: 'splitStage', image: './card.png',
+  }));
+  const f = fixture(t, { scenes, audio: false, sticker: false, avatar: false });
+  const original = await loadProject(f.path);
+  assert.equal(original.imageLayers.length, 2);
+  assert.equal(original.imageLayers[0].thumbnailUrl, original.imageLayers[1].thumbnailUrl);
+  assert.equal(resolveProjectImage(f.path, original.imageLayers[0].thumbnailUrl), join(f.dir, 'card.png'));
+  assert.throws(() => resolveProjectImage(f.path, '/media/image/not-in-project'), { statusCode: 404 });
+  const draft = structuredClone(original);
+  draft.episode.scenes[0].hiddenImages = ['image'];
+  const saved = await saveProject(f.path, draft);
+  assert.deepEqual(saved.imageLayers.map(im => im.hidden), [true, false]);
+  assert.equal(saved.episode.scenes[0].image, scenes[0].image);
+  for (const update of [
+    ep => ep.scenes[1].hiddenImages = ['not-a-layer'],
+    ep => ep.scenes[1].hiddenImages = ['image', 'image'],
+    ep => ep.scenes[1].hiddenImages = 5,
+    ep => ep.hiddenImages = ['image'],
+    ep => ep.omittedSfx = ['unknown'],
+    ep => ep.scenes[0].image = 'other-file.png',
+  ]) {
+    const invalid = structuredClone(saved);
+    update(invalid.episode);
+    await assert.rejects(saveProject(f.path, invalid), { statusCode: 422 });
+  }
+  delete saved.episode.scenes[0].hiddenImages;
+  const restored = await saveProject(f.path, saved);
+  assert.deepEqual(restored.episode.scenes, scenes);
+  assert.deepEqual(restored.imageLayers, original.imageLayers);
 });

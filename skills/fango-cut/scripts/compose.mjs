@@ -35,6 +35,7 @@ import {
   probeVideo,
   renderSubtitleLayer,
 } from './subtitles.mjs';
+import { applyImageEdits, mapSceneImages } from './image-layers.mjs';
 import { defaultRenderOutputPath, expandHome } from './config.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -580,26 +581,7 @@ export function resolveSceneAssets(episode, epDir, projectDir) {
   };
   const scenes = (episode.scenes || []).map((sc, idx) => {
     const tag = sc.id || `scene#${idx + 1}`;
-    const copy = { ...sc };
-    if (typeof copy.image === 'string') copy.image = resolveImg(copy.image, tag);
-    if (typeof copy.beforeImage === 'string') copy.beforeImage = resolveImg(copy.beforeImage, tag);
-    if (typeof copy.afterImage === 'string') copy.afterImage = resolveImg(copy.afterImage, tag);
-    if (Array.isArray(copy.images)) copy.images = copy.images.map(im => resolveImg(im, tag));
-    if (Array.isArray(copy.items)) {
-      copy.items = copy.items.map(it => (it && typeof it === 'object' && typeof it.image === 'string')
-        ? { ...it, image: resolveImg(it.image, tag) }
-        : it);
-    }
-    if (copy.preview && typeof copy.preview === 'object') {
-      const pCopy = { ...copy.preview };
-      if (typeof pCopy.image === 'string') pCopy.image = resolveImg(pCopy.image, tag);
-      if (typeof pCopy.afterImage === 'string') pCopy.afterImage = resolveImg(pCopy.afterImage, tag);
-      copy.preview = pCopy;
-    }
-    if (copy.slip && typeof copy.slip === 'object' && typeof copy.slip.sticker === 'string') {
-      copy.slip = { ...copy.slip, sticker: resolveImg(copy.slip.sticker, tag) };
-    }
-    return copy;
+    return mapSceneImages(sc, value => resolveImg(value, tag));
   });
   return { episode: { ...episode, scenes }, missing };
 }
@@ -611,7 +593,7 @@ function readEpisodeStage(episodePath, destination) {
   const projectDir = destination ? resolve(destination) : join(epDir, '.cache-render', 'hyperframes');
   // Studio also opens historical storyboards that need an editorial correction.
   // The review and final export paths enforce the current opening rules.
-  const episode = JSON.parse(readFileSync(absEp, 'utf8'));
+  const episode = applyImageEdits(JSON.parse(readFileSync(absEp, 'utf8')));
   if (!Array.isArray(episode.scenes) || !episode.scenes.length) throw new Error('episode.scenes must be a non-empty array');
   const orientation = resolveOrientation(episode) || 'portrait';
   const themePack = loadTheme(resolveDefaultThemeId(episode, orientation));
@@ -2010,7 +1992,7 @@ export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
   const val = validateEpisode(episode, videoInfo, epDir, { dryAudio });
   if (val.errors.length) return { ...val, ok: false, qaIssues: [] };
   const qaIssues = [];
-  const { missing } = resolveSceneAssets(episode, epDir);
+  const { missing } = resolveSceneAssets(applyImageEdits(episode), epDir);
   val.errors.push(...missing);
   if (!missing.length) {
     const project = await buildEpisodeProject(absEp);
@@ -2073,11 +2055,12 @@ export async function buildContactSheet(episodePath, outPath) {
 async function buildPreview(episodePath, outPath, at = null) {
   const absEp = resolve(episodePath);
   const epDir = dirname(absEp);
-  const episode = readEpisodeForComposition(absEp);
+  const plan = readEpisodeForComposition(absEp);
+  const episode = applyImageEdits(plan);
   const videoPath = resolveRel(epDir, episode.video);
   if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
 
-  const frameHash = outPath ? null : openingFrameHash(episode, epDir);
+  const frameHash = outPath ? null : openingFrameHash(plan, epDir);
   const cacheDir = join(epDir, '.cache-sheet');
   const project = readEpisodeStage(absEp, join(cacheDir, 'review'));
   const { projectDir, episode: ep, vid, canvas, layout, orientation, subtitlePreset, focusGeometries, themePack } = project;
@@ -2349,8 +2332,9 @@ function applyAudioCuts(args, ranges) {
 export async function renderEpisode(episodePath, outPath, { alphaOut = null, skipCheck = false, cutoutQuality = 'accurate', reuseBroll = false, dryAudio = false, remuxVideo = false, remuxFrom = null } = {}) {
   const absEp = resolve(episodePath);
   const epDir = dirname(absEp);
-  const episode = readEpisodeForComposition(absEp);
-  requireOpeningApproval(episode, epDir);
+  const plan = readEpisodeForComposition(absEp);
+  requireOpeningApproval(plan, epDir);
+  const episode = applyImageEdits(plan);
   const videoPath = resolveRel(epDir, episode.video);
   if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
 
@@ -2457,7 +2441,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
         const hasCatalog = Boolean(loadAudioCatalog(customLib));
         if (explicitAudio || hasCatalog) {
           audioMixResult = renderEpisodeAudioMix({
-            episode,
+            episode: plan,
             videoPath: dryVoicePath,
             hasSourceAudio: Boolean(dryVidInfo.audio),
             duration: DUR,
@@ -2876,7 +2860,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     const hasCatalog = Boolean(loadAudioCatalog(customLib));
     if (explicitAudio || hasCatalog) {
       audioMixResult = renderEpisodeAudioMix({
-        episode,
+        episode: plan,
         videoPath,
         hasSourceAudio: Boolean(vid.audio),
         duration: DUR,

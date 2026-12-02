@@ -24,6 +24,7 @@ test('default view edits one sentence, saves the cut, and reopens it without cha
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(editor.url);
+  await page.locator('#transcriptMode').click();
   const row = page.locator('#sentenceList article').nth(1);
   await row.getByRole('button', { name: '改字', exact: true }).waitFor();
   assert.equal(await page.locator('#scriptMode').getAttribute('aria-pressed'), 'true');
@@ -45,6 +46,7 @@ test('default view edits one sentence, saves the cut, and reopens it without cha
   assert.deepEqual(cut.scenes, scenes);
 
   await page.reload();
+  await page.locator('#transcriptMode').click();
   const restored = await saved(() => row.getByRole('button', { name: '恢复', exact: true }).click());
   assert.ok(!restored.subtitleCues[1].omitted);
   assert.equal((await saved(() => page.locator('#undo').click())).subtitleCues[1].omitted, true);
@@ -100,4 +102,50 @@ test('a viewer can play the prepared movie with sound on the first click', async
   await page.waitForSelector('body[data-heard="yes"]', { timeout: 7000 });
   assert.equal(await video.evaluate(v => !v.muted && v.volume > 0 && !v.paused), true);
   assert.match(await video.evaluate(v => v.currentSrc), /\/api\/jobs\//);
+});
+
+test('layer tracks open the matching reference and edits keep the other uses and scene duration', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'fango-layer-workspace-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const episode = join(dir, 'episode.json');
+  const scenes = ['A', 'B'].map((id, i) => ({
+    id, from: i, to: i + 1, mode: 'speaker', template: 'splitStage', image: './card.svg',
+  }));
+  await writeFile(join(dir, 'card.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><circle cx="9" cy="9" r="8"/></svg>');
+  await writeFile(episode, JSON.stringify({
+    audio: false, duration: 2, fps: 25, scenes, sticker: false, avatar: false,
+    subtitleCues: [{ start: 1, end: 2, text: '第二句' }],
+  }));
+  const server = await startEditor(episode);
+  t.after(() => server.close());
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(server.url);
+  const tracks = page.locator('#layerTracks');
+  const list = page.locator('#layerList');
+  async function save(action) {
+    const pending = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/api/project'));
+    await action();
+    const response = await pending;
+    assert.equal(response.status(), 200);
+    return response.json();
+  }
+  await page.locator('#layerFilters button[data-kind="subtitle"]').click();
+  await tracks.locator('button[data-layer="image:1:image"]').click();
+  assert.equal(await page.locator('#layerMode').getAttribute('aria-pressed'), 'true');
+  const image = list.locator('[data-layer="image:1:image"]');
+  assert.equal(await image.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), true);
+  const edited = await save(() => image.getByRole('button', { name: '移除', exact: true }).click());
+  assert.deepEqual(edited.imageLayers.map(layer => layer.hidden), [false, true]);
+  assert.deepEqual(edited.episode.scenes[0], scenes[0]);
+  assert.equal(edited.episode.scenes[1].image, scenes[1].image);
+  assert.equal(edited.duration, 2);
+  const restored = await save(() => page.locator('#undo').click());
+  assert.deepEqual(restored.episode.scenes, scenes);
+  await tracks.locator('button[data-layer="subtitle:0"]').click();
+  const cue = list.locator('[data-layer="subtitle:0"]');
+  await cue.getByRole('button', { name: '改字', exact: true }).click();
+  await cue.locator('textarea').fill('字幕已改');
+  assert.equal((await save(() => cue.locator('textarea').press('Enter'))).subtitles[0].text, '字幕已改');
 });

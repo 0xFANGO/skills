@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadProject, resolveVideoPath, saveProject } from './editor-project.mjs';
+import { loadProject, resolveProjectImage, resolveVideoPath, saveProject } from './editor-project.mjs';
 import { activeCutRanges, retimeCues } from './edit-cuts.mjs';
 import { formatSrt, probeVideo } from './subtitles.mjs';
 import { waveform } from './editor-waveform.mjs';
@@ -25,6 +25,7 @@ const jobsConfig = new Map([
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png',
+  '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
   '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.srt': 'application/x-subrip; charset=utf-8',
 };
@@ -310,6 +311,11 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
       const reading = req.method === 'GET' || req.method === 'HEAD';
       if (reading && pathname === '/edit-cuts.mjs') return await sendFile(req, res, join(scriptDir, 'edit-cuts.mjs'));
       if (reading && pathname === '/media/source') return await sendFile(req, res, await resolveVideoPath(episode), true);
+      if (reading && pathname.startsWith('/media/image/')) {
+        const path = resolveProjectImage(episode, pathname);
+        res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        return await sendFile(req, res, path);
+      }
       if (reading && pathname === '/api/waveform') {
         const project = await loadProject(episode);
         if (!project.hasAudio) return sendJson(res, 200, []);

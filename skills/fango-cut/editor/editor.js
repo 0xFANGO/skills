@@ -1,5 +1,5 @@
 import { drawLive, prepareLive, setLive } from '/live-monitor.js';
-import { draftEffects, draftMusic, openAudioPicker, rememberProjectAudio } from '/audio-picker.js';
+import { draftEffects, draftMusic, openAudioPicker, rememberProjectAudio, setPickerLocked } from '/audio-picker.js';
 import { setEpisodeBgm } from '/editor-audio.mjs';
 import { keptRanges } from '/edit-cuts.mjs';
 // Fango Cut local workbench. Episode and cue objects are edited in place so
@@ -1573,6 +1573,7 @@ function controls() {
   const loaded = !!doc,
     locked = !loaded || saving || !!job;
   const changed = loaded && dirty();
+  setPickerLocked(!!locked || conflict);
   $('save').disabled = locked || !changed || conflict;
   $('undo').disabled = locked || (!past.length && historyStart === null);
   $('redo').disabled = locked || !future.length;

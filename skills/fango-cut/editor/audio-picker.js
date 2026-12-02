@@ -57,6 +57,7 @@ let picker;
 let candidate;
 let listening;
 let loaded = false;
+let editLocked = false;
 let rows = [];
 function node(tag, className, label) {
   const item = document.createElement(tag);
@@ -80,7 +81,11 @@ function markSelection() {
     hear.setAttribute('aria-pressed', String(playing));
   }
   byId('audioSelection').textContent = candidate?.title || '尚未选择';
-  apply.disabled = !candidate;
+  apply.disabled = editLocked || !candidate;
+}
+export function setPickerLocked(locked) {
+  editLocked = locked;
+  if (dialog.open) apply.disabled = locked || !candidate;
 }
 function stopSample() {
   player.pause();

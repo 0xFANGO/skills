@@ -83,7 +83,7 @@ function updateDraft() {
   soundEvents = draftEffects(project, src).filter((s) => s.url && !omitted.has(s.key));
   audioBeds = [];
   const bgm = draftMusic(project, src);
-  if (bgm?.url) audioBeds.push({ ...bgm, key: 'bgm', loop: true });
+  if (bgm?.url) audioBeds.push({ ...bgm, key: 'bgm', loop: true, outputTime: time => time });
   if (options.dryVoiceUrl) audioBeds.push({ key: 'voice', url: options.dryVoiceUrl, from: 0, gain: 1 });
   else if (!project.hasAudio && priorMix) {
     audioBeds.push({ key: 'prepared-voice', url: priorMix.url, from: 0, to: options.duration, gain: 1, outputTime: priorMix.outputTime });

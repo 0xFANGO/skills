@@ -66,7 +66,7 @@ npx skills update
 
 - 完整能力说明、**横版与竖版前后对比动图**及快速上手：**[`docs/fango-cut.zh-CN.md`](docs/fango-cut.zh-CN.md)**（[English](docs/fango-cut.md)）
 
-> 展示动图（`assets/`）与长文档（`docs/`）均存放在 `skills/` 目录之外，安装 `fango-cut` 时只下载轻量运行文件（不到 1 MB），不会把演示动图带进你的本地项目。
+> 展示动图（`assets/`）与长文档（`docs/`）均存放在 `skills/` 目录之外，安装 `fango-cut` 时只下载运行所需文件。
 
 ---
 

@@ -62,6 +62,13 @@ test('precomposed middle cut delivers matching picture frames, voice samples, pr
   await assert.rejects(() => renderEpisode(manifest, source, { skipCheck: true }), /输出文件名/);
   assert.deepEqual(readFileSync(source), original);
 
+  const orphanedSrt = join(dir, 'other.srt');
+  writeFileSync(orphanedSrt, 'Independent captions');
+  const otherOutput = join(dir, 'other.mp4');
+  await assert.rejects(() => renderEpisode(manifest, otherOutput, { skipCheck: true }), /同名字幕/);
+  assert.equal(readFileSync(orphanedSrt, 'utf8'), 'Independent captions');
+  assert.equal(existsSync(otherOutput), false);
+
   const out = join(dir, 'final'); // Extensionless output must have a distinct sidecar.
   const result = await renderEpisode(manifest, out, { skipCheck: true });
   assert.equal(result.totalFrames, 18);
@@ -101,6 +108,9 @@ test('precomposed middle cut delivers matching picture frames, voice samples, pr
   const cleared = JSON.parse(readFileSync(manifest, 'utf8'));
   cleared.subtitleCues = [];
   writeFileSync(manifest, JSON.stringify(cleared));
+  await assert.rejects(() => renderEpisode(manifest, otherOutput, { skipCheck: true }), /同名字幕/);
+  assert.equal(readFileSync(orphanedSrt, 'utf8'), 'Independent captions');
+  assert.equal(existsSync(otherOutput), false);
   const clearedResult = await renderEpisode(manifest, out, { skipCheck: true });
   assert.equal(clearedResult.srtPath, null);
   assert.equal(existsSync(out + '.srt'), false);

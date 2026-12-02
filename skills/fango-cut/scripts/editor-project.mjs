@@ -6,9 +6,13 @@ import {
   statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { listTemplates } from '../themes/framed-ip/scenes.js';
 import { loadOrBuildSubtitles, loadTheme, resolveDefaultThemeId, resolveOrientation, resolveThemeLayout } from './compose.mjs';
+import { loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
+import { expandHome } from './config.mjs';
+import { openingFrameSpecs, openingFrameStamp } from './opening-qa.mjs';
 import { keptRanges } from './edit-cuts.mjs';
 import { loadPreset, probeVideo } from './subtitles.mjs';
 
@@ -39,22 +43,89 @@ export async function resolveVideoPath(episodePath) {
   return resolve(dirname(episodePath), video);
 }
 
+// Stat external media once per path; opening a long episode must not copy or hash
+// the footage just to detect replacements. Inode and ctime also catch renames.
+function fileVersion(path) {
+  const file = statSync(path, { bigint: true, throwIfNoEntry: false });
+  return file ? [path, file.dev, file.ino, file.size, file.mtimeNs, file.ctimeNs].join(':') : path + ':missing';
+}
+
 let lastVideo;
 function inspectVideo(dir, file) {
   if (typeof file !== 'string' || !file) return null;
   const path = resolve(dir, file);
   if (!existsSync(path)) return null;
-  const { size, mtimeMs, ctimeMs } = statSync(path);
-  const signature = JSON.stringify([path, size, mtimeMs, ctimeMs]);
+  const signature = fileVersion(path);
   if (lastVideo?.signature !== signature) lastVideo = { ...probeVideo(path), signature };
   return lastVideo;
+}
+
+let lastAudio;
+function audioVersions(episode, dir, theme, orientation, duration) {
+  const { config } = resolveAudioConfig(episode, theme, orientation, { epDir: dir });
+  if (!config.enabled) return [];
+  const { events } = planSceneSfxEvents(episode, config, { duration });
+  const ids = [...new Set(events.map(event => event.id))];
+  if (!config.bgm && !ids.length) return [];
+  const catalogVersion = fileVersion(join(config.libraryDir, 'catalog.json'));
+  const key = JSON.stringify([catalogVersion, dir, config, ids]);
+  if (lastAudio?.key !== key) {
+    // The mixer's BGM selector can verify the track checksum. Cache its path
+    // selection, then restat just the chosen files on subsequent version checks.
+    const files = new Set();
+    try {
+      const catalog = loadAudioCatalog(config.libraryDir);
+      const bgm = resolveBgmSelection(config, catalog, { epDir: dir });
+      if (bgm.absPath) files.add(bgm.absPath);
+      for (const id of ids) {
+        const file = catalog?.sfxById.get(id)?.path;
+        if (file) files.add(join(config.libraryDir, file));
+      }
+    } catch (err) {
+      // A malformed catalog can still be repaired while the episode is open.
+      // The catalog version above invalidates this result after that repair.
+      if (!(err instanceof SyntaxError)) throw err;
+    }
+    lastAudio = { key, files };
+  }
+  return [catalogVersion, ...Array.from(lastAudio.files, fileVersion)];
+}
+
+function mediaVersions(episode, dir, themeDir, theme) {
+  const files = new Set();
+  function add(path) {
+    if (typeof path === 'string' && path) files.add(resolve(dir, path));
+  }
+  for (const field of ['dryVideo', 'subtitles', 'transcript', 'fixes']) add(episode[field]);
+  for (const key of ['sticker', 'avatar']) {
+    if (episode[key] === false) continue;
+    add(typeof episode[key] === 'string' ? expandHome(episode[key]) : theme.assets?.[key] && join(themeDir, theme.assets[key]));
+  }
+  if (episode.scenes[0]?.opening) {
+    add(openingFrameStamp);
+    for (const frame of openingFrameSpecs(episode)) add(frame.file);
+  }
+  for (const scene of episode.scenes) {
+    add(scene.clip?.src);
+    // These are the file-backed image slots consumed by compose.resolveSceneAssets.
+    const images = [scene.image, scene.beforeImage, scene.afterImage, scene.preview?.image,
+      scene.preview?.afterImage, scene.slip?.sticker,
+      ...(Array.isArray(scene.images) ? scene.images : []),
+      ...(Array.isArray(scene.items) ? scene.items.map(item => item?.image) : [])];
+    for (const image of images) {
+      if (typeof image === 'string' && !/^(data:|https?:)/.test(image)) {
+        add(image.startsWith('file:') ? fileURLToPath(image) : image);
+      }
+    }
+  }
+  return Array.from(files, fileVersion);
 }
 
 function snapshot(path) {
   const dir = dirname(path);
   const episode = readEpisode(path);
   const orientation = resolveOrientation(episode) || 'portrait';
-  const { theme } = loadTheme(resolveDefaultThemeId(episode, orientation));
+  const { theme, themeDir, themeCss, scenesJs } = loadTheme(resolveDefaultThemeId(episode, orientation));
   const preset = loadPreset(episode.subtitlePreset || theme.subtitlePreset || 'f1-cream-round');
   const subtitles = loadOrBuildSubtitles(episode, dir, { orientation, subtitlePreset: preset });
   if (!Array.isArray(subtitles) || !subtitles.every(record)) throw failure('字幕数据需要 cues 数组。');
@@ -62,7 +133,10 @@ function snapshot(path) {
   const fps = episode.fps || video?.fps || resolveThemeLayout(theme, orientation).canvas.fps;
   const duration = episode.duration || video?.duration || Math.max(...episode.scenes.map(sc => sc.to));
   if (!Number.isFinite(duration) || duration <= 0) throw failure('无法确定工程时长。');
-  const revision = hash(JSON.stringify([episode, subtitles, video?.signature]));
+  const revision = hash(JSON.stringify([
+    episode, subtitles, video?.signature, theme, themeCss, scenesJs, preset,
+    mediaVersions(episode, dir, themeDir, theme), audioVersions(episode, dir, theme, orientation, duration),
+  ]));
   const projectName = episode.title || basename(basename(dir) === '_work' ? dirname(dir) : dir);
   return { episode, revision, duration, subtitles, projectName, fps, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
 }

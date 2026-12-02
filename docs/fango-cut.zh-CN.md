@@ -190,6 +190,8 @@ output/把一件事跑通/
 
 ## 致谢
 
+工作台的分镜选中、播放头联动和版本导出参考了 [video-talkcraft 的工作台](https://github.com/Vincentwei1021/video-talkcraft/tree/a2580bc56047870ea7a292c325055c875eb3ac50/workbench)。
+
 `fango-cut` 的能力建立在以下开源项目与生态工具之上：
 
 - **[HyperFrames](https://github.com/heygen-com/hyperframes)**（Apache-2.0）：HTML 转视频确定性渲染引擎与 Studio 时间线预览底座。

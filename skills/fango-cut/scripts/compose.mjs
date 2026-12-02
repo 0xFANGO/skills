@@ -2336,11 +2336,6 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   const videoPath = resolveRel(epDir, episode.video);
   if (!videoPath || !existsSync(videoPath)) throw new Error(`Video not found: ${episode.video}`);
 
-  if (!skipCheck) {
-    const chk = await checkEpisode(absEp, { dryAudio });
-    if (!chk.ok) throw new Error(`QA check failed: ${JSON.stringify({ errors: chk.errors, qaIssues: chk.qaIssues }, null, 2)}`);
-  }
-
   const isSameFile = (a, b) => {
     try {
       if (realpathSync(a) === realpathSync(b)) return true;
@@ -2352,6 +2347,22 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     }
   };
 
+  const absOut = resolve(outPath);
+  const srtPath = join(dirname(absOut), parse(absOut).name + '.srt');
+  if (isSameFile(absOut, srtPath) || isSameFile(absOut, videoPath) || isSameFile(absOut, absEp) ||
+      (episode.dryVideo && isSameFile(absOut, resolveRel(epDir, episode.dryVideo)))) {
+    throw new Error('请为成片指定独立的输出文件名');
+  }
+  const replacesVideo = existsSync(absOut);
+  if (!replacesVideo && existsSync(srtPath)) {
+    throw new Error(`已有同名字幕 ${srtPath}，请选择新的成片文件名。`);
+  }
+
+  if (!skipCheck) {
+    const chk = await checkEpisode(absEp, { dryAudio });
+    if (!chk.ok) throw new Error(`QA check failed: ${JSON.stringify({ errors: chk.errors, qaIssues: chk.qaIssues }, null, 2)}`);
+  }
+
   const runId = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const workDir = join(epDir, '.cache-render');
   mkdirSync(workDir, { recursive: true });
@@ -2362,7 +2373,6 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   let subMov = null;
   let isolatedBrollMov = null;
   let audioMixResult = null;
-  const absOut = resolve(outPath);
   const renderTmp = join(dirname(absOut), `.render-${runId}.mp4`);
 
   try {
@@ -2380,13 +2390,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
   // 1. Subtitles (.json + .srt + ProRes 4444 alpha .mov)
   const cues = loadOrBuildSubtitles(episode, epDir, { orientation, subtitlePreset });
   mkdirSync(dirname(absOut), { recursive: true });
-  const srtPath = join(dirname(absOut), parse(absOut).name + '.srt');
-  if (isSameFile(absOut, srtPath) || isSameFile(absOut, videoPath) || isSameFile(absOut, absEp) ||
-      (episode.dryVideo && isSameFile(absOut, resolveRel(epDir, episode.dryVideo)))) {
-    throw new Error('请为成片指定独立的输出文件名');
-  }
   const outputCues = cuts ? retimeCues(cues, cuts) : cues;
-  const replacesVideo = existsSync(absOut);
   const writeSidecar = () => {
     // Replace a link in the deliverable folder rather than writing through it.
     if (outputCues.length) {

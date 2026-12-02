@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadProject, saveProject, resolveVideoPath } from './editor-project.mjs';
@@ -131,4 +132,55 @@ test('undo after saving can restore old external scene references, subtitle text
   const restored = await saveProject(f.path, { ...before, revision: merged.revision });
   assert.deepEqual(restored.episode, before.episode);
   assert.deepEqual(restored.subtitles, before.subtitles);
+});
+
+test('replacing declared footage, images, branding and caption sources expires an open edit', async t => {
+  const f = fixture(t, { audio: false, dryVideo: 'dry.mp4', sticker: 'brand.png', avatar: 'avatar.jpg', subtitles: 'cues.json' });
+  const names = ['image.png', 'before.png', 'after.png', 'list.png', 'item.png', 'preview.png', 'preview-after.png', 'sticker.png'];
+  Object.assign(f.episode.scenes[0], {
+    image: pathToFileURL(join(f.dir, names[0])).href,
+    beforeImage: names[1], afterImage: names[2], images: [names[3]], items: [{ image: names[4] }],
+    preview: { image: names[5], afterImage: names[6] }, slip: { sticker: names[7] }, clip: { src: 'screen.mp4' },
+  });
+  f.write('episode.json', f.episode);
+  f.write('cues.json', { cues: [] });
+  for (const file of [...names, 'screen.mp4', 'dry.mp4', 'brand.png', 'avatar.jpg', 'transcript.json', 'fixes.json', 'cues.json']) {
+    const first = await loadProject(f.path);
+    if (file.endsWith('.json')) {
+      // Changing formatting preserves the resolved cue array.
+      const prior = readFileSync(join(f.dir, file), 'utf8');
+      writeFileSync(join(f.dir, file), prior + '\n');
+    } else writeFileSync(join(f.dir, file), 'replacement media');
+    assert.notEqual((await loadProject(f.path)).revision, first.revision, file);
+    await assert.rejects(saveProject(f.path, first), { statusCode: 409 });
+  }
+  const last = await loadProject(f.path);
+  writeFileSync(join(f.dir, 'unrelated.txt'), 'scratch notes');
+  assert.equal((await loadProject(f.path)).revision, last.revision);
+});
+
+test('revisions track selected BGM stems, SFX alias targets, catalog changes and direct music files', async t => {
+  const f = fixture(t, {
+    audio: { libraryDir: '.', bgm: 'bed-alias', useBedStem: true },
+    scenes: [{ id: 'S01', from: 0, to: 2, mode: 'speaker', sfx: [{ id: 'cue-alias', at: 1 }] }],
+  });
+  f.write('catalog.json', {
+    bgm: [{ id: 'bed', aliases: ['bed-alias'], license: 'CC0-1.0', bedLoopPath: 'bed.wav', path: 'unused.wav' }],
+    sfx: [{ id: 'cue', aliases: ['cue-alias'], path: 'cue.wav' }],
+  });
+  for (const name of ['bed.wav', 'cue.wav']) {
+    const first = await loadProject(f.path);
+    writeFileSync(join(f.dir, name), 'updated');
+    await assert.rejects(saveProject(f.path, first), { statusCode: 409 });
+  }
+  const first = await loadProject(f.path);
+  writeFileSync(join(f.dir, 'unused.wav'), 'unused alternate mix');
+  assert.equal((await loadProject(f.path)).revision, first.revision);
+  f.write('catalog.json', { bgm: [], sfx: [] });
+  await assert.rejects(saveProject(f.path, first), { statusCode: 409 });
+  f.episode.audio.bgm = './custom.mp3';
+  f.write('episode.json', f.episode);
+  const custom = await loadProject(f.path);
+  writeFileSync(join(f.dir, 'custom.mp3'), 'new track');
+  await assert.rejects(saveProject(f.path, custom), { statusCode: 409 });
 });

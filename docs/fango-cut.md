@@ -190,6 +190,8 @@ Set `"sticker": false` and `"avatar": false` (or pass `--no-mascot`) to hide the
 
 ## Standing on the Shoulders of Giants
 
+The linked shot list, playhead and versioned exports draw on the [video-talkcraft workbench](https://github.com/Vincentwei1021/video-talkcraft/tree/a2580bc56047870ea7a292c325055c875eb3ac50/workbench).
+
 `fango-cut` builds on work from the open-source community:
 
 - **[HyperFrames](https://github.com/heygen-com/hyperframes)** (Apache-2.0) — deterministic HTML-to-video rendering engine and Studio timeline preview.

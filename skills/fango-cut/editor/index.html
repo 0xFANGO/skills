@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Fango Cut · 剪辑工作台</title>
+    <link href="/editor.css" rel="stylesheet" />
+    <script type="module" src="/editor.js"></script>
+  </head>
+  <body class="workbench">
+    <header class="masthead">
+      <div class="brand"><i class="mark" aria-hidden="true"></i>Fango Cut</div>
+      <div class="project">
+        <span class="slash">/</span>
+        <h1 id="projectName">剪辑工作台</h1>
+      </div>
+      <div class="actions">
+        <span class="status" id="saveStatus" role="status">正在打开</span>
+        <button id="undo" class="icon" title="撤销 (⌘/Ctrl Z)" aria-label="撤销">
+          ↶ <span class="undo-word">撤销</span>
+        </button>
+        <button id="redo" class="icon" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做">↷</button>
+        <a id="downloadSubs" class="subtitle-download" hidden download>下载字幕</a>
+        <button class="accent" data-action="render">导出 MP4</button
+        ><a class="accent" id="downloadVideo" download hidden>下载 MP4</a>
+      </div>
+    </header>
+    <div id="notice" role="alert" hidden>
+      <span id="message"></span> <button id="draftCopy" hidden>备份当前修改</button
+      ><button id="reload" hidden>重新加载</button>
+      <button id="dismiss" class="icon" aria-label="关闭提示">×</button>
+    </div>
+    <main>
+      <div class="workspace">
+        <section class="script-pane" aria-labelledby="elementsTitle">
+          <h2 id="elementsTitle">片中元素</h2>
+          <div id="elementsPane">
+            <section id="musicBed" aria-label="背景音乐" class="music-bed">
+              <span class="music-note" aria-hidden="true">♫</span>
+              <div class="music-caption"><div><b>背景音乐</b><span id="musicSpan"></span></div><button id="musicTitle" type="button">未添加</button></div>
+              <div class="music-actions">
+                <button id="pickBgm" class="pick-sound" disabled>选择音乐</button>
+                <button id="removeBgm" class="remove-music" hidden>移除</button>
+              </div>
+            </section>
+            <div class="layer-filters" id="layerFilters" aria-label="筛选元素"></div>
+            <div id="layerList" aria-label="可编辑元素"></div>
+            <p class="layer-empty" id="layerEmpty" hidden></p>
+          </div>
+        </section>
+        <section class="monitor panel" aria-label="视频预览">
+          <div class="panel-head">
+            <h2 id="monitorTitle"><i class="live-dot"></i>剪后预览</h2>
+            <div class="preview-options">
+              <span class="source-type" id="sourceType">原片原声</span>
+            </div>
+          </div>
+          <div class="precomposed" id="baked" hidden>
+            此片的图片和字幕已合入画面。修改字幕会更新随片下载的字幕文件。
+          </div>
+          <div class="stage" id="stage">
+            <div id="previewStatus" role="status" hidden></div>
+            <div class="picture" id="picture">
+              <div id="cameraCrop"><video id="video" playsinline preload="auto"></video></div>
+              <div id="liveClipBox" hidden><video id="liveClip" playsinline muted></video></div>
+              <iframe id="liveStage" title="实时合成画面" tabindex="-1" aria-hidden="true" hidden></iframe>
+              <span id="caption" hidden></span>
+            </div>
+            <button id="stagePlay" aria-label="在画面中播放" hidden>
+              <span aria-hidden="true">▶</span><b>播放成片</b>
+            </button>
+            <span id="videoHint" class="video-hint" hidden></span>
+          </div>
+          <div class="transport">
+            <button id="restart">从头播放</button>
+            <button id="play" aria-label="播放" title="播放或暂停（空格）">▶ 播放</button>
+            <span class="time"
+              ><b id="now">00:00.00</b> <span>/</span> <span id="duration">00:00.00</span></span
+            >
+            <input type="range" id="seek" aria-label="原片播放位置" min="0" max="1" step="any" value="0" />
+            <button id="cc" title="叠加字幕草稿" aria-pressed="true" aria-label="叠加字幕草稿">CC</button>
+            <button id="mute" title="静音" aria-label="静音" aria-pressed="false">声音开</button>
+          </div>
+        </section>
+      </div>
+      <section id="layerTimeline" aria-labelledby="layerTimelineTitle">
+        <div class="layers-timeline-head">
+          <h2 id="layerTimelineTitle">元素时间线</h2>
+          <span class="timeline-hint">拖动移位 · 两端调时长</span>
+          <span id="layerTimelineClock" class="mono"></span>
+        </div>
+        <div class="layer-track-grid">
+          <div class="track-corner"></div>
+          <div id="layerRuler" aria-hidden="true"></div>
+          <div id="layerTracks"></div>
+        </div>
+      </section>
+      <details id="logPanel" hidden><summary>导出日志</summary><pre id="log"></pre></details>
+    </main>
+    <dialog id="audioPicker" aria-labelledby="audioPickerTitle">
+      <div class="picker-header">
+        <div><p id="audioPickerSource">音频素材库</p><h2 id="audioPickerTitle">选择背景音乐</h2></div>
+        <button id="closePicker" aria-label="关闭素材库">×</button>
+      </div>
+      <input id="audioSearch" type="search" aria-label="搜索音频素材" placeholder="搜索名称、分类或标签" />
+      <div id="audioList" aria-label="音频素材"></div>
+      <p id="audioListStatus" role="status"></p>
+      <div class="picker-footer">
+        <div id="audioSelection" aria-live="polite">尚未选择</div>
+        <button id="applyAudio" class="accent" disabled>应用并播放</button>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -10,7 +10,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -251,7 +251,9 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     config: {
       enabled: true,
       explicit,
+      explicitSfx: Object.keys(episode?.sfxReplacements || {}).length > 0 || Object.keys(episode?.sfxTimings || {}).length > 0,
       explicitBgm,
+      explicitBgmValue: explicitBgm ? epAudio.bgm.trim() : null,
       explicitLibraryDir: Boolean(epAudio && typeof epAudio === 'object' && epAudio.libraryDir),
       libraryDir,
       orientation,
@@ -280,13 +282,20 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
   };
 }
 
+// Projects that rely entirely on theme defaults can still render dry without a library.
+export function shouldMixEpisodeAudio(episode, themeJson, orientation, epDir) {
+  const { config } = resolveAudioConfig(episode, themeJson, orientation, { epDir });
+  return config.enabled && (config.explicit || config.explicitSfx || Boolean(config.bgm && episode.bgmTiming) ||
+    existsSync(join(config.libraryDir, 'catalog.json')));
+}
+
 function asTimes(val) {
   if (typeof val === 'number' && Number.isFinite(val)) return [val];
   if (Array.isArray(val)) return val.filter(v => typeof v === 'number' && Number.isFinite(v));
   return [];
 }
 
-export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
+function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
   const errors = [];
   const scenes = Array.isArray(episode?.scenes) ? episode.scenes : [];
   if (!audioCfg?.enabled || audioCfg.sfxDensity === 'off' || audioCfg.sfxPack === 'off') {
@@ -295,14 +304,21 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
 
   const maxT = duration ?? Math.max(0, ...scenes.map(s => Number(s?.to || 0)));
   const rawEvents = [];
+  const occurrences = new Map();
   const pack = audioCfg.sfxPack;
   const isNormal = audioCfg.sfxDensity === 'normal';
 
   const pushEv = (id, at, { sceneId, reason, priority = 2, gainOffsetDb = 0, explicit = false, leadIn = false } = {}) => {
     if (typeof at !== 'number' || !Number.isFinite(at)) return;
+    // Template events follow their scene when it moves. Authored cues retain
+    // their absolute source timestamp even if another cue is inserted earlier.
+    const source = JSON.stringify([sceneId ?? null, id, reason ?? id, explicit ? at : null]);
+    const occurrence = occurrences.get(source) || 0;
+    occurrences.set(source, occurrence + 1);
     if (at < 0 || (maxT > 0 && at > maxT - 0.04)) return;
+    const key = 'sfx-' + createHash('sha256').update(JSON.stringify([source, occurrence])).digest('hex').slice(0, 24);
     rawEvents.push({
-      id,
+      key, id,
       at: Number(at.toFixed(3)),
       sceneId: sceneId || null,
       reason: reason || id,
@@ -832,13 +848,122 @@ export function planSceneSfxEvents(episode, audioCfg, { duration = null } = {}) 
   return { events: deduped, errors };
 }
 
+// Ranges are half-open and use the source clock so saved cuts can be undone.
+export function isAudioTiming(value, duration = Infinity) {
+  return value != null && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === 3 && [value.from, value.to, value.offset].every(Number.isFinite) &&
+    value.from >= 0 && value.to > value.from && value.to <= duration && value.offset >= 0;
+}
+
+function applySfxEdits(episode, config, options) {
+  const selection = selectSceneSfxEvents(episode, config, options);
+  const replacements = episode?.sfxReplacements;
+  const timings = episode?.sfxTimings;
+  if (!replacements && timings === undefined) return selection;
+  if (timings !== undefined && (!timings || typeof timings !== 'object' || Array.isArray(timings))) {
+    selection.errors.push('sfxTimings must be an object keyed by sound occurrence');
+  }
+  const events = selection.events.map(event => {
+    const id = replacements?.[event.key];
+    const resolved = typeof id === 'string' && id !== event.id ? { ...event, sourceId: event.id, id } : event;
+    const timing = timings?.[event.key];
+    if (timing === undefined) return resolved;
+    if (!isAudioTiming(timing, options?.duration ?? Infinity)) {
+      selection.errors.push('Invalid sound timing for ' + event.key);
+      return resolved;
+    }
+    return { ...resolved, baseFrom: event.at, at: timing.from, to: timing.to, offset: timing.offset };
+  });
+  return { events, errors: selection.errors };
+}
+
+export function planSceneSfxEvents(episode, config, options) {
+  const { events, errors } = applySfxEdits(episode, config, options);
+  const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
+  // Remove after clustering and density limits. Removing a sound must not
+  // promote a different, previously inaudible candidate into the mix.
+  return { events: events.filter(event => !removed.has(event.key)), errors };
+}
+
+const clipDurations = new Map();
+
+export function sfxDuration(file, entry, stat) {
+  if (Number.isFinite(entry.duration) && entry.duration > 0) return entry.duration;
+  const version = stat.size + ':' + stat.ctimeMs;
+  const cached = clipDurations.get(file);
+  if (cached?.version === version) return cached.duration;
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration',
+    '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' });
+  const duration = Number(probe.stdout);
+  const seconds = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  clipDurations.set(file, { version, duration: seconds });
+  return seconds;
+}
+
+export function sfxGainDb(sfxEntry, config, gainOffsetDb = 0) {
+  const refLufs = -14.5;
+  const srcLufs = Number.isFinite(Number(sfxEntry.lufs)) ? Number(sfxEntry.lufs) : null;
+  const lufsComp = srcLufs === null ? 0 : Math.max(-4, Math.min(15.5, refLufs - srcLufs));
+  const orientTrim = Math.max(-4, Math.min(2, (config.targetLufs + 14) * 0.7));
+  return Number(((sfxEntry.defaultMixGainDb ?? -7) + lufsComp + orientTrim + (gainOffsetDb || 0)).toFixed(2));
+}
+
+export function listSfxLayers(episode, config, { duration, mediaUrl } = {}) {
+  const { events } = applySfxEdits(episode, config, { duration });
+  if (!events.length) return [];
+  let catalog;
+  try { catalog = loadAudioCatalog(config.libraryDir); }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+  const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
+  const layers = [];
+  for (const { key, id, sourceId = id, at, baseFrom = at, to, offset = 0, sceneId, gainOffsetDb } of events) {
+    const entry = catalog?.sfxById.get(id);
+    const file = entry?.path && entry.commercialSafe !== false && isCommercialSafeLicense(entry.license)
+      ? join(catalog.libraryDir, entry.path) : null;
+    const stat = file ? statSync(file, { throwIfNoEntry: false }) : null;
+    const available = stat?.isFile();
+    // Retain a saved choice after its file disappears so it can be replaced in the editor.
+    if (!available && !Object.hasOwn(episode.sfxReplacements ?? {}, key) && to === undefined) continue;
+    const assetId = entry?.id ?? id;
+    const length = available ? sfxDuration(file, entry, stat) : 0;
+    layers.push({
+      kind: 'sfx', key, sceneId, gainOffsetDb,
+      sourceId: catalog?.sfxById.get(sourceId)?.id ?? sourceId, assetId,
+      label: entry?.title || assetId.split('/').at(-1).replaceAll('-', ' '),
+      from: at, to: to ?? Math.min(duration ?? Infinity, at + length), baseFrom, assetDuration: length, offset, loop: to !== undefined,
+      removed: removed.has(key),
+      ...(!available ? { unavailable: true } : {}),
+      ...(available && mediaUrl ? { url: mediaUrl(file), gain: 10 ** ((sfxGainDb(entry, config, gainOffsetDb) + config.sfxMasterGainDb) / 20) } : {}),
+    });
+  }
+  return layers;
+}
+
+export function resolveCatalogBgmFile(hit, useBedStem) {
+  const relPath = useBedStem
+    ? (hit.bedLoopPath || hit.bedPath || hit.path)
+    : (hit.path || hit.fullPath);
+  const expectedSha = relPath === hit.bedLoopPath
+    ? (hit.stemsSha256?.loopBed60 || hit.bedSha256 || (relPath === hit.path ? hit.sha256 : null))
+    : relPath === hit.bedPath
+      ? (hit.stemsSha256?.bed || null)
+      : relPath === hit.fullPath
+        ? (hit.stemsSha256?.full || hit.sha256 || null)
+        : (hit.sha256 || hit.stemsSha256?.loop60 || null);
+  return { relPath, expectedSha };
+}
+
 export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() } = {}) {
   if (!audioCfg.enabled || !audioCfg.bgm) {
     return { entry: null, absPath: null, license: null, error: null };
   }
 
-  const req = audioCfg.bgm;
-  if (req.endsWith('.wav') || req.endsWith('.flac') || req.endsWith('.mp3') || req.startsWith('./') || req.startsWith('/')) {
+  // A catalog item can share a name with a mood preset or end in a file extension.
+  const literalId = audioCfg.explicitBgmValue || audioCfg.bgm;
+  const catalogEntry = catalog?.bgmById.get(literalId);
+  const exact = catalogEntry?.id === literalId ? catalogEntry : null;
+  const req = exact ? literalId : audioCfg.bgm;
+  if (!exact && (req.endsWith('.wav') || req.endsWith('.flac') || req.endsWith('.mp3') || req.startsWith('./') || req.startsWith('/'))) {
     const abs = isAbsolute(req) ? req : resolve(epDir, req);
     if (!existsSync(abs)) {
       return { entry: null, absPath: abs, license: audioCfg.bgmLicense, error: `audio.bgm file not found: "${req}"` };
@@ -876,7 +1001,7 @@ export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() }
     return { entry: null, absPath: null, license: null, error: `audio catalog not found at ${join(audioCfg.libraryDir, 'catalog.json')}` };
   }
 
-  let hit = catalog.bgmById.get(req);
+  let hit = exact || catalog.bgmById.get(req);
   if (!hit && !audioCfg.explicitBgm) {
     for (const mood of audioCfg.fallbackMoods || []) {
       hit = (catalog.raw.bgm || []).find(b =>
@@ -893,20 +1018,14 @@ export function resolveBgmSelection(audioCfg, catalog, { epDir = process.cwd() }
     return { entry: hit, absPath: null, license: hit.license, error: `audio.bgm "${hit.id}" has non-commercial or unverified license "${hit.license}"` };
   }
 
-  const relPath = audioCfg.useBedStem
-    ? (hit.bedLoopPath || hit.bedPath || hit.path)
-    : (hit.path || hit.fullPath);
+  const { relPath, expectedSha } = resolveCatalogBgmFile(hit, audioCfg.useBedStem);
+  if (!relPath) {
+    return { entry: hit, absPath: null, license: hit.license, error: `audio.bgm "${hit.id}" has no audio file in the catalog` };
+  }
   const absPath = join(catalog.libraryDir, relPath);
   if (!existsSync(absPath)) {
     return { entry: hit, absPath, license: hit.license, error: `audio.bgm "${hit.id}" missing audio file "${relPath}"` };
   }
-  const expectedSha = relPath === hit.bedLoopPath
-    ? (hit.stemsSha256?.loopBed60 || hit.bedSha256 || (relPath === hit.path ? hit.sha256 : null))
-    : relPath === hit.bedPath
-      ? (hit.stemsSha256?.bed || null)
-      : relPath === hit.fullPath
-        ? (hit.stemsSha256?.full || hit.sha256 || null)
-        : (hit.sha256 || hit.stemsSha256?.loop60 || null);
   if (!expectedSha) {
     return {
       entry: hit,
@@ -945,6 +1064,10 @@ export function validateEpisodeAudio(episode, {
     };
   }
 
+  const bgmTiming = episode?.bgmTiming;
+  if (bgmTiming !== undefined && !isAudioTiming(bgmTiming, duration ?? Infinity)) {
+    errors.push('Invalid bgmTiming: expected from, to and offset within the source timeline');
+  }
   const { events, errors: sfxPlanErrors } = planSceneSfxEvents(episode, config, { duration });
   errors.push(...sfxPlanErrors);
 
@@ -980,7 +1103,7 @@ export function validateEpisodeAudio(episode, {
 
   const catalog = loadAudioCatalog(config.libraryDir);
   if (!catalog) {
-    if (config.explicitLibraryDir || config.explicitBgm) {
+    if (config.explicitLibraryDir || config.explicitBgm || config.explicitSfx || (config.bgm && bgmTiming)) {
       errors.push(`audio catalog not found at ${join(config.libraryDir, 'catalog.json')}`);
     } else {
       warnings.push(`audio library not found at ${config.libraryDir}; use --dry-audio or populate catalog.json before --render`);
@@ -1010,7 +1133,7 @@ export function validateEpisodeAudio(episode, {
   if (config.bgm) {
     resolvedBgm = resolveBgmSelection(config, catalog, { epDir });
     if (resolvedBgm.error) {
-      if (config.explicit || (catalog.raw.bgm || []).length > 0) {
+      if (config.explicit || bgmTiming || (catalog.raw.bgm || []).length > 0) {
         errors.push(resolvedBgm.error);
       } else {
         warnings.push(`${resolvedBgm.error} (library has 0 BGM tracks ingested yet)`);
@@ -1043,16 +1166,13 @@ export function validateEpisodeAudio(episode, {
       errors.push(`SFX "${sfxEntry.id}" sha256 mismatch on "${sfxEntry.path}" (expected ${sfxEntry.sha256}, got ${actualSfxSha})`);
       continue;
     }
-    const refLufs = -14.5;
-    const srcLufs = Number.isFinite(Number(sfxEntry.lufs)) ? Number(sfxEntry.lufs) : null;
-    const lufsComp = srcLufs === null ? 0 : Math.max(-4, Math.min(15.5, refLufs - srcLufs));
-    const orientTrim = Math.max(-4, Math.min(2, (config.targetLufs - (-14)) * 0.7));
+
     resolvedEvents.push({
       ...ev,
       canonicalId: sfxEntry.id,
       absPath: absSfx,
       license: sfxEntry.license,
-      gainDb: Number(((sfxEntry.defaultMixGainDb ?? -7) + lufsComp + orientTrim + (ev.gainOffsetDb || 0)).toFixed(2)),
+      gainDb: sfxGainDb(sfxEntry, config, ev.gainOffsetDb),
     });
   }
 
@@ -1066,6 +1186,7 @@ export function validateEpisodeAudio(episode, {
       bgmTitle: resolvedBgm?.entry?.title || null,
       bgmPath: resolvedBgm?.absPath || null,
       bgmLicense: resolvedBgm?.license || null,
+      bgmTiming,
       useBedStem: config.useBedStem,
       bgmEnterAt: config.bgmEnterAt,
       bgmFadeInSec: config.bgmFadeInSec,
@@ -1183,7 +1304,7 @@ export function buildSfxTimelineWav(resolvedEvents, durationSec, outWavPath, { m
     if (!ev.absPath || !existsSync(ev.absPath)) continue;
     const clip = decodeWavPcm16Stereo48k(ev.absPath, cacheMap);
     const startFrame = Math.max(0, Math.round(ev.at * sr));
-    if (startFrame >= totalFrames) continue;
+    if (!clip.frames || startFrame >= totalFrames) continue;
     let rawGainLin = 10 ** (((ev.gainDb ?? -7) + masterGainDb) / 20);
     let clipPeak = 0;
     for (let i = 0; i < clip.frames; i++) {
@@ -1192,26 +1313,34 @@ export function buildSfxTimelineWav(resolvedEvents, durationSec, outWavPath, { m
     }
     const maxSafeLin = clipPeak > 1e-4 ? (0.68 / clipPeak) : rawGainLin;
     const gainLin = Math.min(rawGainLin, maxSafeLin);
-    const len = Math.min(clip.frames, totalFrames - startFrame);
+    const end = ev.to === undefined ? startFrame + clip.frames : Math.round(ev.to * sr);
+    const len = Math.min(end, totalFrames) - startFrame;
+    let sourceFrame = Math.round(((ev.offset ?? 0) % (clip.frames / sr)) * sr) % clip.frames;
     for (let i = 0; i < len; i++) {
-      left[startFrame + i] += clip.left[i] * gainLin;
-      right[startFrame + i] += clip.right[i] * gainLin;
+      left[startFrame + i] += clip.left[sourceFrame] * gainLin;
+      right[startFrame + i] += clip.right[sourceFrame] * gainLin;
+      if (++sourceFrame === clip.frames) sourceFrame = 0;
     }
   }
   return writeWavPcm16Stereo48k(outWavPath, left, right);
 }
 
-export function buildBgmEnvelopeExpr({ duration, enterAt = 0, fadeInSec = 0.65, fadeOutSec = 1.2, muteRanges = [] }) {
+export function buildBgmEnvelopeExpr({ duration, timing, enterAt = 0, fadeInSec = 0.65, fadeOutSec = 1.2, muteRanges = [] }) {
   const factors = [];
-  const fi = Math.max(0.25, Number(fadeInSec || 0.45));
-  if (enterAt > 0) {
-    factors.push(`if(lt(t,${enterAt.toFixed(3)}),0,if(lt(t,${(enterAt + fi).toFixed(3)}),(t-${enterAt.toFixed(3)})/${fi.toFixed(3)},1))`);
+  if (timing) {
+    if (fadeInSec > 0) factors.push(`clip((t-${timing.from})/${fadeInSec},0,1)`);
+    if (fadeOutSec > 0) factors.push(`clip((${timing.to}-t)/${fadeOutSec},0,1)`);
   } else {
-    factors.push(`if(lt(t,0.35),t/0.35,1)`);
-  }
-  if (fadeOutSec > 0 && duration > fadeOutSec + 0.5) {
-    const foStart = Math.max(0, duration - fadeOutSec);
-    factors.push(`if(gt(t,${foStart.toFixed(3)}),max(0,(${duration.toFixed(3)}-t)/${fadeOutSec.toFixed(3)}),1)`);
+    const fi = Math.max(0.25, Number(fadeInSec || 0.45));
+    if (enterAt > 0) {
+      factors.push(`if(lt(t,${enterAt.toFixed(3)}),0,if(lt(t,${(enterAt + fi).toFixed(3)}),(t-${enterAt.toFixed(3)})/${fi.toFixed(3)},1))`);
+    } else {
+      factors.push(`if(lt(t,0.35),t/0.35,1)`);
+    }
+    if (fadeOutSec > 0 && duration > fadeOutSec + 0.5) {
+      const foStart = Math.max(0, duration - fadeOutSec);
+      factors.push(`if(gt(t,${foStart.toFixed(3)}),max(0,(${duration.toFixed(3)}-t)/${fadeOutSec.toFixed(3)}),1)`);
+    }
   }
   for (const mr of muteRanges) {
     const rDown = 0.14;
@@ -1222,7 +1351,20 @@ export function buildBgmEnvelopeExpr({ duration, enterAt = 0, fadeInSec = 0.65, 
       `if(lt(t,${d0.toFixed(3)}),1,if(lt(t,${mr.from.toFixed(3)}),(${mr.from.toFixed(3)}-t)/${Math.max(0.01, mr.from - d0).toFixed(3)},if(lt(t,${mr.to.toFixed(3)}),0,if(lt(t,${u1.toFixed(3)}),(t-${mr.to.toFixed(3)})/${rUp.toFixed(3)},1))))`
     );
   }
-  return factors.join('*');
+  return factors.join('*') || '1';
+}
+
+function bgmClipFilter(plan, duration, eq) {
+  const timing = plan.bgmTiming;
+  if (!timing) return `atrim=0:${duration.toFixed(4)},asetpts=PTS-STARTPTS,${eq}`;
+  const seconds = sfxDuration(plan.bgmPath, {}, statSync(plan.bgmPath));
+  if (!(seconds > 0)) throw new Error('Cannot determine music duration for ' + plan.bgmPath);
+  const sr = 48000;
+  const first = Math.round((timing.offset % seconds) * sr);
+  const start = Math.round(timing.from * sr);
+  const length = Math.round(timing.to * sr) - start;
+  return `aresample=${sr},atrim=start_sample=${first}:end_sample=${first + length},asetpts=PTS-STARTPTS,${eq},` +
+    `adelay=${start}S:all=1,apad=whole_len=${Math.ceil(duration * sr)}`;
 }
 
 export function measureAudioLoudness(filePath) {
@@ -1348,6 +1490,7 @@ export function renderEpisodeAudioMix({
     const envExpr = buildBgmEnvelopeExpr({
       duration,
       enterAt: plan.bgmEnterAt,
+      timing: plan.bgmTiming,
       fadeInSec: plan.bgmFadeInSec,
       fadeOutSec: plan.bgmFadeOutSec,
       muteRanges: plan.muteRanges,
@@ -1381,7 +1524,7 @@ export function renderEpisodeAudioMix({
       : `[bgm_env]anull[bgm_out]`;
     const fg = [
       `[0:a]asplit=2[v_main][v_sc]`,
-      `[1:a]atrim=0:${duration.toFixed(4)},asetpts=PTS-STARTPTS,${bgmEq},volume=${bgmGainDb.toFixed(2)}dB,volume='${envExpr}':eval=frame[bgm_env]`,
+      `[1:a]${bgmClipFilter(plan, duration, bgmEq)},volume=${bgmGainDb.toFixed(2)}dB,volume='${envExpr}':eval=frame[bgm_env]`,
       ...(useSc ? [scFilter] : [`[v_sc]anullsink`, scFilter]),
       `[v_main][bgm_out][2:a]amix=inputs=3:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.8318:attack=4:release=40:level=disabled[premix]`,
     ].join(';');

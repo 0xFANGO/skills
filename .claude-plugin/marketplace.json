@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "fango-cut",
-      "description": "End-to-end video editing skill for talking-head and screencast videos powered by HyperFrames, Whisper, and FFmpeg.",
+      "description": "Edit talking-head videos and screencasts in a local timeline, review captions, and export with HyperFrames and FFmpeg.",
       "version": "0.1.0",
       "source": "./",
       "skills": [

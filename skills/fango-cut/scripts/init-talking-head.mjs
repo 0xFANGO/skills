@@ -11,7 +11,7 @@
 //         └── assets/
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { probeVideo } from './subtitles.mjs';
@@ -234,6 +234,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
   });
 
   if (!episode.transcript) delete episode.transcript;
+  if (activeVideo !== absVideo) episode.sourceVideo = relative(workDir, absVideo);
 
   const epPath = join(workDir, 'episode.json');
   writeFileSync(epPath, JSON.stringify(episode, null, 2) + '\n');
@@ -253,7 +254,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
   };
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   const videoArg = args.find(a => !a.startsWith('--'));
   const has = f => args.includes(f);
@@ -281,6 +282,7 @@ function main() {
       '  --transcript <path>     Reuse an existing transcript.json',
       '  --clean-noise           Run mouth-noise cleanup before scaffolding',
       '  --skip-transcribe       Skip Whisper ASR',
+      '  --edit                  Launch the visual editor when the first cut is ready',
       '  --flat                  Keep work files at episode root instead of _work/',
       '  --language <zh|en|auto> ASR language (default: zh)',
     ].join('\n'));
@@ -293,6 +295,25 @@ function main() {
     if (['false', 'off', 'none'].includes(val.trim().toLowerCase())) return false;
     return val;
   };
+  if (has('--edit')) {
+    const title = opt('--title') || basename(resolve(videoArg)).replace(/\.[^.]+$/, '');
+    const { workDir } = resolveEpisodeDirs({ outDir: opt('--out-dir'), slug: opt('--slug') || title, flat: has('--flat') });
+    const existing = join(workDir, 'episode.json');
+    if (existsSync(existing)) {
+      const episode = JSON.parse(readFileSync(existing, 'utf8'));
+      const requested = realpathSync(resolve(videoArg));
+      const matches = [episode.video, episode.sourceVideo].some(file => {
+        if (typeof file !== 'string') return false;
+        const candidate = resolve(workDir, file);
+        return existsSync(candidate) && realpathSync(candidate) === requested;
+      });
+      if (!matches) throw new Error('This output directory already contains an edit for different footage. Choose another --out-dir, or open the existing episode.json with editor-server.mjs.');
+      console.log('Opening existing edit: ' + existing);
+      const { launchEditor } = await import('./editor-server.mjs');
+      await launchEditor(existing);
+      return;
+    }
+  }
   const res = scaffoldTalkingHeadEpisode(videoArg, {
     outDir: opt('--out-dir'),
     slug: opt('--slug'),
@@ -310,6 +331,12 @@ function main() {
     flat: has('--flat'),
     language: opt('--language') || 'zh',
   });
+  if (has('--edit')) {
+    const { launchEditor } = await import('./editor-server.mjs');
+    await launchEditor(res.epPath);
+    return;
+  }
+  const quoteArg = value => "'" + value.replaceAll("'", "'\\''") + "'";
   console.log(JSON.stringify({
     ...res,
     beautyCheck: 'Inspect raw footage before rendering: if camera/app beauty smoothing is already sufficient, set beauty to "off" (or pass --no-beauty) to avoid double-smoothing.',
@@ -317,14 +344,15 @@ function main() {
       mascotCheck: 'framed-ip currently falls back to the built-in 0xFANGO demo mascot/avatar (demo use only). Before publishing, ask the user whether to plug in their own IP/logo (--sticker/--avatar or .fango-cut.json) or disable them (--no-mascot / "sticker": false, "avatar": false).',
     } : {}),
     nextSteps: [
-      `node ${join(SCRIPT_DIR, 'compose.mjs')} ${res.epPath} --check`,
-      `node ${join(SCRIPT_DIR, 'compose.mjs')} ${res.epPath} --audio-preview ${join(res.workDir, 'audio-preview.mp3')}`,
-      `node ${join(SCRIPT_DIR, 'compose.mjs')} ${res.epPath} --sheet ${join(res.workDir, 'sheet.jpg')}`,
-      `node ${join(SCRIPT_DIR, 'compose.mjs')} ${res.epPath} --render ${res.renderPath}`,
+      `node ${quoteArg(join(SCRIPT_DIR, 'editor-server.mjs'))} ${quoteArg(res.epPath)}`,
+      `node ${quoteArg(join(SCRIPT_DIR, 'compose.mjs'))} ${quoteArg(res.epPath)} --check`,
+      `node ${quoteArg(join(SCRIPT_DIR, 'compose.mjs'))} ${quoteArg(res.epPath)} --audio-preview ${quoteArg(join(res.workDir, 'audio-preview.mp3'))}`,
+      `node ${quoteArg(join(SCRIPT_DIR, 'compose.mjs'))} ${quoteArg(res.epPath)} --sheet ${quoteArg(join(res.workDir, 'sheet.jpg'))}`,
+      `node ${quoteArg(join(SCRIPT_DIR, 'compose.mjs'))} ${quoteArg(res.epPath)} --render ${quoteArg(res.renderPath)}`,
     ],
   }, null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main();
+  main().catch(err => { console.error(err.message); process.exitCode = 1; });
 }

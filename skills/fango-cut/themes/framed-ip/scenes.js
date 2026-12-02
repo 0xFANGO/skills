@@ -295,12 +295,13 @@ function resolveSplitStageGeo(scene, ctx = {}) {
   return { ratio: isHeavy ? 'screen-heavy' : 'balanced', upper: spec.upper, lower: spec.lower, mediaRect, hasClip, hasHeader, headerH };
 }
 
+export function showsFrameChrome(scene, ctx = {}) {
+  return ctx.orientation !== 'landscape' && ctx.orientation !== 'standard' && ctx.episode?.frameChrome !== false &&
+    scene?.mode !== 'broll-full' && scene?.template !== 'chatMockup' && !FULL_DARK_TEMPLATES.has(scene?.template);
+}
+
 export function renderFrameChromeHtml(scene, t, ctx = {}) {
-  if (ctx.orientation === 'landscape' || ctx.orientation === 'standard') return '';
-  if (ctx.episode?.frameChrome === false) return '';
-  if (scene?.mode === 'broll-full') return '';
-  if (scene?.template === 'chatMockup') return '';
-  if (scene?.template && FULL_DARK_TEMPLATES.has(scene.template)) return '';
+  if (!showsFrameChrome(scene, ctx)) return '';
 
   const W = ctx.canvas?.width || 1080;
   const H = ctx.canvas?.height || 1920;
@@ -353,7 +354,7 @@ export function renderFrameChromeHtml(scene, t, ctx = {}) {
       ${grainUrl ? `<svg class="fip-frame-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><image href="${grainUrl}" width="${W}" height="${H}" preserveAspectRatio="none" mask="url(#${bezelMaskId})" opacity="0.055" /></svg>` : ''}
       <div class="fip-footer" data-qa-bg="${pal.bg}">
         <div class="fip-progress-wrap">
-          ${stickerUrl ? `<img class="fip-ip-mini" src="${esc(stickerUrl)}" alt="" style="left:${ipLeftPx}px;transform:translateX(-50%) translateY(${gentleBob}px)" />` : ''}
+          ${stickerUrl ? `<img class="fip-ip-mini" src="${esc(stickerUrl)}" data-image-slot="sticker" alt="" style="left:${ipLeftPx}px;transform:translateX(-50%) translateY(${gentleBob}px)" />` : ''}
           <div class="fip-crayon-track">
             ${restUrl ? `<img class="fip-crayon-rest" src="${restUrl}" alt="" />` : ''}
             <div class="fip-crayon-fill-clip" style="width:${(progress * 100).toFixed(3)}%">
@@ -557,7 +558,7 @@ function renderIrisSignoff(scene, t, ctx = {}) {
   const radius = Math.max(0, 1140 * (1 - closeP));
   const cardP = easeOutBack(prog(t, scene.from + irisDur * 0.62, 0.28));
   const cardAlpha = clamp(prog(t, scene.from + irisDur * 0.55, 0.20));
-  const avatarUrl = scene.avatar || ctx.episode?.themeAssets?.avatarUrl || '';
+  const avatarUrl = scene.avatar ?? ctx.episode?.themeAssets?.avatarUrl;
   const handle = scene.handle !== undefined ? scene.handle : (ctx.episode?.handle || '');
   const cta = scene.cta !== undefined ? scene.cta : (ctx.episode?.cta || '');
 
@@ -568,9 +569,7 @@ function renderIrisSignoff(scene, t, ctx = {}) {
         <path fill="url(#fipGradIris)" fill-rule="evenodd" d="M 0 0 H ${W} V ${H} H 0 Z ${circleSubpath(540, 860, radius)}" />
       </svg>
       <div class="fip-signoff-card" style="opacity:${cardAlpha};transform:scale(${0.84 + 0.16 * cardP})">
-        <div class="fip-signoff-avatar">
-          ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="" />` : ''}
-        </div>
+        ${avatarUrl ? `<div class="fip-signoff-avatar"><img src="${esc(avatarUrl)}" data-image-slot="avatar" alt="" /></div>` : ''}
         ${handle ? `<div class="fip-signoff-handle">${esc(handle)}</div>` : ''}
         ${cta ? `<div class="fip-signoff-cta" data-qa-bg="#F3C856">${esc(cta)}</div>` : ''}
       </div>
@@ -598,10 +597,10 @@ function renderSplitWipe(scene, t, ctx = {}) {
   const hasCards = Boolean(scene.beforeImage || scene.afterImage || scene.beforeText || scene.afterText);
 
   const beforeInner = scene.beforeImage
-    ? `<img src="${esc(scene.beforeImage)}" alt="" />`
+    ? `<img src="${esc(scene.beforeImage)}" data-image-slot="beforeImage" alt="" />`
     : (scene.beforeText ? `<div style="font-size:48px;font-weight:700;text-align:center;line-height:1.35">${rich(scene.beforeText)}</div>` : '');
   const afterInner = scene.afterImage
-    ? `<img src="${esc(scene.afterImage)}" alt="" />`
+    ? `<img src="${esc(scene.afterImage)}" data-image-slot="afterImage" alt="" />`
     : (scene.afterText ? `<div style="font-size:48px;font-weight:700;text-align:center;line-height:1.35;color:#1D439B">${rich(scene.afterText)}</div>` : '');
 
   return `
@@ -676,7 +675,7 @@ function renderSplitStage(scene, t, ctx = {}) {
   const { upper, hasClip, hasHeader } = geo;
   const posStyle = `left:${upper.x}px;top:${upper.y}px;width:${upper.w}px;height:${upper.h}px;border-radius:${upper.radius || 34}px`;
 
-  const isAnnotatedStill = !hasClip && Boolean(scene.image)
+  const isAnnotatedStill = !hasClip && (scene.image || (scene.hiddenImages?.includes('image') && scene.clipAnnotations?.length))
     && (scene.ratio === 'screen-heavy' || scene.windowChrome === true || (Array.isArray(scene.clipAnnotations) && scene.clipAnnotations.length > 0));
 
   if (hasClip || isAnnotatedStill) {
@@ -688,8 +687,8 @@ function renderSplitStage(scene, t, ctx = {}) {
       ? `;opacity:${alpha.toFixed(3)};transform:translateY(${((1 - pIn) * -12).toFixed(1)}px)`
       : '';
     const showBar = isAnnotatedStill ? (scene.windowChrome !== false) : hasHeader;
-    const stageMedia = isAnnotatedStill
-      ? `<img class="fip-split-still-img" src="${esc(scene.image)}" alt="" />`
+    const stageMedia = isAnnotatedStill && scene.image
+      ? `<img class="fip-split-still-img" src="${esc(scene.image)}" data-image-slot="image" alt="" />`
       : '';
     return `
       <div class="fip-split-upper ${hasClip ? 'is-clip' : 'is-still-stage'}" style="${posStyle}${animStyle}">
@@ -713,7 +712,7 @@ function renderSplitStage(scene, t, ctx = {}) {
 
   let bodyHtml = '';
   if (scene.image) {
-    bodyHtml = `<div class="fip-split-media"><img src="${esc(scene.image)}" alt="" /></div>`;
+    bodyHtml = `<div class="fip-split-media"><img src="${esc(scene.image)}" data-image-slot="image" alt="" /></div>`;
   } else if (Array.isArray(scene.code) || typeof scene.code === 'string') {
     const lines = Array.isArray(scene.code) ? scene.code : String(scene.code).split('\n');
     bodyHtml = `<div class="fip-split-code" data-qa-bg="#1B1D23">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
@@ -864,7 +863,7 @@ function renderGridConcept(scene) {
       <div class="wg-grid-stage">
         ${scene.title ? `<div class="wg-grid-title">${rich(scene.title)}</div>` : ''}
         <div class="wg-concept-card" data-qa="card" data-qa-bg="#FFFDF9">
-          ${scene.image ? `<img class="wg-concept-img" src="${esc(scene.image)}" alt="" />` : ''}
+          ${scene.image ? `<img class="wg-concept-img" src="${esc(scene.image)}" data-image-slot="image" alt="" />` : ''}
           ${tags ? `<div class="wg-concept-tags">${tags}</div>` : ''}
         </div>
       </div>
@@ -876,11 +875,23 @@ function renderFloatVisual(scene, t) {
   const showFrom = scene.showFrom ?? scene.from;
   const showTo = scene.showTo ?? scene.to;
   if (t < showFrom || t > showTo) return '';
+  let image = scene.image;
+  let slot = 'image';
+  if (Array.isArray(scene.images) && scene.images.length) {
+    const switches = scene.cues?.switchAt;
+    const index = switches?.length
+      ? switches.filter(at => t >= at).length
+      : Math.floor((t - showFrom) * scene.images.length / Math.max(0.001, showTo - showFrom));
+    const active = Math.min(index, scene.images.length - 1);
+    image = scene.images[active];
+    slot = 'images.' + active;
+  }
+  if (!image && !scene.caption && scene.hiddenImages?.length) return '';
   const p = easeOutCubic(prog(t, showFrom, 0.22));
   const alpha = Math.min(p, clamp((showTo - t) / 0.16, 0, 1));
   return `
     <div class="wg-float-card no-kicker" data-qa="card" data-qa-bg="#FFFBF8" style="left:82px;right:82px;top:110px;opacity:${alpha};transform:translateY(${(1 - p) * 16}px)">
-      ${scene.image ? `<div class="wg-float-shot-wrap"><img class="wg-float-shot" src="${esc(scene.image)}" alt="" /></div>` : ''}
+      ${image ? `<div class="wg-float-shot-wrap"><img class="wg-float-shot" src="${esc(image)}" data-image-slot="${slot}" alt="" /></div>` : ''}
       ${scene.caption ? `<div class="wg-float-caption">${rich(scene.caption)}</div>` : ''}
     </div>
   `;
@@ -1101,10 +1112,10 @@ function renderChatMockup(scene, t, ctx = {}) {
       `;
     }).join('');
 
-    const previewBodyHtml = pv.image ? `
+    const previewBodyHtml = pv.image || hasAfter || (callouts.length && scene.hiddenImages?.includes('preview.image')) ? `
       <div class="fip-cm-wb-media">
-        <img class="fip-cm-wb-img" src="${esc(pv.image)}" alt="" />
-        ${hasAfter ? `<img class="fip-cm-wb-img is-after" src="${esc(pv.afterImage)}" alt="" style="opacity:${switchP.toFixed(3)}" />` : ''}
+        ${pv.image ? `<img class="fip-cm-wb-img" src="${esc(pv.image)}" data-image-slot="preview.image" alt="" />` : ''}
+        ${hasAfter ? `<img class="fip-cm-wb-img is-after" src="${esc(pv.afterImage)}" data-image-slot="preview.afterImage" alt="" style="opacity:${switchP.toFixed(3)}" />` : ''}
         ${calloutsHtml}
       </div>
     ` : `
@@ -1394,7 +1405,7 @@ function renderScreenFocus(scene, t, ctx = {}) {
     const widthPx = ctx?.layout?.cameraPip?.w || 336;
     const isCompactIcon = Boolean(sl.sticker && !sl.desc);
     const stickerHtml = sl.sticker
-      ? `<div class="fip-ls-slip-sticker-wrap${isCompactIcon ? ' is-centered' : ''}"><img class="fip-ls-slip-sticker${isCompactIcon ? ' is-featured' : ''}" src="${esc(sl.sticker)}" alt="" /></div>`
+      ? `<div class="fip-ls-slip-sticker-wrap${isCompactIcon ? ' is-centered' : ''}"><img class="fip-ls-slip-sticker${isCompactIcon ? ' is-featured' : ''}" src="${esc(sl.sticker)}" data-image-slot="slip.sticker" alt="" /></div>`
       : '';
     slipHtml = `
       <div class="fip-ls-slip${isCompactIcon ? ' is-compact' : ''}" data-qa="card" data-qa-bg="${cardBg}" style="
@@ -1486,7 +1497,7 @@ function renderVisualFlow(scene, t, ctx = {}) {
 
     const node = `
       <div class="fip-vf-node" style="opacity:${op.toFixed(3)};transform:scale(${scVal.toFixed(3)}) rotate(${rot}deg)">
-        ${it.image ? `<img class="fip-vf-stk" src="${esc(it.image)}" alt="" style="height:${hPx}px" />` : ''}
+        ${it.image ? `<img class="fip-vf-stk" src="${esc(it.image)}" data-image-slot="items.${idx}.image" alt="" style="height:${hPx}px" />` : ''}
         ${lblHtml}
       </div>
     `;

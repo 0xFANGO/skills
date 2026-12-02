@@ -4,7 +4,7 @@
 
 English · [简体中文](fango-cut.zh-CN.md) · [← 0xFANGO/skills](../README.md)
 
-`fango-cut` is an end-to-end agent video editing skill focused on two production pipelines: **9:16 portrait talking-head videos** and **16:9 landscape software screencasts**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and broadcast-standard loudness—no manual timeline dragging required.
+`fango-cut` is an end-to-end agent video editing skill focused on two production pipelines: **9:16 portrait talking-head videos** and **16:9 landscape software screencasts**. Hand it raw camera or screen footage and let one declarative pipeline handle transcription, breath/noise cleanup, portrait framing, screencast spotlighting, smart subtitles, layout QA, and loudness normalization. Open the [local editor](#edit-in-the-browser) to change a cut or correct a caption by ear.
 
 ---
 
@@ -84,6 +84,29 @@ System prerequisites:
 ---
 
 ## Quick Start
+
+### Edit in the browser
+
+![The prepared video beside its editable elements and three timed tracks](../assets/fango-cut/editor.webp)
+
+```sh
+SKILL=.agents/skills/fango-cut
+node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
+```
+
+Open the local address printed in the terminal and press play to watch the edit with sound. Select a row under **片中元素** or a clip on its track to seek to that moment. The preview highlights the selected image or caption. Choose **改字** to edit a caption or **移除** to remove one occurrence of an image or sound. Use **恢复** or undo to bring it back.
+
+The background music row covers the entire cut. Audition a library track on its own, then apply it to hear the mix with the voice. The replace action beside a sound effect changes that occurrence. The picker uses the configured local audio catalog and identifies material synced with Eagle.
+
+The editor autosaves and previews edits directly. Choose **导出 MP4** when you need a video file. The editor renders and downloads the movie. For an existing export of the current cut, choose **下载 MP4**. The matching SRT is available from **下载字幕** in the header. Both files also live in `editor-exports/` beside `episode.json`.
+
+Keep the source footage and editable episode with the finished MP4. Images and sound already baked into a source video require the original layers. For precomposed sources, caption edits update the SRT sidecar.
+
+Drag a music, sound effect or caption clip to move it. Select the clip and drag either edge to adjust its duration. Extending a sound effect beyond its source loops the audio. When captions touch, dragging into a neighbor shortens it while preserving at least one frame. To reopen an episode with a finished video of that revision, pass the MP4 to the editor.
+
+```sh
+node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" --preview "output/My episode/My episode.mp4"
+```
 
 ### Talking-Head Scaffold & Render
 
@@ -170,6 +193,8 @@ Set `"sticker": false` and `"avatar": false` (or pass `--no-mascot`) to hide the
 ---
 
 ## Standing on the Shoulders of Giants
+
+The linked shot list, playhead and versioned exports draw on the [video-talkcraft workbench](https://github.com/Vincentwei1021/video-talkcraft/tree/a2580bc56047870ea7a292c325055c875eb3ac50/workbench).
 
 `fango-cut` builds on work from the open-source community:
 

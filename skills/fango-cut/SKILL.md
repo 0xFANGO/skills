@@ -2,8 +2,8 @@
 name: fango-cut
 description: |
   End-to-end video editing pipeline for talking-head and screencast videos powered by HyperFrames, Whisper, and FFmpeg. Covers word-level transcription, mouth-noise cleanup, custom-font smart subtitles with PiP avoidance, 21 declarative HTML/Canvas themes, Apple Vision portrait framing and cutout, 16:9 screencast semantic spotlighting, and EBU R128 audio mixing.
-  Use when editing talking-head or screencast videos, adding custom-font subtitles, rendering B-roll motion graphics, cleaning mouth noise, or assembling final publishable MP4/SRT deliverables.
-  Triggers: /fango-cut, "edit this video", "add subtitles", "render B-roll", "剪辑这条口播", "给视频加字幕", "做录屏聚焦".
+  Use when opening or resuming the local visual editor, trimming a scene, correcting subtitle timing, editing talking-head or screencast videos, adding custom-font subtitles, rendering B-roll motion graphics, cleaning mouth noise, or assembling final publishable MP4/SRT deliverables.
+  Triggers: /fango-cut, "打开剪辑工作台", "edit this video", "add subtitles", "render B-roll", "剪辑这条口播", "给视频加字幕", "做录屏聚焦".
 ---
 
 # fango-cut
@@ -79,6 +79,22 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
 ```
 
 Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--sticker <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
+
+### Open the visual editor
+
+When the user wants to review or adjust a cut, open the episode with the finished MP4 from the same revision. Give the user the local address and keep the server running while they edit.
+
+```bash
+node "$SKILL/scripts/editor-server.mjs" "output/My episode/_work/episode.json" --preview "output/My episode/My episode.mp4"
+```
+
+If you only have the episode, omit `--preview`. The editor previews the source and editable layers and can reuse a matching local export. For a new talking-head project, add `--edit` to the scaffold command. Repeating it with the same source and output directory reopens the saved cut.
+
+Hand off the editable episode with its source footage, image references, separate sound effects and subtitle cues alongside the corresponding finished MP4. Open that episode with `--preview` so the user can play the cut with sound and change its elements. Opening a flattened MP4 as source cannot recover artwork, captions or sounds baked into it.
+
+**片中元素** lists the project's images, captions and sound effects. Selecting a row or its track seeks the monitor to the element and highlights a visible image or caption. Use **改字** to edit a caption and **移除** or **恢复** to change an individual image or sound. The background music row stays visible even when silent. Audition a track, then apply it to hear it with the voice. A sound effect can be replaced at its existing time. The editor autosaves the episode and previews edits directly. Read the saved episode before making a further agent edit.
+
+Choose **导出 MP4** to render and download the movie, **下载 MP4** for a matching existing export, or **下载字幕** for its SRT. Both files live under `editor-exports/` beside the episode. On the workbench timeline, drag music, sound effects or captions to move them, or drag the ends to adjust their duration. Adjacent captions keep their order. Extending a sound effect beyond its natural length loops it. Use the Gate 3 render command for the normal publishing-folder output.
 
 ### Gate 1: Transcribe & Plan Storyboard
 

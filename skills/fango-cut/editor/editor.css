@@ -1827,3 +1827,11 @@ body[data-view='script'][data-panel='layers'] .workspace {
     column-gap: 4px;
   }
 }
+
+#cameraCrop { position: absolute; inset: 0; overflow: hidden; }
+#picture.editing-live { flex: none; display: block; overflow: hidden; }
+.editing-live #cameraCrop, #liveClipBox { position: absolute; inset: auto; overflow: hidden; }
+.editing-live #video { position: absolute; max-width: none; max-height: none; }
+#liveStage { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: top left; pointer-events: none; background: transparent; }
+#liveClipBox { pointer-events: none; }
+#liveClip { object-fit: cover; }

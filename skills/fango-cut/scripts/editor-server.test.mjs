@@ -225,3 +225,47 @@ test('successive saves while a preview is pending publish only the last revision
   const pcm = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', downloaded, '-vn', '-ac', '1', '-ar', '48000', '-f', 's16le', '-']);
   assert.ok(pcm.length >= 0.59 * 48000 * 2 && pcm.some(byte => byte !== 0));
 });
+
+test('live stage uses project geometry and streams only the current project’s separate sound effects', async t => {
+  const { dir, episode, media, initial } = await fixture(t);
+  const sound = join(dir, 'click.wav');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=600:duration=0.1', sound]);
+  await writeFile(join(dir, 'catalog.json'), JSON.stringify({
+    sfx: [{ id: 'click', path: 'click.wav', duration: 0.1, license: 'CC0-1.0' }],
+  }));
+  const scene = { ...initial.scenes[0], template: 'splitStage', image: 'overlay.png', hiddenImages: ['image'],
+    sfx: [{ id: 'click', at: 0.25 }], sfxReplace: true };
+  await writeFile(episode, JSON.stringify({
+    ...initial, audio: { libraryDir: '.', bgm: false }, scenes: [scene], orientation: 'portrait',
+  }));
+  const editor = await startEditor(episode, { previewPath: media });
+  t.after(() => editor.close());
+  const { get, json } = client(editor);
+  const project = await json('/api/project');
+  const live = project.livePreview;
+  assert.deepEqual(live.sourceSize, { width: 64, height: 96 });
+  const { normal, withoutImage } = live.placements[0];
+  assert.ok(normal.splitGeo);
+  assert.ok(withoutImage.dest.h > normal.dest.h);
+  assert.ok(Number.isFinite(normal.subtitle.yRatio));
+  assert.equal(live.bgm, null);
+  const effect = project.sfxLayers[0];
+  assert.ok(effect.gain > 0);
+  assert.match(effect.url, /^\/media\/preview\/[a-f0-9]{64}$/);
+  const chunk = await get(effect.url, { headers: { Range: 'bytes=0-3' } });
+  assert.equal(chunk.status, 206);
+  assert.equal(chunk.headers.get('Content-Type'), 'audio/wav');
+  assert.equal(await chunk.text(), 'RIFF');
+  assert.equal((await get('/media/preview/catalog.json')).status, 404);
+  const stage = await get('/preview/stage.html');
+  assert.equal(stage.headers.get('Content-Security-Policy'), "frame-ancestors 'self'");
+  const html = await stage.text();
+  assert.ok(html.includes('window.initStage'));
+  assert.ok(!html.includes('/* FANGO_THEME */'));
+  for (const asset of ['scenes.js', 'opening-card.js', 'image-layers.mjs', 'float-visual.css', 'theme.css']) {
+    assert.equal((await get('/preview/' + asset)).status, 200);
+  }
+  assert.equal((await get('/preview/episode.json')).status, 404);
+  await writeFile(episode, JSON.stringify(initial));
+  assert.equal((await get(effect.url)).status, 404);
+});

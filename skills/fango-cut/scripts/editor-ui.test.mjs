@@ -149,3 +149,76 @@ test('layer tracks open the matching reference and edits keep the other uses and
   await cue.locator('textarea').fill('字幕已改');
   assert.equal((await save(() => cue.locator('textarea').press('Enter'))).subtitles[0].text, '字幕已改');
 });
+
+test('removing and restoring an image repaints the monitor even while the save is held', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'fango-live-layer-pixels-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const episode = join(dir, 'episode.json');
+  const source = join(dir, 'camera.mp4');
+  const movie = join(dir, 'initial.mp4');
+  for (const [path, color] of [[source, 'teal'], [movie, 'magenta']]) {
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=' + color + ':s=180x320:r=12',
+      '-f', 'lavfi', '-i', 'sine=frequency=220:sample_rate=48000', '-t', '3',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', path]);
+  }
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=magenta:s=240x180',
+    '-frames:v', '1', join(dir, 'card.png')]);
+  await writeFile(episode, JSON.stringify({
+    video: 'camera.mp4', audio: false, duration: 3, fps: 12, theme: 'framed-ip',
+    orientation: 'portrait', sticker: false, avatar: false, beauty: 'off', autoReframe: false,
+    scenes: [{ id: 'A', from: 0, to: 3, mode: 'speaker', template: 'splitStage', image: 'card.png' }],
+    subtitleCues: [{ start: 0, end: 3, text: 'test' }],
+  }));
+  const worker = join(dir, 'slow-render.mjs');
+  await writeFile(worker, 'setTimeout(() => {}, 60000);');
+  const server = await startEditor(episode, { previewPath: movie, composeScript: worker });
+  t.after(() => server.close());
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1100, height: 850 } });
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.goto(server.url);
+  const picture = page.locator('#layerList article[data-kind=image]');
+  await picture.locator('.locate-layer').click();
+  // Count the artwork's distinctive color in what Chromium actually painted.
+  async function visiblePixels() {
+    const png = await page.locator('#stage').screenshot();
+    return page.evaluate(async base64 => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + base64;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(0, 0, img.width, img.height);
+      let artwork = 0, camera = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 190 && data[i + 1] < 60 && data[i + 2] > 190) artwork++;
+        if (data[i] < 55 && data[i + 1] > 85 && Math.abs(data[i + 1] - data[i + 2]) < 12) camera++;
+      }
+      return { artwork, camera };
+    }, png.toString('base64'));
+  }
+  assert.ok((await visiblePixels()).artwork > 400);
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/project', async route => {
+    if (route.request().method() === 'PUT') await hold;
+    await route.continue();
+  });
+  const saved = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/api/project'));
+  try {
+    await picture.getByRole('button', { name: '移除', exact: true }).click();
+    let pixels;
+    const deadline = Date.now() + 1000;
+    do { pixels = await visiblePixels(); } while ((pixels.artwork >= 100 || pixels.camera < 400) && Date.now() < deadline);
+    assert.ok(pixels.artwork < 100 && pixels.camera >= 400, 'expected the camera in place of the image: ' + JSON.stringify(pixels));
+  } finally { release(); }
+  assert.equal((await saved).status(), 200);
+  await picture.getByRole('button', { name: '恢复', exact: true }).click();
+  assert.ok((await visiblePixels()).artwork > 400);
+  assert.deepEqual(errors, []);
+});

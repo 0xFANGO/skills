@@ -90,7 +90,10 @@
           <div class="stage" id="stage">
             <div id="previewStatus" role="status" hidden></div>
             <div class="picture" id="picture">
-              <video id="video" playsinline preload="auto"></video><span id="caption" hidden></span>
+              <div id="cameraCrop"><video id="video" playsinline preload="auto"></video></div>
+              <div id="liveClipBox" hidden><video id="liveClip" playsinline muted></video></div>
+              <iframe id="liveStage" title="实时合成画面" tabindex="-1" aria-hidden="true" hidden></iframe>
+              <span id="caption" hidden></span>
             </div>
             <img id="composition" alt="当前工程合成帧" hidden />
             <div id="frameInfo" hidden><span></span><button id="source">返回原片</button></div>

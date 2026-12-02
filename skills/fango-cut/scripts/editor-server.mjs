@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadProject, resolveProjectImage, resolveVideoPath, saveProject } from './editor-project.mjs';
+import { loadProject, resolveProjectImage, resolvePreviewMedia, resolveVideoPath, saveProject } from './editor-project.mjs';
+import { collectFontsCss, loadTheme, resolveDefaultThemeId, resolveOrientation } from './compose.mjs';
 import { activeCutRanges, retimeCues } from './edit-cuts.mjs';
 import { formatSrt, probeVideo } from './subtitles.mjs';
 import { waveform } from './editor-waveform.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const uiDir = join(scriptDir, '../editor');
-const staticFiles = new Set(['index.html', 'editor.js', 'editor.css']);
+const staticFiles = new Set(['index.html', 'editor.js', 'editor.css', 'live-monitor.js']);
 const jobsConfig = new Map([
   ['check', ['--check']],
   ['frame', ['--frame', 'frame.png']],
@@ -27,6 +28,9 @@ const mimeTypes = {
   '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png',
   '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
+  '.wav': 'audio/wav', '.flac': 'audio/flac', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
+  '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.aif': 'audio/aiff', '.aiff': 'audio/aiff',
+  '.otf': 'font/otf', '.ttf': 'font/ttf',
   '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.srt': 'application/x-subrip; charset=utf-8',
 };
 const requestLimit = 8 * 1024 * 1024;
@@ -298,6 +302,26 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
     jobs.set(job.id, job);
   } else await restoreMovie(initial);
 
+  const themePack = loadTheme(resolveDefaultThemeId(initial.episode, resolveOrientation(initial.episode)));
+  const templatesDir = join(scriptDir, '../templates');
+  const previewResources = new Map([
+    ['/preview/scenes.js', join(themePack.themeDir, 'scenes.js')],
+    ['/themes/framed-ip/scenes.js', join(scriptDir, '../themes/framed-ip/scenes.js')],
+    ['/preview/image-layers.mjs', join(scriptDir, 'image-layers.mjs')],
+    ['/preview/opening-card.js', join(templatesDir, 'opening-card.js')],
+    ['/preview/theme.css', join(themePack.themeDir, 'theme.css')],
+    ['/preview/float-visual.css', join(templatesDir, 'float-visual.css')],
+  ]);
+  let stageHtml;
+  async function previewStage() {
+    const html = await readFile(join(templatesDir, 'editorial-stage.html'), 'utf8');
+    const css = collectFontsCss(null, file => {
+      const url = '/preview/font/' + createHash('sha256').update(file).digest('hex');
+      previewResources.set(url, file);
+      return url;
+    });
+    return html.replace('/* FANGO_FONTS */', () => css).replace('/* FANGO_THEME */', () => themePack.themeCss);
+  }
   const server = createServer(async (req, res) => {
     try {
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -309,6 +333,14 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
       }
       const { pathname } = new URL(req.url, url);
       const reading = req.method === 'GET' || req.method === 'HEAD';
+      if (reading && pathname === '/preview/stage.html') {
+        stageHtml ??= await previewStage();
+        res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(req.method === 'HEAD' ? undefined : stageHtml);
+      }
+      if (reading && previewResources.has(pathname)) return await sendFile(req, res, previewResources.get(pathname));
+      if (reading && pathname.startsWith('/media/preview/')) return await sendFile(req, res, resolvePreviewMedia(episode, pathname));
       if (reading && pathname === '/edit-cuts.mjs') return await sendFile(req, res, join(scriptDir, 'edit-cuts.mjs'));
       if (reading && pathname === '/media/source') return await sendFile(req, res, await resolveVideoPath(episode), true);
       if (reading && pathname.startsWith('/media/image/')) {

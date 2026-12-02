@@ -442,6 +442,20 @@ test('computePortraitReframe centers off-axis speaker and crops excess ceiling h
   assert.ok(fallback.w > 0 && fallback.h > 0);
 });
 
+test('a manual speaker crop keeps real proportions when removing a split-screen image changes the layout', () => {
+  const shared = { srcW: 1080, srcH: 1920, explicitCrop: [0, 290, 1080, 946], autoReframe: false };
+  for (const [targetW, targetH, mode] of [[912, 614, 'splitStage'], [912, 1188, 'framed']]) {
+    const crop = computePortraitReframe({ ...shared, targetW, targetH, mode });
+    assert.ok(crop.x >= 0 && crop.x + crop.w <= 1080);
+    assert.ok(crop.y >= 290 && crop.y + crop.h <= 1236);
+    assert.ok(Math.abs(crop.w - crop.h * targetW / targetH) < 2, 'independent axis scaling must stay within pixel rounding');
+  }
+  const matching = computePortraitReframe({ ...shared, targetW: 540, targetH: 473 });
+  assert.deepEqual(matching, { x: 0, y: 290, w: 1080, h: 946 });
+  const normalized = computePortraitReframe({ ...shared, explicitCrop: [0, 290 / 1920, 1, 946 / 1920], targetW: 912, targetH: 614, mode: 'splitStage' });
+  assert.deepEqual(normalized, computePortraitReframe({ ...shared, targetW: 912, targetH: 614, mode: 'splitStage' }));
+});
+
 test('buildPortraitFilterParts generates per-scene geometry for all 8 portrait editing techniques', () => {
   const pack = loadTheme('framed-ip');
   const { layout } = resolveThemeLayout(pack.theme, 'portrait');

@@ -862,7 +862,15 @@ function sfxDuration(file, entry, stat) {
   return seconds;
 }
 
-export function listSfxLayers(episode, config, { duration } = {}) {
+function sfxGainDb(sfxEntry, config, gainOffsetDb) {
+  const refLufs = -14.5;
+  const srcLufs = Number.isFinite(Number(sfxEntry.lufs)) ? Number(sfxEntry.lufs) : null;
+  const lufsComp = srcLufs === null ? 0 : Math.max(-4, Math.min(15.5, refLufs - srcLufs));
+  const orientTrim = Math.max(-4, Math.min(2, (config.targetLufs + 14) * 0.7));
+  return Number(((sfxEntry.defaultMixGainDb ?? -7) + lufsComp + orientTrim + (gainOffsetDb || 0)).toFixed(2));
+}
+
+export function listSfxLayers(episode, config, { duration, mediaUrl } = {}) {
   const { events } = selectSceneSfxEvents(episode, config, { duration });
   if (!events.length) return [];
   let catalog;
@@ -871,7 +879,7 @@ export function listSfxLayers(episode, config, { duration } = {}) {
   if (!catalog) return [];
   const removed = new Set(Array.isArray(episode?.omittedSfx) ? episode.omittedSfx : []);
   const layers = [];
-  for (const { key, id, at, sceneId } of events) {
+  for (const { key, id, at, sceneId, gainOffsetDb } of events) {
     const entry = catalog.sfxById.get(id);
     if (!entry?.path || entry.commercialSafe === false || !isCommercialSafeLicense(entry.license)) continue;
     const file = join(catalog.libraryDir, entry.path);
@@ -882,6 +890,7 @@ export function listSfxLayers(episode, config, { duration } = {}) {
       label: entry.title || id.split('/').at(-1).replaceAll('-', ' '),
       from: at, to: Math.min(duration ?? Infinity, at + sfxDuration(file, entry, stat)),
       removed: removed.has(key),
+      ...(mediaUrl ? { url: mediaUrl(file), gain: 10 ** ((sfxGainDb(entry, config, gainOffsetDb) + config.sfxMasterGainDb) / 20) } : {}),
     });
   }
   return layers;
@@ -1098,16 +1107,13 @@ export function validateEpisodeAudio(episode, {
       errors.push(`SFX "${sfxEntry.id}" sha256 mismatch on "${sfxEntry.path}" (expected ${sfxEntry.sha256}, got ${actualSfxSha})`);
       continue;
     }
-    const refLufs = -14.5;
-    const srcLufs = Number.isFinite(Number(sfxEntry.lufs)) ? Number(sfxEntry.lufs) : null;
-    const lufsComp = srcLufs === null ? 0 : Math.max(-4, Math.min(15.5, refLufs - srcLufs));
-    const orientTrim = Math.max(-4, Math.min(2, (config.targetLufs - (-14)) * 0.7));
+
     resolvedEvents.push({
       ...ev,
       canonicalId: sfxEntry.id,
       absPath: absSfx,
       license: sfxEntry.license,
-      gainDb: Number(((sfxEntry.defaultMixGainDb ?? -7) + lufsComp + orientTrim + (ev.gainOffsetDb || 0)).toFixed(2)),
+      gainDb: sfxGainDb(sfxEntry, config, ev.gainOffsetDb),
     });
   }
 

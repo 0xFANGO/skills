@@ -11,6 +11,7 @@ import { isDeepStrictEqual as equal } from 'node:util';
 import { listTemplates } from '../themes/framed-ip/scenes.js';
 import { loadOrBuildSubtitles, loadTheme, resolveDefaultThemeId, resolveOrientation, resolveThemeLayout } from './compose.mjs';
 import { listSfxLayers, loadAudioCatalog, planSceneSfxEvents, resolveAudioConfig, resolveBgmSelection } from './audio-mix.mjs';
+import { buildLivePreview } from './editor-live-preview.mjs';
 import { listImageLayers } from './image-layers.mjs';
 import { expandHome } from './config.mjs';
 import { openingFrameSpecs, openingFrameStamp } from './opening-qa.mjs';
@@ -18,6 +19,17 @@ import { activeCutRanges } from './edit-cuts.mjs';
 import { loadPreset, probeVideo } from './subtitles.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
+// A reopened editor must rebuild a movie if its compositor changed between sessions.
+// Compute once from content so identical installations can reuse matching exports.
+const rendererVersion = (() => {
+  const digest = createHash('sha256');
+  for (const file of [
+    'compose.mjs', 'image-layers.mjs', 'edit-cuts.mjs', 'subtitles.mjs', 'audio-mix.mjs',
+    'cutout.mjs', 'cutout.swift', 'fonts.mjs', 'hyperframes.mjs', '../templates/editorial-stage.html',
+    '../templates/opening-card.js', '../templates/float-visual.css',
+  ]) digest.update(file).update(readFileSync(new URL(file, import.meta.url)));
+  return digest.digest('hex');
+})();
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const templates = new Set(listTemplates());
 const episodeFields = new Set(['title', 'coverTitle', 'palette', 'scenes', 'hiddenImages', 'omittedSfx']);
@@ -63,20 +75,22 @@ function inspectVideo(dir, file) {
 
 let lastAudio;
 function audioVersions(episode, dir, config, duration) {
-  if (!config.enabled) return [];
+  if (!config.enabled) return { versions: [], bgmFile: null };
   const { events } = planSceneSfxEvents(episode, config, { duration });
   const ids = [...new Set(events.map(event => event.id))];
-  if (!config.bgm && !ids.length) return [];
+  if (!config.bgm && !ids.length) return { versions: [], bgmFile: null };
   const catalogVersion = fileVersion(join(config.libraryDir, 'catalog.json'));
   const key = JSON.stringify([catalogVersion, dir, config, ids]);
   if (lastAudio?.key !== key) {
     // The mixer's BGM selector can verify the track checksum. Cache its path
     // selection, then restat just the chosen files on subsequent version checks.
     const files = new Set();
+    let bgmFile = null;
     try {
       const catalog = loadAudioCatalog(config.libraryDir);
       const bgm = resolveBgmSelection(config, catalog, { epDir: dir });
       if (bgm.absPath) files.add(bgm.absPath);
+      if (!bgm.error) bgmFile = bgm.absPath;
       for (const id of ids) {
         const file = catalog?.sfxById.get(id)?.path;
         if (file) files.add(join(config.libraryDir, file));
@@ -86,9 +100,9 @@ function audioVersions(episode, dir, config, duration) {
       // The catalog version above invalidates this result after that repair.
       if (!(err instanceof SyntaxError)) throw err;
     }
-    lastAudio = { key, files };
+    lastAudio = { key, files, bgmFile };
   }
-  return [catalogVersion, ...Array.from(lastAudio.files, fileVersion)];
+  return { versions: [catalogVersion, ...Array.from(lastAudio.files, fileVersion)], bgmFile: lastAudio.bgmFile };
 }
 
 function mediaVersions(episode, dir, themeDir, theme) {
@@ -123,15 +137,19 @@ function mediaVersions(episode, dir, themeDir, theme) {
 
 const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg']);
 
-function projectImages(episode, theme, themeDir, duration) {
-  const defaults = {};
+function themeImages(episode, theme, themeDir) {
+  const images = {};
   for (const slot of ['sticker', 'avatar']) {
-    if (theme.assets?.[slot]) {
-      const path = join(themeDir, theme.assets[slot]);
-      if (existsSync(path)) defaults[slot] = path;
-    }
+    if (episode[slot] === false) continue;
+    const fallback = theme.assets?.[slot] && join(themeDir, theme.assets[slot]);
+    if (typeof episode[slot] === 'string') images[slot] = episode[slot];
+    else if (fallback && existsSync(fallback)) images[slot] = fallback;
   }
-  return listImageLayers(episode, defaults, duration);
+  return images;
+}
+
+function projectImages(episode, theme, themeDir, duration) {
+  return listImageLayers(episode, themeImages(episode, theme, themeDir), duration);
 }
 
 function thumbnail(source, dir) {
@@ -149,14 +167,27 @@ export function resolveProjectImage(episodePath, url) {
   const episode = readEpisode(episodePath);
   const orientation = resolveOrientation(episode) || 'portrait';
   const { theme, themeDir } = loadTheme(resolveDefaultThemeId(episode, orientation));
-  for (const { source } of projectImages(episode, theme, themeDir, episode.duration)) {
+  const branding = themeImages(episode, theme, themeDir);
+  const sources = listImageLayers(episode, branding).map(layer => layer.source);
+  for (const source of [...sources, ...Object.values(branding)]) {
     const image = thumbnail(source, dirname(episodePath));
     if (image.path && image.url === url) return image.path;
   }
   throw failure('这个工程没有这张图片。', 404);
 }
 
-function snapshot(path) {
+const playableAudio = new Set(['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus', '.aac', '.aif', '.aiff']);
+const playableVideo = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv']);
+
+export function resolvePreviewMedia(episodePath, url) {
+  const files = new Map();
+  snapshot(episodePath, files);
+  const file = files.get(url);
+  if (!file) throw failure('此媒体不属于当前工程。', 404);
+  return file;
+}
+
+function snapshot(path, mediaFiles) {
   const dir = dirname(path);
   const episode = readEpisode(path);
   const orientation = resolveOrientation(episode) || 'portrait';
@@ -169,17 +200,31 @@ function snapshot(path) {
   const duration = episode.duration || video?.duration || Math.max(...episode.scenes.map(sc => sc.to));
   if (!Number.isFinite(duration) || duration <= 0) throw failure('无法确定工程时长。');
   const { config } = resolveAudioConfig(episode, theme, orientation, { epDir: dir });
-  const imageLayers = projectImages(episode, theme, themeDir, duration).map(({ source, ...layer }) => ({
+  const branding = themeImages(episode, theme, themeDir);
+  const themeAssets = Object.fromEntries(Object.entries(branding).map(([slot, source]) => [slot + 'Url', thumbnail(source, dir).url]));
+  const imageLayers = listImageLayers(episode, branding, duration).map(({ source, ...layer }) => ({
     ...layer, thumbnailUrl: thumbnail(source, dir).url,
     filename: /^(data:|https?:)/i.test(source) ? undefined : basename(source),
   }));
-  const sfxLayers = listSfxLayers(episode, config, { duration });
+  function mediaUrl(file, kind = 'audio') {
+    const ext = extname(file).toLowerCase();
+    if ((kind === 'audio' && !playableAudio.has(ext)) || (kind === 'clip' && !playableVideo.has(ext)) ||
+        (kind === 'voice' && !playableAudio.has(ext) && !playableVideo.has(ext))) return null;
+    const url = '/media/preview/' + hash(kind + ':' + fileVersion(file));
+    mediaFiles?.set(url, file);
+    return url;
+  }
+  const sfxLayers = listSfxLayers(episode, config, { duration, mediaUrl });
+  const audio = audioVersions(episode, dir, config, duration);
+  const livePreview = buildLivePreview({
+    episode, theme, orientation, video, duration, dir, imageLayers, themeAssets, preset, config, bgmFile: audio.bgmFile, mediaUrl,
+  });
   const revision = hash(JSON.stringify([
-    episode, subtitles, video?.signature, theme, themeCss, scenesJs, preset,
-    mediaVersions(episode, dir, themeDir, theme), audioVersions(episode, dir, config, duration),
+    rendererVersion, episode, subtitles, video?.signature, theme, themeCss, scenesJs, preset,
+    mediaVersions(episode, dir, themeDir, theme), audio.versions,
   ]));
   const projectName = episode.title || basename(basename(dir) === '_work' ? dirname(dir) : dir);
-  return { episode, revision, duration, subtitles, projectName, fps, imageLayers, sfxLayers, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
+  return { episode, revision, duration, subtitles, projectName, fps, imageLayers, sfxLayers, livePreview, hasAudio: Boolean(video?.audio), videoUrl: video ? '/media/source' : null };
 }
 
 // Expose cues only once. Browser undo snapshots remain usable after the first

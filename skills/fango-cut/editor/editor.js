@@ -1,3 +1,4 @@
+import { drawLive, prepareLive, setLive } from '/live-monitor.js';
 import { keptRanges } from '/edit-cuts.mjs';
 // Fango Cut local workbench. Episode and cue objects are edited in place so
 // renderer-specific fields survive operations which do not target them.
@@ -118,6 +119,7 @@ function documentFrom(result) {
 function accept(result) {
   project = result;
   doc = documentFrom(result);
+  prepareLive(project, doc);
   saved = JSON.stringify(doc);
   draftDirty = false;
   conflict = false;
@@ -140,13 +142,13 @@ function finishInput() {
 }
 // The same frame-aligned ranges drive the browser clock and the export.
 let kept = [];
-let cutMap = '';
-let renderedCutMap = null;
+let live = false;
 let outputDuration = 0;
 let audition = null;
 let editRow = null;
 let autoSaveTimer;
 let rendered = null;
+let lastVoicedRender = null;
 let preferSource = false;
 let pendingSeek = null;
 let backgroundRender = null;
@@ -162,14 +164,21 @@ function currentRender() {
     )
   );
 }
-function setMedia(artifact = null) {
+function setMedia(artifact = null, keepPlaying = false) {
   const url = artifact?.url || project.videoUrl;
-  if (artifact?.id !== rendered?.id) renderedCutMap = artifact ? cutMap : null;
+  if (artifact?.hasAudio && artifact.id !== rendered?.id)
+    lastVoicedRender = { url: artifact.url, ranges: JSON.stringify(kept), outputTime: sourceToOutput };
   rendered = artifact;
   if (video.getAttribute('src') !== url) {
+    const resume = keepPlaying && !video.paused;
     video.pause();
     pendingSeek = artifact ? sourceToOutput(pos) : pos;
-    if (url) video.src = url;
+    if (url) {
+      video.src = url;
+      if (resume) void video.play().catch(error => {
+        if (error.name !== 'AbortError') notice('播放失败。' + error.message);
+      });
+    }
     else {
       video.removeAttribute('src');
       video.load();
@@ -181,40 +190,25 @@ function setMedia(artifact = null) {
 function previewState() {
   if (!doc) return;
   const artifact = currentRender();
-  const useRender = scriptView() && artifact && !preferSource && !audition && (rendered || video.paused);
-  // Keep the reviewed picture while its replacement is being composed.
-  // A changed cut alters source-to-output time. Use the local cut instead
-  // of seeking the superseded movie with the new cut's clock.
-  const previous =
-    scriptView() && !artifact && !preferSource && !audition && renderedCutMap === cutMap ? rendered : null;
-  setMedia(audition ? audition.artifact : useRender ? artifact : previous);
+  const useRender = scriptView() && artifact && !preferSource && !audition && (!live || video.paused);
+  const useLive = scriptView() && project.livePreview && project.videoUrl && !preferSource &&
+    (!audition || audition.live) && !useRender && (!artifact || live || audition?.live);
+  live = Boolean(useLive);
+  const movie = audition ? audition.artifact : useRender ? artifact : null;
+  setMedia(movie, true);
+  setLive(live, project, doc, lastVoicedRender?.ranges === JSON.stringify(kept) ? lastVoicedRender : null);
+  if (live) drawLive(pos);
   const current = backgroundRender?.revision === project.revision ? backgroundRender : null;
   const working = current?.state === 'running' || job?.action === 'render';
   const failed = current?.state === 'error';
   if (!frame)
     $('monitorTitle').textContent = scriptView()
-      ? rendered
-        ? '成片预览'
-        : audition
-          ? '单句试听'
-          : '原片试剪'
+      ? audition ? '单句试听' : live ? '实时预览' : rendered ? '成片预览' : '原片试剪'
       : '原片监看';
-  const outdated = rendered && (!artifact || rendered.revision !== project.revision);
-  $('previewStatus').hidden = !outdated;
-  $('previewStatus').textContent = failed ? '更新失败 · 显示上一版' : '正在更新 · 显示上一版';
-  $('sourceType').textContent = rendered
-    ? outdated
-      ? '上一版成片'
-      : rendered.hasAudio === false
-        ? '无音轨'
-        : '成片声音'
-    : audition
-      ? '原片原声'
-      : working
-        ? '正在生成成片…'
-        : failed
-          ? '成片生成失败'
-          : '原片原声';
+  $('previewStatus').hidden = true;
+  $('sourceType').textContent = live ? '工程声音'
+    : rendered ? rendered.hasAudio === false ? '无音轨' : '成片声音'
+    : '原片原声';
   $('sourceType').setAttribute('aria-busy', String(!!working && !rendered));
   $('mediaSwitch').hidden = !artifact || !project.videoUrl;
   $('mediaSwitch').textContent = rendered ? '原片试剪' : '返回成片';
@@ -231,8 +225,8 @@ function previewState() {
   const generate = document.querySelector('[data-action="render"]');
   generate.hidden = !!artifact;
   generate.textContent =
-    working || (outdated && !failed) ? '正在更新成片…' : failed ? '重新生成成片' : '生成成片';
-  generate.disabled = !!working || !!(outdated && !failed) || saving || !!job || conflict;
+    working || (live && !artifact && !failed) ? '正在更新成片…' : failed ? '重新生成成片' : '生成成片';
+  generate.disabled = !!working || !!(live && !artifact && !failed) || saving || !!job || conflict;
   $('restart').disabled = $('play').disabled = !video.getAttribute('src');
   $('seek').setAttribute('aria-label', scriptView() && !audition ? '剪后播放位置' : '原片播放位置');
   mediaState();
@@ -289,7 +283,6 @@ $('timelineMode').onclick = () => setView('timeline');
 
 function refreshRanges() {
   kept = keptRanges(scenes(), project.duration, project.fps, doc.subtitles);
-  cutMap = JSON.stringify(kept);
   outputDuration = kept.reduce((total, range) => total + range.end - range.start, 0);
 }
 
@@ -531,16 +524,17 @@ async function auditionEffect(layer) {
   }
   const artifact = currentRender();
   locateLayer(layer);
-  if (!artifact || !artifact.hasAudio) {
-    notice(artifact ? '这版成片没有音轨。' : '成片生成后可以试听此处。');
+  const useLiveSound = !artifact && !!project.livePreview && !!project.videoUrl;
+  if (!useLiveSound && (!artifact || !artifact.hasAudio)) {
+    notice('此处没有可试听的音轨。');
     return;
   }
   // Audition the mix at the event, including its attack and short decay.
   const from = Math.max(0, layer.from - 0.08);
   const to = Math.min(project.duration, Math.max(layer.from + 0.25, layer.to) + 0.12);
   if (sourceToOutput(to) <= sourceToOutput(from)) return;
-  audition = { index: -1, layerId: layer.id, start: from, end: to, artifact };
-  setMedia(artifact);
+  audition = { index: -1, layerId: layer.id, start: from, end: to, artifact, live: useLiveSound };
+  previewState();
   seek(from, { sync: false });
   try {
     await video.play();
@@ -552,7 +546,8 @@ async function auditionEffect(layer) {
 
 function toggleLayer(layer) {
   if (saving || job || conflict) return;
-  locateLayer(layer);
+  if (video.paused) locateLayer(layer);
+  else layerKey = layer.id;
   change(() => {
     const values = layer.owner[layer.field] || [];
     const next = values.includes(layer.key)
@@ -895,6 +890,7 @@ function atIndex(kind) {
 }
 function updateTime(sync = true) {
   if (!doc) return;
+  if (live) drawLive(pos);
   const outputClock = scriptView() && (!audition || rendered);
   const clockTime = outputClock ? sourceToOutput(pos) : pos;
   const total = outputClock ? outputDuration : project.duration;
@@ -909,7 +905,7 @@ function updateTime(sync = true) {
   const caption = $('caption');
   const cue = doc.subtitles[subIndex];
   caption.textContent = cue && (!cue.omitted || audition) ? cue.text : '';
-  caption.hidden = !!rendered || !caption.textContent || $('cc').getAttribute('aria-pressed') !== 'true';
+  caption.hidden = live || !!rendered || !caption.textContent || $('cc').getAttribute('aria-pressed') !== 'true';
   if (
     !scriptView() &&
     sync &&
@@ -965,7 +961,7 @@ if (video.requestVideoFrameCallback) {
   let callback;
   const onFrame = () => {
     if (video.paused || video.ended) return;
-    if (doc && !video.seeking) skipOmitted();
+    if (doc && !video.seeking && !skipOmitted() && live) drawLive(video.currentTime);
     callback = video.requestVideoFrameCallback(onFrame);
   };
   video.addEventListener('playing', () => {
@@ -974,7 +970,8 @@ if (video.requestVideoFrameCallback) {
   });
 }
 video.addEventListener('loadedmetadata', () => {
-  $('picture').style.aspectRatio = video.videoWidth + '/' + video.videoHeight;
+  const canvas = live && project?.livePreview?.canvas;
+  $('picture').style.aspectRatio = canvas ? canvas.width + '/' + canvas.height : video.videoWidth + '/' + video.videoHeight;
   $('videoHint').hidden = true;
   if (pendingSeek !== null) {
     video.currentTime = pendingSeek;
@@ -989,6 +986,7 @@ function mediaState() {
   const label = video.paused
     ? rendered
       ? '播放成片'
+      : live ? '播放预览'
       : audition
         ? '试听'
         : scriptView()
@@ -997,7 +995,7 @@ function mediaState() {
     : '暂停';
   $('play').textContent = (video.paused ? '▶ ' : 'Ⅱ ') + label;
   $('play').setAttribute('aria-label', label);
-  $('stagePlay').hidden = !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
+  $('stagePlay').hidden = live || !video.paused || !doc || !video.getAttribute('src') || !scriptView() || !!frame;
   $('stagePlay').querySelector('b').textContent = video.ended ? '重新播放' : label;
   $('stagePlay').setAttribute('aria-label', '在画面中' + label);
   $('mute').textContent = video.muted ? '已静音' : '声音开';
@@ -1034,7 +1032,7 @@ async function togglePlay() {
 }
 $('play').onclick = togglePlay;
 $('stagePlay').onclick = togglePlay;
-video.onclick = () => {
+$('picture').onclick = () => {
   if (scriptView()) togglePlay();
 };
 $('source').onclick = setSource;
@@ -1062,6 +1060,7 @@ $('cc').onclick = () => {
 $('mute').onclick = () => {
   video.muted = !video.muted;
   $('mute').setAttribute('aria-pressed', String(video.muted));
+  if (live) drawLive(pos);
   mediaState();
 };
 function renderItems() {
@@ -1747,6 +1746,7 @@ async function load() {
     const [result, history] = await Promise.all([api('project'), api('jobs')]);
     video.pause();
     setSource();
+    lastVoicedRender = null;
     past = [];
     future = [];
     latestResults = [];

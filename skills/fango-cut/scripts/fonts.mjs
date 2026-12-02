@@ -177,7 +177,7 @@ export function findLocalFontsCss(projectDir = null) {
   return collectFontsCss(projectDir);
 }
 
-export function collectFontsCss(projectDir = null) {
+export function collectFontsCss(projectDir = null, fontUrl = file => pathToFileURL(file).href) {
   const home = process.env.HOME || '';
   const hannotate = ensureHannotateFonts(home);
   const specs = [
@@ -268,7 +268,7 @@ export function collectFontsCss(projectDir = null) {
       continue;
     }
     const fmt = hit.endsWith('.otf') ? 'opentype' : 'truetype';
-    const url = projectDir ? copyAsset(projectDir, hit) : pathToFileURL(hit).href;
+    const url = projectDir ? copyAsset(projectDir, hit) : fontUrl(hit);
     const src = `url('${url}') format('${fmt}')`;
     css += `@font-face{font-family:'${s.family}';src:${src};font-weight:${s.weight};font-display:swap;}\n`;
     for (const family of fallbacks[s.family] || []) {

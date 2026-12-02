@@ -266,7 +266,7 @@ export function resolveFocusGeometry(scene, { srcW, srcH, outW, outH, layout, ha
   };
 }
 
-function computeFocusGeometries(episode, { srcW, srcH, outW, outH, layout }) {
+export function computeFocusGeometries(episode, { srcW, srcH, outW, outH, layout }) {
   const map = {};
   const hasCameraPip = Boolean(episode?.cameraPip?.source);
   for (let i = 0; i < (episode?.scenes || []).length; i++) {
@@ -1137,34 +1137,25 @@ export function computePortraitReframe({
   mode = 'framed',
   framing = 'medium',
 }) {
-  if (explicitCrop) {
-    const resolved = resolveRectPx(explicitCrop, srcW, srcH);
-    if (resolved) {
-      return {
-        x: resolved.x,
-        y: resolved.y,
-        w: clampEven(resolved.w, 2, srcW - resolved.x),
-        h: clampEven(resolved.h, 2, srcH - resolved.y),
-      };
-    }
-  }
-
+  // A manual crop bounds the usable source pixels. Fit a proportional window
+  // inside it, including when deleting an overlay changes the destination layout.
+  const manual = resolveRectPx(explicitCrop, srcW, srcH);
+  const bounds = manual || { x: 0, y: 0, w: srcW, h: srcH };
   const targetAspect = targetW / Math.max(1, targetH);
-  const srcAspect = srcW / Math.max(1, srcH);
   let baseW, baseH;
-  if (srcAspect > targetAspect) {
-    baseH = clampEven(srcH, 2, srcH);
-    baseW = clampEven(srcH * targetAspect, 2, srcW);
+  if (bounds.w / bounds.h > targetAspect) {
+    baseH = clampEven(bounds.h, 2, bounds.h);
+    baseW = clampEven(baseH * targetAspect, 2, bounds.w);
   } else {
-    baseW = clampEven(srcW, 2, srcW);
-    baseH = clampEven(srcW / targetAspect, 2, srcH);
+    baseW = clampEven(bounds.w, 2, bounds.w);
+    baseH = clampEven(baseW / targetAspect, 2, bounds.h);
   }
 
-  if (!autoReframe || !faceBox || !faceBox.w || !faceBox.h) {
+  if (manual || !autoReframe || !faceBox || !faceBox.w || !faceBox.h) {
     const yBias = mode === 'splitStage' ? 0.34 : 0.5;
     return {
-      x: clampInt((srcW - baseW) / 2, 0, srcW - baseW),
-      y: clampInt((srcH - baseH) * yBias, 0, srcH - baseH),
+      x: bounds.x + clampInt((bounds.w - baseW) / 2, 0, bounds.w - baseW),
+      y: bounds.y + clampInt((bounds.h - baseH) * yBias, 0, bounds.h - baseH),
       w: baseW,
       h: baseH,
     };
@@ -1220,16 +1211,17 @@ export function computePortraitReframe({
   };
 }
 
-function resolvePortraitFaceBox(videoPath, dur, cacheDir, { enabled = true } = {}) {
+export function resolvePortraitFaceBox(videoPath, dur, cacheDir, { enabled = true, cachedOnly = false } = {}) {
   if (!enabled || !videoPath || !existsSync(videoPath) || process.platform !== 'darwin') return null;
   try {
-    mkdirSync(cacheDir, { recursive: true });
     const st = statSync(videoPath);
     const key = createHash('sha256').update(`${videoPath}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
     const jsonCache = join(cacheDir, `face_${key}.json`);
     if (existsSync(jsonCache)) {
       return JSON.parse(readFileSync(jsonCache, 'utf8'));
     }
+    if (cachedOnly) return null;
+    mkdirSync(cacheDir, { recursive: true });
     const probeJpg = join(cacheDir, `face_${key}.jpg`);
     const sampleSec = Math.min(1.5, Math.max(0, (dur || 2) * 0.25));
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(sampleSec), '-i', videoPath, '-frames:v', '1', '-q:v', '3', probeJpg]);

@@ -159,7 +159,7 @@ function thumbnail(source, dir) {
   if (source.startsWith('data:')) return {};
   const path = source.startsWith('file:') ? fileURLToPath(source) : resolve(dir, expandHome(source));
   if (!imageExtensions.has(extname(path).toLowerCase())) return {};
-  return { path, url: '/media/image/' + hash(path) };
+  return { path, url: '/media/image/' + hash(fileVersion(path)) };
 }
 
 // Only serve files referenced by the current project. The URL carries no filesystem path.

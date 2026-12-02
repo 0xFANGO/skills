@@ -340,11 +340,18 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
         return res.end(req.method === 'HEAD' ? undefined : stageHtml);
       }
       if (reading && previewResources.has(pathname)) return await sendFile(req, res, previewResources.get(pathname));
-      if (reading && pathname.startsWith('/media/preview/')) return await sendFile(req, res, resolvePreviewMedia(episode, pathname));
+      if (reading && pathname.startsWith('/media/preview/')) {
+        const path = resolvePreviewMedia(episode, pathname);
+        res.setHeader('Cache-Control', 'private, max-age=3600');
+        return await sendFile(req, res, path);
+      }
       if (reading && pathname === '/edit-cuts.mjs') return await sendFile(req, res, join(scriptDir, 'edit-cuts.mjs'));
       if (reading && pathname === '/media/source') return await sendFile(req, res, await resolveVideoPath(episode), true);
       if (reading && pathname.startsWith('/media/image/')) {
         const path = resolveProjectImage(episode, pathname);
+        // The theme recreates image nodes while animating. A versioned URL
+        // lets the browser reuse the decoded asset across frames.
+        res.setHeader('Cache-Control', 'private, max-age=3600');
         res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
         return await sendFile(req, res, path);
       }

@@ -211,9 +211,9 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
       clearTimeout(timer);
       waiting = null;
     }
-    if (active?.background && active.revision !== project.revision) {
+    if (active && active.revision !== project.revision) {
       superseded = true;
-      stopWorker();
+      if (active.background) stopWorker();
     }
     if (done) return done;
     if (!superseded && active?.action === 'render' && active.revision === project.revision) return active;
@@ -258,9 +258,7 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
           else fail(new Error('合成器退出 (' + (signal || code) + ')。'));
         });
       });
-      if ((await loadProject(episode)).revision !== job.revision) {
-        throw new Error('工作期间工程已由其他程序修改。请重新载入并再试。');
-      }
+      if (superseded || (await loadProject(episode)).revision !== job.revision) throw new Error('工程已更新。');
       if (filename) {
         if (!(await hasContent(job.path))) {
           throw new Error(job.action === 'audio' ? '未生成试听文件。请检查混音是否启用及音频库设置。' : '合成器未生成预期文件。');
@@ -268,9 +266,12 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
         if (job.action === 'render') await finishMovie(job, project);
         else job.url = '/api/jobs/' + job.id + '/' + filename;
       }
+      if (superseded || (await loadProject(episode)).revision !== job.revision) throw new Error('工程已更新。');
       job.state = 'done';
     } catch (err) {
-      addLog('\n' + err.message);
+      addLog('\n' + (superseded ? '此版修改已由更新的工程取代。' : err.message));
+      delete job.url;
+      delete job.srtUrl;
       job.state = 'error';
       delete job.path;
     } finally {
@@ -378,7 +379,7 @@ export async function startEditor(episodePath, { port = 0, previewPath, composeS
     server.listen(port, '127.0.0.1', done);
   });
   url = 'http://127.0.0.1:' + server.address().port;
-  if (!available(initial.revision) && initial.videoUrl) previewFor(initial);
+  if (!available(initial.revision)) previewFor(initial);
   async function close() {
     closing = true;
     clearTimeout(timer);

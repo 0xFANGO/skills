@@ -117,6 +117,7 @@ test('the editor prepares a playable movie automatically, keeps it across restar
   const failed = await finish(await startJob({ ...body, action: 'check' }));
   assert.equal(failed.state, 'error');
   await rm(join(dir, 'release'));
+  await editor.close();
   const reopened = await startEditor(episode, { composeScript: worker });
   t.after(() => reopened.close());
   const next = client(reopened);

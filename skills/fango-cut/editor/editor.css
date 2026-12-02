@@ -751,7 +751,7 @@ dialog::backdrop {
 }
 .clip.omitted,
 .item.omitted {
-  background: repeating-linear-gradient(125deg, #ebebeb 0 5px, #e0e0e0 5px 10px);
+  background: #e5e5e5;
   color: #686868;
 }
 .clip.omitted {
@@ -1079,13 +1079,6 @@ body[data-view='script'] #mute {
 .sentence.is-active {
   background: #f0f4fb;
 }
-.sentence.is-active::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--accent);
-}
 .sentence-meta {
   display: flex;
   align-items: center;
@@ -1320,12 +1313,23 @@ body[data-view='script'] #jobStatus {
   body[data-view='script'] .transport {
     padding: 4px 10px 8px;
     gap: 3px 6px;
-    grid-template-columns: auto minmax(0,1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
-  body[data-view='script'] #restart {display:none;}
-  body[data-view='script'] .transport button {white-space:nowrap;padding-inline:8px;}
-  body[data-view='script'] .transport .time {grid-column:2;font-size:10px;text-align:center;}
-  body[data-view='script'] #mute {grid-column:3;}
+  body[data-view='script'] #restart {
+    display: none;
+  }
+  body[data-view='script'] .transport button {
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+  body[data-view='script'] .transport .time {
+    grid-column: 2;
+    font-size: 11px;
+    text-align: center;
+  }
+  body[data-view='script'] #mute {
+    grid-column: 3;
+  }
   .script-pane {
     order: 1;
     max-height: 72svh;

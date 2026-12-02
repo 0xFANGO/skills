@@ -179,7 +179,7 @@ function previewState() {
   if (!doc) return;
   const artifact = currentRender();
   const useRender = scriptView() && artifact && !preferSource && !audition && (rendered || video.paused);
-  setMedia(useRender ? artifact : null);
+  setMedia(audition ? audition.artifact : useRender ? artifact : null);
   const current = backgroundRender?.revision === project.revision ? backgroundRender : null;
   const working = current?.state === 'running' || job?.action === 'render';
   const failed = current?.state === 'error';
@@ -237,7 +237,10 @@ function watchPreview(delay = 800) {
       renderResults();
       previewState();
       updateTime(false);
-      if (!currentRender() && backgroundRender?.state !== 'error') watchPreview(1400);
+      if (!project.hasAudio && scriptView()) renderScript();
+      const failedHere =
+        backgroundRender?.revision === project.revision && backgroundRender.state === 'error';
+      if (!currentRender() && !failedHere) watchPreview(1400);
     } catch {
       if (generation === previewGeneration) watchPreview(2200);
     }
@@ -388,7 +391,6 @@ function openTextEditor(row, item, kind) {
 }
 
 async function listenTo(item, index, kind) {
-  if (!project.videoUrl) return;
   if (audition?.index === index && !video.paused) {
     video.pause();
     return;
@@ -396,8 +398,10 @@ async function listenTo(item, index, kind) {
   video.pause();
   const from = start(item, kind),
     to = end(item, kind);
-  audition = { index, start: from, end: to };
-  setMedia();
+  const artifact = project.hasAudio && project.videoUrl ? null : currentRender();
+  if (!artifact && !project.hasAudio) return;
+  audition = { index, start: from, end: to, artifact };
+  setMedia(artifact);
   seek(from, { sync: false });
   previewState();
 
@@ -421,6 +425,7 @@ function renderScript() {
     outputDuration < project.duration - 0.001
       ? '原片 ' + shorten(project.duration) + ' → 剪后 ' + shorten(outputDuration)
       : items.length + (kind === 'subtitles' ? ' 句' : ' 镜') + ' · ' + shorten(project.duration);
+  const artifact = currentRender();
   items.forEach((item, i) => {
     const from = start(item, kind),
       to = end(item, kind);
@@ -440,7 +445,7 @@ function renderScript() {
     head.append(hear, time);
     const body = el('div', 'sentence-body');
     const textButton = action(label(item, kind), () => listenTo(item, i, kind), 'sentence-text');
-    if (!project.videoUrl) {
+    if (!(project.videoUrl && project.hasAudio) && !(artifact && artifact.hasAudio !== false && !cut)) {
       hear.disabled = true;
       textButton.disabled = true;
     }
@@ -566,7 +571,7 @@ function atIndex(kind) {
 }
 function updateTime(sync = true) {
   if (!doc) return;
-  const outputClock = scriptView() && !audition;
+  const outputClock = scriptView() && (!audition || rendered);
   const clockTime = outputClock ? sourceToOutput(pos) : pos;
   const total = outputClock ? outputDuration : project.duration;
   $('duration').textContent = clock(total);
@@ -599,10 +604,11 @@ function updateTime(sync = true) {
   updateEditButtons();
 }
 function skipOmitted() {
-  if (rendered || !video.readyState || pendingSeek !== null || video.seeking) return false;
+  if (!video.readyState || pendingSeek !== null || video.seeking) return false;
   const t = video.currentTime;
   if (audition) {
-    if (t >= audition.end - 0.002) {
+    const stopTime = rendered ? sourceToOutput(audition.end) : audition.end;
+    if (t >= stopTime - 0.002) {
       const stop = audition.end;
       video.pause();
       seek(stop);
@@ -610,6 +616,7 @@ function skipOmitted() {
     }
     return false;
   }
+  if (rendered) return false;
   const next = kept.find((range) => t < range.end);
   if (!next) {
     video.pause();
@@ -708,7 +715,7 @@ video.onclick = () => {
 $('source').onclick = setSource;
 $('seek').oninput = () => {
   const time = Number($('seek').value);
-  const useSource = !!audition || !scriptView();
+  const useSource = (!!audition && !rendered) || !scriptView();
   audition = null;
   seek(useSource ? time : outputToSource(time));
 };

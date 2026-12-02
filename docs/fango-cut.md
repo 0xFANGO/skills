@@ -96,7 +96,7 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 --title "My episode" --edit
 
 Open the local address printed in the terminal. Click **播放成片** to watch the finished cut with sound. On a new project the editor prepares the cut automatically.
 
-Click a line to hear the original recording. Choose **改字** to correct its caption or **剪掉** to remove that line from the video. Choose **恢复** to put it back. Edits save automatically and the editor prepares an updated cut.
+Click a transcript line to hear that sentence. Choose **改字** to correct its caption or **剪掉** to remove that line from the video. Choose **恢复** to put it back. Edits save automatically and the editor prepares an updated cut.
 
 Choose **下载视频** to save the MP4. The matching SRT is under **更多 → 下载字幕**. Both files also live in `editor-exports/` beside `episode.json`.
 

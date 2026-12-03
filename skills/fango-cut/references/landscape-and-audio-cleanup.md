@@ -139,3 +139,12 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
 | 14 | `tactile/whoosh-air-micro` | 轻空气微风转场（0.24s） | Mixkit Free | `whooshAt` | 短促视角切换、数据回传（绝不拖尾串镜） |
 | 15 | `tactile/paper-slide-warm` | 暖手账轻翻纸（0.44s） | Mixkit Free | `paperAt` | 白板大卡片展开、手账总结页切入 |
 | 16 | `tactile/shutter-focus` | 相机微快门定格（0.32s） | Mixkit Free | `shutterAt` / `focusAt` | 局部放大定格、代码/JSON 关键截图聚焦 |
+
+## 四、Living Sketchnote 知识动画穿插规范
+
+当横屏录屏讲解需要穿插大段机制原理动画（而非静态 PPT 贴图）时，必须遵循 [`references/sketchnote-motion-rules.md`](./sketchnote-motion-rules.md) 中的四大硬铁律：
+
+- **讲解死锁**：口播讲解期间摄影机绝对静止（`vx = vy = vz = 0`），禁止边讲边平移或边讲边拉远；
+- **气口甩镜**：镜移只发生在两段知识点之间的自然停顿气口（`0.50–0.65s`）；
+- **分区严格隔离**：讲解单镜中仅当前分区可见（`0%` 无关白板侵入），仅在全景海报拉远镜头（`POSTER`）中统一盛开且避让右上角 Live PiP；
+- **渲染前全量机检 + 同规格拼接**：先通过 `scripts/sketchnote-audit.mjs` 全时间轴 0 违规检查，再与录屏段统一按 `yuv420p / BT.709 / tv range / 30fps` 整数帧边界无损拼接。

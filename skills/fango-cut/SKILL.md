@@ -184,9 +184,13 @@ Static-first 1920x1080 screencast compositor with UI spotlighting, locked rounde
 
 Replaces lip-smacks and swallows with real sampled room tone using 30ms cosine crossfades without jump cuts (`audio-clean`), or trims long pauses (`breath-cut`).
 
-### Canvas Animation Renderer (`scripts/render-anim.mjs`)
+### Living Sketchnote Knowledge Animation (`templates/sketchnote-engine.js`, `scripts/sketchnote-audit.mjs`, `scripts/render-anim.mjs`)
 
-Renders any custom deterministic `window.render(t)` HTML/Canvas scene into MP4, GIF, or QA frame strips via HyperFrames.
+For concept-heavy explainers that need animated hand-drawn diagrams alongside live webcam PiP (instead of static PPT sticker slides), build deterministic `window.render(t)` + `window.auditAt(t)` HTML/Canvas scenes on top of `templates/sketchnote-engine.js` and enforce all 4 hard camera/framing invariants before full 30fps render:
+1. **Locked-Camera Speaking**: `vx = vy = vz = 0` inside every `hold` shot while the speaker explains.
+2. **Breath-Gap Whip Pans**: camera motion occurs strictly inside natural `0.50–0.65s` breath pauses between topics.
+3. **Strict Zone Isolation + Poster Bloom**: during any speaking `hold`, only the active zone has `alpha = 1` (`0%` unrelated whiteboard bleed); all completed zones bloom together only on intentional `POSTER` pull-backs with zero PiP overlap.
+4. **16:9 Landscape Zones + Mechanical Audit**: author multi-step/branching concepts as compact 16:9 horizontal layouts (never tall scrolling stacks) and pass `node "$SKILL/scripts/sketchnote-audit.mjs" <index.html> --ranges "..."` with 0 violations before rendering via `scripts/render-anim.mjs` or parallel Playwright workers.
 
 ## References
 
@@ -194,7 +198,8 @@ Renders any custom deterministic `window.render(t)` HTML/Canvas scene into MP4, 
 |---|---|
 | [`references/visual-grammar.md`](./references/visual-grammar.md) | Layout safety zones, contrast thresholds, cold-hook pacing, audio ducking & LUFS specs, studio lighting tips |
 | [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Four-tier visual overlay strategy (typography, real screenshots, minimal concepts, HTML diagrams) |
-| [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline and mouth-noise DSP cleanup usage |
+| [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline, speech-rhythm tightening, tactile SFX pack, and mouth-noise DSP cleanup |
+| [`references/sketchnote-motion-rules.md`](./references/sketchnote-motion-rules.md) | Living Sketchnote aesthetic, 4 hard locked-camera/zone-isolation invariants, and automated framing audit |
 
 ## Verification
 

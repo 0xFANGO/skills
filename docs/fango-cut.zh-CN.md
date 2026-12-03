@@ -21,7 +21,7 @@
 一条口播原片如何一步剪成成片：
 
 - **人像黄金构图与背景虚化**：基于 Apple Vision 人脸检测自动裁切头顶杂物、居中人像，用暖调演播室虚化替换凌乱实景，套上圆角画框、手绘蜡笔进度条与单行封面标题。支持 8 套配色（`Y1`–`Y8`）与选择性自然美颜（原片已有美颜时用 `--no-beauty` 关闭）。
-- **节奏收紧与 9 种声明式版式**：自动清理长停顿与气口，并按口播语义切换 `cornerNote`、`cornerChars`、`tiltAside`、`splitStage`、`splitWipe`、`frostedBeat`、`circleAvatar`、`framePullback`、`irisSignoff` 等镜头与图卡模板，避开抖音/小红书顶部状态栏、右侧互动栏和底部文案区。
+- **节奏与镜头版式**：自动清理长停顿与气口，并按口播语义切换 `cornerNote`、`cornerChars`、`tiltAside`、`splitStage`、`splitWipe`、`frostedBeat`、`circleAvatar`、`framePullback`、`irisSignoff` 等镜头与图卡模板，避开抖音/小红书顶部状态栏、右侧互动栏和底部文案区。
 - **竖版口播 + 桌面界面联动（`splitStage` + `broadcast-chime`）**：支持在画框上半区展示像素对齐的高清 UI 截图（`image`）或外挂动态录屏（`clip`，支持平滑 `crop` → `cropTo` 推拉与柔化 `redactions`），搭配按语音卡点的 `clipAnnotations`（`scanRow`、`spotlight`、`callout`）与下窗真人口播同屏联动，并内置 `broadcast-chime` 口播音效包，为 1-2-3 列举和界面框选提供清脆提示音。
 - **词级对齐避让字幕**：本机 `whisper.cpp` 词级转写，结合语义断句与术语纠偏表，自动避让弹窗卡片与分屏窗口，同时产出 `.srt` 外挂字幕。
 - **口腔杂音清理与广播级混音**：用真实底噪采样 + 30ms 余弦交叉淡化替换口水声和吞咽杂音，配合人声避让 EQ、侧链闪避压低 BGM，最终做两遍 EBU R128 响度归一（竖版 `-14 LUFS`）。
@@ -51,7 +51,7 @@
 |---|---|---|
 | **1. 语音转写与校对** | 词级时间戳对齐、专业术语纠偏 | [`scripts/transcribe.mjs`](../skills/fango-cut/scripts/transcribe.mjs)（本机 `whisper.cpp` 或 ElevenLabs）+ `fixes.json` 词表替换 |
 | **2. 人声清理与气口剪辑** | 去掉口水声/吞咽杂音、收紧冷场停顿 | [`scripts/clean-mouth-noise.py`](../skills/fango-cut/scripts/clean-mouth-noise.py)（真实底噪采样 + 30ms 余弦交叉淡化，支持 `audio-clean` 无跳切清理与 `breath-cut` 气口裁剪） |
-| **3. 竖版口播导演与合成** | 黄金构图、背景虚化、8 套配色与 9 种版式、安全区避让 | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
+| **3. 竖版口播导演与合成** | 黄金构图、背景虚化、配色与镜头版式、安全区避让 | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
 | **4. 横版 16:9 录屏聚焦** | 去桌面杂边、输入区聚光、锁定圆角画中画、章节胶囊 | [`scripts/screencast-focus.py`](../skills/fango-cut/scripts/screencast-focus.py)（OpenCV + Pillow 确定性帧级合成） |
 | **5. 定制字体避让字幕** | 语义断句、避开图卡和画中画、浅深底自动反色 | [`scripts/subtitles.mjs`](../skills/fango-cut/scripts/subtitles.mjs)（3 套预设，支持 MP4 烧录、ProRes 4444 透明通道 MOV 与 SRT 导出） |
 | **6. 质检、混音与出片** | DOM 对比度/遮挡自检、音效版权拦截、响度归一、自定义动效渲染 | [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs)（Playwright QA + 联系表）+ [`scripts/audio-mix.mjs`](../skills/fango-cut/scripts/audio-mix.mjs) + [`scripts/render-anim.mjs`](../skills/fango-cut/scripts/render-anim.mjs) |
@@ -60,9 +60,11 @@
 
 Agent 执行 `fango-cut` 时不会盲目直接出片，而是按 [`skills/fango-cut/SKILL.md`](../skills/fango-cut/SKILL.md) 走三道闸门：
 
-1. **Gate 1（转写与分镜）**：先拿原声转写和术语纠偏表，再排分镜节奏。口播保持 75% 以上时间留给真人出镜，只在真正切换观点时切卡片或图解。
+1. **转写和分镜**。先按原声校对词句，再逐段决定画面。讲经历时留真人，演示操作时留实录，讲步骤、数字差异或组成关系时选对应的图。同一期可以换画法。[分镜选型](../skills/fango-cut/references/scene-selection.md)
 2. **Gate 2（代码质检与人工目检）**：先跑 `--check` 检查 DOM 对比度、文字溢出、安全区和音频版权，核对原片美颜档位和个人形象配置，再输出带真实人像与字幕的联系表 `sheet.jpg` 做目检。
 3. **Gate 3（听感试听与终版渲染）**：先花 1-2 秒导出 `--audio-preview` 检查人声与配乐比例，确认无误再跑 `--render` 出终版 MP4 和 SRT。后续微调配乐支持 `--remux-video` 无损秒级重混，也支持 `--dry-audio` 导出纯干声回剪辑软件精修。
+
+[看同一段讲解里怎么切换流程图、数值比较和组成图](../assets/fango-cut/scene-selection.gif)
 
 ---
 

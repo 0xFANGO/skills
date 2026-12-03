@@ -2065,3 +2065,116 @@ html, body {
 .fip-vf-stage.is-portrait .fip-vf-conn svg {
   transform: rotate(90deg);
 }
+
+/* Cue-driven comparison chart and whole/parts diagram. Leave the lower stage for subtitles. */
+.fip-explainer {
+  position: absolute;
+  inset: 0;
+  padding: 20px 10% 0;
+  display: flex;
+  align-items: center;
+  color: var(--diagram-ink);
+  background-color: var(--diagram-paper);
+  font-family: var(--fip-font-sans);
+}
+.fip-metrics {
+  padding-bottom: 16%;
+  background-image: linear-gradient(to right, transparent 49.8%, rgba(24, 32, 44, .035) 50%, transparent 50.2%);
+  background-size: 72px 100%;
+}
+.fip-metric-chart {
+  width: 100%;
+  padding: 22px 0 0;
+  border-top: 5px solid var(--diagram-ink);
+}
+.fip-metric-chart h2 {
+  font-size: 58px;
+  line-height: 1.2;
+  padding-bottom: 32px;
+  overflow-wrap: anywhere;
+}
+.fip-metric-rows {
+  display: grid;
+  grid-template-rows: repeat(var(--diagram-count), minmax(80px, 1fr));
+  gap: 16px;
+  padding: 0 0 4px;
+  border-left: 3px solid var(--diagram-ink);
+}
+.fip-metric-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 20px;
+  padding-left: 12px;
+  font-size: 42px;
+  line-height: 1.1;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.fip-metric-heading strong {
+  flex: none;
+  font-family: var(--fip-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 42px;
+}
+.fip-metric-track {
+  height: 22px;
+  margin-top: 9px;
+  background: repeating-linear-gradient(to right, rgba(24,32,44,.12) 0 2px, transparent 2px 25%), rgba(24,32,44,.06);
+}
+.fip-metric-fill {
+  height: 100%;
+  transform-origin: left;
+  background: var(--diagram-accent);
+}
+.fip-metric-origin { font: 28px var(--fip-font-mono); }
+.fip-parts {
+  padding-bottom: 14%;
+  background-image: radial-gradient(rgba(24,32,44,.17) 1.6px, transparent 1.6px);
+  background-size: 28px 28px;
+}
+.fip-parts-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12% minmax(0, 1.25fr);
+  align-items: center;
+  width: 100%;
+}
+.fip-parts-whole, .fip-part-node {
+  padding: 21px 29px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fip-parts-whole {
+  color: var(--diagram-paper);
+  background: var(--diagram-ink);
+  font-size: 60px;
+  border-radius: 8px;
+}
+.fip-parts-branches {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  stroke: var(--diagram-accent);
+  stroke-width: 5;
+  fill: none;
+}
+.fip-parts-nodes {
+  display: grid;
+  grid-template-rows: repeat(var(--diagram-count), minmax(116px, 1fr));
+  align-items: center;
+}
+.fip-part-node {
+  border: 3px solid var(--diagram-ink);
+  border-left: 12px solid var(--diagram-accent);
+  border-radius: 4px;
+  background: var(--diagram-paper);
+  font-size: 44px;
+  font-weight: 700;
+}
+.fip-explainer.is-portrait { padding: 0 9% 32% 7%; }
+.fip-explainer.is-portrait .fip-metric-chart h2 { font-size: 53px; }
+.fip-explainer.is-portrait .fip-parts-tree { grid-template-columns: minmax(0, .9fr) 10% minmax(0, 1.3fr); }
+.fip-explainer.is-portrait .fip-parts-whole { font-size: 48px; }
+.fip-explainer.is-portrait .fip-parts-whole,
+.fip-explainer.is-portrait .fip-part-node { padding: 20px; }

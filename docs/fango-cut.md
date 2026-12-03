@@ -21,7 +21,7 @@ Feed `fango-cut` raw phone/camera talking-head footage (left) and render a finis
 From a unedited recording to a finished episode in one declarative pass:
 
 - **Portrait framing & studio bezel**: Apple Vision golden-ratio face reframing and portrait segmentation replace cluttered room backgrounds with warm studio bokeh, framed inside a high-contrast editorial bezel with 8 curated palettes (`Y1`–`Y8`) and a customizable progress bar. Built-in selective beauty skips double-smoothing when source footage is already camera-retouched (`--no-beauty`).
-- **Pacing & 9 declarative layout beats**: automatic silence/breath tightening paired with semantic beat templates (`cornerNote`, `cornerChars`, `tiltAside`, `splitStage`, `splitWipe`, `frostedBeat`, `circleAvatar`, `framePullback`, `irisSignoff`) plus clean diagram cards (`gridFlow`, `gridStack`, `gridNote`) that stay strictly inside mobile platform safe areas.
+- **Pacing and scene templates**: automatic silence/breath tightening paired with semantic beat templates (`cornerNote`, `cornerChars`, `tiltAside`, `splitStage`, `splitWipe`, `frostedBeat`, `circleAvatar`, `framePullback`, `irisSignoff`) plus clean diagram cards (`gridFlow`, `gridStack`, `gridNote`) that stay strictly inside mobile platform safe areas.
 - **Portrait talking-head + desktop UI (`splitStage` + `broadcast-chime`)**: pair pixel-exact Retina UI stills (`image`) or live desktop recordings (`clip` with `crop` → `cropTo` and soft-blur `redactions`) in the upper window (`ratio: "screen-heavy"`) with word-timed `clipAnnotations` (`scanRow`, `spotlight`, `callout`) above the live speaker, backed by the `broadcast-chime` studio SFX pack for crisp 1-2-3 enumeration chimes.
 - **Word-timed custom subtitles**: local `whisper.cpp` word alignment, semantic line breaks, and automatic collision avoidance around cards and overlays.
 - **Mouth-noise cleanup & editorial audio mix**: DSP room-tone replacement for lip-smacks/swallows, vocal-pocket EQ, sidechain BGM ducking, and two-pass EBU R128 loudness normalization (`-14 LUFS` portrait).
@@ -51,7 +51,7 @@ Built specifically to fix unreadable text, cluttered menus, and jarring zoom fat
 |---|---|---|
 | **1. Speech transcription & term fixes** | Word-level timing and domain terminology accuracy | [`scripts/transcribe.mjs`](../skills/fango-cut/scripts/transcribe.mjs) (`whisper.cpp` / ElevenLabs) + `fixes.json` dictionary |
 | **2. Vocal cleanup & breath cutting** | Strips lip-smacks/swallows and tightens dead pauses | [`scripts/clean-mouth-noise.py`](../skills/fango-cut/scripts/clean-mouth-noise.py) (sampled room-tone + 30ms cosine crossfades; `audio-clean` & `breath-cut`) |
-| **3. Portrait talking-head direction** | Face reframing, bokeh cutout, 8 palettes & 9 beat layouts, safe zones | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
+| **3. Portrait talking-head direction** | Face reframing, bokeh cutout, palettes and timed scene layouts, safe zones | [`scripts/init-talking-head.mjs`](../skills/fango-cut/scripts/init-talking-head.mjs) + [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) + [`scripts/cutout.swift`](../skills/fango-cut/scripts/cutout.swift) |
 | **4. 16:9 screencast semantic focus** | Chrome cropping, UI spotlights, locked webcam PiP, chapter pills | [`scripts/screencast-focus.py`](../skills/fango-cut/scripts/screencast-focus.py) (deterministic OpenCV + Pillow compositor) |
 | **5. Custom-font smart subtitles** | Semantic line alignment, PiP/card avoidance, light/dark switching | [`scripts/subtitles.mjs`](../skills/fango-cut/scripts/subtitles.mjs) (3 presets; MP4 burn-in, ProRes 4444 alpha MOV, SRT) |
 | **6. Automated QA, audio mix & render** | DOM contrast/overlap checks, license QA, EBU R128 loudness, custom HTML scenes | [`scripts/compose.mjs`](../skills/fango-cut/scripts/compose.mjs) (Playwright QA + contact sheets) + [`scripts/audio-mix.mjs`](../skills/fango-cut/scripts/audio-mix.mjs) + [`scripts/render-anim.mjs`](../skills/fango-cut/scripts/render-anim.mjs) |
@@ -60,9 +60,11 @@ Built specifically to fix unreadable text, cluttered menus, and jarring zoom fat
 
 Instead of blindly rendering from a prompt, agents following [`skills/fango-cut/SKILL.md`](../skills/fango-cut/SKILL.md) pass three explicit gates:
 
-1. **Gate 1 (Transcribe & Storyboard)**: transcribe actual spoken audio and apply terminology fixes first; keep 75%+ of talking-head runtime on the speaker and insert overlays only on real topic shifts.
+1. **Gate 1 (Transcribe and storyboard)**: correct the transcript, then choose each scene from the spoken passage. Keep the speaker for a personal observation, use real footage for an action and draw a diagram when it explains a relationship. See [scene selection](../skills/fango-cut/references/scene-selection.md).
 2. **Gate 2 (Automated QA & Visual Contact Sheet)**: run `--check` (DOM contrast, text overflow, safe-area bounds, audio license validation), confirm raw-footage beauty and brand mascot settings, and inspect a real-footage `sheet.jpg` contact sheet before committing to a full render.
 3. **Gate 3 (Audio Preview & Final Render)**: audit a 1–2s `--audio-preview` mix before running `--render` to output final `.mp4` + `.srt`. Supports lossless `--remux-video` for instant audio re-mixes and `--dry-audio` for NLE finishing.
+
+[Watch a packing example switch from a process diagram to measured times and package contents](../assets/fango-cut/scene-selection.gif)
 
 ---
 

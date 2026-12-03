@@ -19,7 +19,7 @@ export { collectFontsCss };
 import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
 import { cutoutFrame, cutoutClipToMov, detectFaceBox } from './cutout.mjs';
 import { validateEpisodeAudio, renderEpisodeAudioMix, shouldMixEpisodeAudio } from './audio-mix.mjs';
-import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio } from '../themes/framed-ip/scenes.js';
+import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio, explainerInputErrors } from '../themes/framed-ip/scenes.js';
 import {
   loadPreset,
   resolveSubtitlePreset,
@@ -372,6 +372,7 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
     if ((sc.mode === 'broll-pip' || sc.mode === 'broll-full' || sc.mode === 'chapter-lead') && !sc.template) {
       errors.push(`${tag}: mode "${sc.mode}" requires a template`);
     }
+    errors.push(...explainerInputErrors(sc).map(message => `${tag}: ${message}`));
     if (sc.focus?.crop) {
       const c = sc.focus.crop;
       if (!Array.isArray(c) || c.length < 4 || !c.slice(0, 4).every(v => typeof v === 'number' && Number.isFinite(v)) || c[2] <= 0 || c[3] <= 0) {
@@ -445,12 +446,6 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   const totalSec = videoInfo?.duration || prevTo || 1;
   const brollSec = brollPipSec + brollFullSec;
   const brollRatio = brollSec / totalSec;
-  if (brollRatio > 0.72) {
-    warnings.push(`B-roll covers ${(brollRatio * 100).toFixed(0)}% of video (>72%); consider leaving more speaker breathing room.`);
-  }
-  if (brollPipSec > 0 && speakerSec + chapterLeadSec + screenFocusSec < 5) {
-    warnings.push('Almost no pure speaker / chapter-lead shots; mixing real talking-head breaths improves pacing.');
-  }
 
   let themeJson = {};
   try {
@@ -507,6 +502,11 @@ export function scenePeakTime(scene) {
   const cueTimes = Object.values(scene.cues || {})
     .flatMap(v => (Array.isArray(v) ? v : [v]))
     .filter(v => typeof v === 'number');
+  if ((scene.template === 'metricCompare' || scene.template === 'partsDiagram') && Array.isArray(scene.items)) {
+    for (const item of scene.items) {
+      if (Number.isFinite(item?.at)) cueTimes.push(item.at);
+    }
+  }
   if (Array.isArray(scene.keywords)) {
     for (const kw of scene.keywords) {
       if (kw && typeof kw.litAt === 'number') cueTimes.push(kw.litAt);

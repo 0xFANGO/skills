@@ -1529,7 +1529,80 @@ function renderVisualFlow(scene, t, ctx = {}) {
   `;
 }
 
+
+// These two full-frame graphics take their cue times from the episode timeline.
+export function explainerInputErrors(scene) {
+  if (scene.template !== 'metricCompare' && scene.template !== 'partsDiagram') return [];
+  const isMetric = scene.template === 'metricCompare';
+  const errors = [];
+  const hasText = value => typeof value === 'string' && value.trim().length > 0;
+  if (isMetric && !hasText(scene.unit)) errors.push('metricCompare requires a shared unit');
+  if (!isMetric && !hasText(scene.title)) errors.push('partsDiagram requires the whole in title');
+  if (!Array.isArray(scene.items) || scene.items.length < 2 || scene.items.length > 4) {
+    return [...errors, `${scene.template} requires 2–4 items`];
+  }
+  let previousAt = -Infinity;
+  for (const [index, item] of scene.items.entries()) {
+    const key = `${scene.template}.items[${index}]`;
+    if (!hasText(item?.label)) errors.push(`${key}.label must name the item`);
+    if (!Number.isFinite(item?.at) || item.at < scene.from || item.at >= scene.to || item.at <= previousAt) {
+      errors.push(`${key}.at must be an increasing episode time in [from, to)`);
+    }
+    if (Number.isFinite(item?.at)) previousAt = item.at;
+    if (isMetric && (!Number.isFinite(item?.value) || item.value < 0)) {
+      errors.push(`${key}.value must be a finite non-negative number`);
+    }
+  }
+  return errors;
+}
+
+function metricChart(scene, t) {
+  const maximum = Math.max(...scene.items.map(item => item.value));
+  const rows = scene.items.map(item => {
+    if (t < item.at) return '<div></div>';
+    const progress = easeOutCubic(prog(t, item.at, 0.25));
+    const width = maximum === 0 ? 0 : item.value / maximum * 100;
+    return `<div class="fip-metric-row" style="opacity:${progress}">
+      <div class="fip-metric-heading"><span>${esc(item.label)}</span><strong>${esc(item.value)} ${esc(scene.unit)}</strong></div>
+      <div class="fip-metric-track"><div class="fip-metric-fill" style="width:${width}%;transform:scaleX(${progress})"></div></div>
+    </div>`;
+  }).join('');
+  return `<div class="fip-metric-chart" data-qa="card">
+    ${scene.title ? `<h2>${esc(scene.title)}</h2>` : ''}
+    <div class="fip-metric-rows">${rows}</div><span class="fip-metric-origin">0</span>
+  </div>`;
+}
+
+function partsTree(scene, t) {
+  const count = scene.items.length;
+  const branches = [];
+  const nodes = scene.items.map((item, index) => {
+    if (t < item.at) return '<div></div>';
+    const y = (index + 0.5) / count * 100;
+    const progress = easeOutCubic(prog(t, item.at, 0.25));
+    branches.push(`<path d="M0 50 H50 V${y} H100" opacity="${progress}" vector-effect="non-scaling-stroke"/>`);
+    return `<div class="fip-part-node" style="opacity:${progress};transform:translateX(${(1 - progress) * -12}px)">${esc(item.label)}</div>`;
+  }).join('');
+  return `<div class="fip-parts-tree" data-qa="card">
+    <h2 class="fip-parts-whole">${esc(scene.title)}</h2>
+    <svg class="fip-parts-branches" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">${branches.join('')}</svg>
+    <div class="fip-parts-nodes">${nodes}</div>
+  </div>`;
+}
+
+function renderExplainer(scene, t, ctx = {}) {
+  if (t < scene.from || t >= scene.to || explainerInputErrors(scene).length) return '';
+  const palette = resolvePalette(scene.palette || ctx.episode?.palette, ctx.theme);
+  const isMetric = scene.template === 'metricCompare';
+  return `<div class="fip-explainer ${isMetric ? 'fip-metrics' : 'fip-parts'} ${ctx.orientation === 'portrait' ? 'is-portrait' : ''}"
+    style="--diagram-ink:${esc(palette.ink)};--diagram-paper:${esc(palette.paperWarm)};--diagram-accent:${esc(palette.accentDark)};--diagram-count:${scene.items.length}">
+    ${isMetric ? metricChart(scene, t) : partsTree(scene, t)}
+  </div>`;
+}
+
 const REGISTRY = {
+  metricCompare: renderExplainer,
+  partsDiagram: renderExplainer,
   circleAvatar: renderCircleAvatar,
   cornerChars: renderCornerChars,
   cornerNote: renderCornerNote,

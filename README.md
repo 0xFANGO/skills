@@ -62,7 +62,7 @@ npx skills update
 
 [Open the local editor to adjust audio and caption timing and export the cut](docs/fango-cut.md#edit-in-the-browser)
 
-`fango-cut` turns raw **9:16 talking-head footage** or **16:9 software screencasts** into publish-ready `.mp4` + `.srt` files via declarative JSON, HyperFrames, Whisper, and FFmpeg—combining our `framed-ip` portrait chassis (8 palettes, 9 layout beats, Apple Vision reframing & bokeh), 16:9 semantic UI spotlighting with locked webcam PiP, mouth-noise DSP cleanup, custom-font subtitles, and EBU R128 loudness normalization.
+`fango-cut` turns raw **9:16 talking-head footage** or **16:9 software screencasts** into publish-ready `.mp4` + `.srt` files via declarative JSON, HyperFrames, Whisper, and FFmpeg—combining our `framed-ip` portrait chassis (timed scene templates, Apple Vision reframing & bokeh), 16:9 semantic UI spotlighting with locked webcam PiP, mouth-noise DSP cleanup, custom-font subtitles, and EBU R128 loudness normalization.
 
 - Full capability breakdown, **portrait & landscape before/after comparisons**, and setup guide: **[`docs/fango-cut.md`](docs/fango-cut.md)** ([简体中文](docs/fango-cut.zh-CN.md))
 

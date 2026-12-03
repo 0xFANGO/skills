@@ -19,7 +19,7 @@ export { collectFontsCss };
 import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
 import { cutoutFrame, cutoutClipToMov, detectFaceBox } from './cutout.mjs';
 import { validateEpisodeAudio, renderEpisodeAudioMix, shouldMixEpisodeAudio } from './audio-mix.mjs';
-import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio } from '../themes/framed-ip/scenes.js';
+import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio, explainerInputErrors } from '../themes/framed-ip/scenes.js';
 import {
   loadPreset,
   resolveSubtitlePreset,
@@ -315,6 +315,10 @@ function readEpisodeForComposition(path) {
   return episode;
 }
 
+function lastSceneFrame(scene, fps) {
+  return (Math.ceil(scene.to * fps - 1e-7) - 1) / fps;
+}
+
 export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAudio = false } = {}) {
   const errors = [];
   const warnings = [];
@@ -322,6 +326,7 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
     return { errors: ['Episode JSON must be an object'], warnings, stats: null };
   }
 
+  const fps = episode.fps || videoInfo?.fps || 30;
   const orientation = resolveOrientation(episode);
   if (!orientation) {
     errors.push(`invalid orientation "${episode.orientation ?? episode.aspect}" (expected portrait|landscape|standard|9:16|16:9|4:3)`);
@@ -372,6 +377,7 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
     if ((sc.mode === 'broll-pip' || sc.mode === 'broll-full' || sc.mode === 'chapter-lead') && !sc.template) {
       errors.push(`${tag}: mode "${sc.mode}" requires a template`);
     }
+    errors.push(...explainerInputErrors(sc, lastSceneFrame(sc, fps)).map(message => `${tag}: ${message}`));
     if (sc.focus?.crop) {
       const c = sc.focus.crop;
       if (!Array.isArray(c) || c.length < 4 || !c.slice(0, 4).every(v => typeof v === 'number' && Number.isFinite(v)) || c[2] <= 0 || c[3] <= 0) {
@@ -445,12 +451,6 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   const totalSec = videoInfo?.duration || prevTo || 1;
   const brollSec = brollPipSec + brollFullSec;
   const brollRatio = brollSec / totalSec;
-  if (brollRatio > 0.72) {
-    warnings.push(`B-roll covers ${(brollRatio * 100).toFixed(0)}% of video (>72%); consider leaving more speaker breathing room.`);
-  }
-  if (brollPipSec > 0 && speakerSec + chapterLeadSec + screenFocusSec < 5) {
-    warnings.push('Almost no pure speaker / chapter-lead shots; mixing real talking-head breaths improves pacing.');
-  }
 
   let themeJson = {};
   try {
@@ -461,7 +461,7 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   }
   try {
     const cues = episode.subtitleCues || (epDir && episode.subtitles ? loadOrBuildSubtitles(episode, epDir) : []);
-    activeCutRanges(scenes.filter(Boolean), cues, episode.duration || videoInfo?.duration || totalSec, episode.fps || videoInfo?.fps || 30);
+    activeCutRanges(scenes.filter(Boolean), cues, episode.duration || videoInfo?.duration || totalSec, fps);
   } catch (error) { errors.push(error.message); }
   const audioVal = validateEpisodeAudio(episode, {
     themeJson,
@@ -499,8 +499,15 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   };
 }
 
-export function scenePeakTime(scene) {
+export function scenePeakTime(scene, fps = 30) {
   if (typeof scene.sheetAt === 'number') return scene.sheetAt;
+  if (scene.template === 'metricCompare' || scene.template === 'partsDiagram') {
+    const lastCue = Array.isArray(scene.items) ? scene.items.at(-1)?.at : undefined;
+    if (Number.isFinite(lastCue)) {
+      const settled = Math.ceil((lastCue + 0.25) * fps) / fps;
+      return Math.min(lastSceneFrame(scene, fps), settled);
+    }
+  }
   if (scene.showFrom !== undefined && scene.showTo !== undefined) {
     return Number((scene.showFrom + (scene.showTo - scene.showFrom) * 0.65).toFixed(2));
   }
@@ -2171,7 +2178,7 @@ export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
         if (!effTpl && !opening && !auditChrome) continue;
         const sampleTs = [...new Set([
           Number((sc.from + Math.min(0.6, (sc.to - sc.from) * 0.25)).toFixed(2)),
-          scenePeakTime(sc),
+          scenePeakTime(sc, project.fps),
           ...(opening?.titlePlate ? [Number(Math.min(1, (sc.to - sc.from) * 0.5).toFixed(3))] : []),
           ...(card ? [Number(((card.from + card.to) / 2).toFixed(3))] : []),
         ])];
@@ -2247,7 +2254,7 @@ async function buildPreview(episodePath, outPath, at = null) {
     samples = [{ sc, t }];
   } else if (outPath) {
     samples = episode.scenes.filter(sc => !sc.omitted).flatMap(sc => {
-      const peak = scenePeakTime(sc);
+      const peak = scenePeakTime(sc, project.fps);
       if (!kept) return [{ sc, t: peak }];
       // Pick the retained frame closest to the original scene sample.
       const candidates = [];

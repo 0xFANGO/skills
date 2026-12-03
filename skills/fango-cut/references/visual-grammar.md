@@ -4,7 +4,7 @@ Engineering rules for talking-head and screencast video composition in `fango-cu
 
 ## 1. Visual Restraint & Accessibility
 
-1. **Speaker-first ratio**: Keep 70%–85% of a talking-head or screencast video on the real speaker or real software UI. Limit full-screen diagrams to 1–3 beats (10%–25% of total runtime), with overlay cards staying on screen for 2.5–5 seconds.
+1. **Scene length**: Leave the result visible long enough to read at playback speed. Return to the speaker or the actual screen once the explanation is complete. See [scene selection](scene-selection.md).
 2. **Typography & contrast**: Use `font-variant-numeric: tabular-nums` for counters, metrics, and timers, and `font-synthesis: none` on CJK headings. Enforce WCAG AA contrast (`>= 4.5:1` for body text, `>= 3.0:1` for large text), verified automatically by `--check`.
 3. **Safe zones**: Keep titles and overlays clear of platform UI chrome (top status bar, right-edge action icons on 9:16 feeds, and bottom caption area).
 
@@ -15,10 +15,9 @@ Engineering rules for talking-head and screencast video composition in `fango-cu
 3. **Fonts & subtitle avoidance**: Prefer local `Hannotate SC` on macOS (extracted at runtime into `~/.cache/fango-fonts/hannotate/`, never committed to Git) and fall back to SIL OFL rounded fonts on Linux/CI. Automatically hide regular bottom subtitles during full-screen kinetic text scenes, and anchor subtitles to the lower viewport during `splitStage`.
 4. **Auto-reframing & selective beauty finishing**: On macOS, Apple Vision (`VNDetectFaceRectanglesRequest`) estimates the speaker's crown from the detected face box, keeps target headroom (default `6.8%`) while cropping ceiling fixtures, and guards chin framing in `splitStage` lower windows (centering vertically on the face if face height exceeds the lower crop height). `framed-ip` defaults to subtle beauty (`beauty: "natural"`, anchoring black levels `0/0`, `0.11/0.102`) for raw unretouched camera footage; when the source footage already has sufficient in-camera or app beauty smoothing, set `beauty: "off"` (or `--no-beauty`) to skip redundant smoothing and preserve facial detail. Optional `backgroundBokeh` softens room clutter behind the speaker.
 
-## 3. Palette Discipline (`framed-ip` Y1–Y8)
+## 3. Color continuity
 
-- Choose one of the 8 built-in `framed-ip` palettes (`Y1` `mustard-cobalt`, `Y2` `ice-blue`, `Y3` `pistachio`, `Y4` `apricot`, `Y5` `periwinkle`, `Y6` `butter-lemon`, `Y7` `oat-milk`, `Y8` `washed-denim`) per episode and keep all cards on its warm paper surface (`#FFFDF8`–`#FFFFFF`).
-- Keep every frame within 2–3 dominant tones; avoid neon gradients and multi-color clutter.
+Keep recurring subjects recognizable across scene changes. Reuse their accent colors, the caption type and its position. The surface can change with the material: a screen capture keeps the application's colors and a sketched figure can use paper and ink.
 
 ## 4. Opening Rules & Optional Key-Point Card
 
@@ -38,7 +37,4 @@ When an episode explicitly configures `scenes[0].opening`:
 
 ## 6. Animation & Shooting Guidelines
 
-- Stay in the primary frame for at least 75% of the video. Do not stack multiple novelty layouts back-to-back.
-- Skip animation during the first 3 seconds and closing takeaway; skip diagrams when a 2–4 word corner label (`cornerNote`) communicates the point.
-- Reserve full diagrams (`splitStage`, `gridFlow`) for 1–2 multi-step mechanisms lasting `>= 4s`.
 - When filming at a desk: keep `1.0–1.6m` separation from the background wall, angle any monitor `30°–45°` off-center with dark UI at 25%–35% brightness, and pair a soft key light with a warm `2700K–3000K` practical accent lamp.

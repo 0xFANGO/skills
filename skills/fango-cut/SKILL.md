@@ -108,6 +108,8 @@ Choose **导出 MP4** to render and download the movie, **下载 MP4** for a mat
    - **AI demos & clean diagrams**: `visualFlow` (visual-first sticker/icon progression with 2–4 word pill labels, timed arrows/plus connectors, zero prose walls, and optional live webcam PiP), `chatMockup` (`prompt` with timed phrase underlines, `artifact` with animated PRD/spec focus, and `workbench` split chat + live preview responsive across `16:9`, `4:3`, and `9:16`), `gridFlow`, `gridStack`, `gridNote`, `gridQuote`, `gridConcept`, `floatVisual`.
    - **Landscape screencast focus**: `screenFocus` (pairs with `mode: "screen-focus"` to keep 80–85% of a landscape screencast on the real screen with crop zoom, spotlight ring, compact chapter pill, subtle feathered privacy redactions, and right-column contextual `slip` card below the webcam PiP, reserving `broll-full` for 15–20% high-impact beats).
      - **Subtle privacy redactions (`scene.redactions`)**: default `style: "soft-blur"` applies a feathered FFmpeg Gaussian blur (`blur: 18`, `feather: 10`, zero dashed box or mismatched tint) so unrelated personal chats, session lists, notifications, or quota cards melt invisibly into the host UI; use `style: "frost"` for a borderless glass veil or `style: "pill"` + `label` only when an explicit caption is wanted. Works on both cropped and full-frame `screen-focus` scenes.
+     - **Speech-rhythm & pause tightening (before scene timing)**: after mouth-noise cleanup, scan true acoustic dead air (`5ms` RMS hop, `-44 dB` threshold) and tighten awkward pauses via 4-tier cadence: mid-phrase stumbles/hesitations → `0.067s` (2 frames, keeping `>= 26ms` tail/onset inside dead air), normal sentence breaks → `0.200s` (6 frames), major chapter/rhetorical beats → `0.300s` (9 frames), while protecting live screencast UI scroll/click frames (masked pixel diff `> 4%`). Use zero-drift in-place `10ms` cosine-squared fades + frame-quantized `30fps` concat (`0.000ms` A/V drift), emit `cut_map.json` + remapped `transcript_edited.json`, and run `subtitles.mjs align` on the remapped transcript.
+     - **Word-to-visual millisecond sync**: author every scene's `from`/`to`, `items[i].at`, and `spotlightAt` directly against remapped spoken timestamps (`±0.08s`); ensure `items[0].at` lands within `0.15–0.30s` of `scene.from` (zero blank-canvas stall); split scenes on every semantic turn so old visuals never linger after a topic shift; when UI chrome shifts dynamically (e.g., right panel opens or multi-line paste shifts workspace badges upward), split `screenFocus` at the exact transition frame (`zoomInSec: 0`) so `redactions` and `spotlight` track the shifted pixels with zero leaked frames.
      - **Screencast precision rules**: sequence spotlights by actual UI state (highlight trigger button first → switch to dropdown/panel on the exact frame it opens; split scenes when the page scrolls or OS zoom settles); keep zoomed `focus.crop` clear of `cameraPip.source` bounds to avoid leaking a raw camera corner; use `subtitles.mjs align` with semantic Chinese line breaks rather than pause-split captions; choose upbeat knowledge-sharing BGM (~95–108 BPM) over sleepy beds and frame-lock minimal realistic SFX (`mouse-click-clean`, `loupe-zoom`, `marker-highlight`) to visible UI actions.
    - Keep 75%+ of a talking-head video on the speaker (80–85%+ real screen for landscape screencasts); insert full-screen diagrams only on genuine topic shifts.
    - Preserve the speaker's opening words and order.
@@ -150,6 +152,7 @@ node "$SKILL/scripts/compose.mjs" _work/episode.json --render
 Useful render flags:
 - `--dry-audio`: voice-only clean master (skip BGM/SFX, useful when finishing music in an NLE)
 - Clean screencast mix: set `"sfx": false` with `"bgmUnderVoiceDb": -26` in `episode.json` `audio` to keep normalized voice and a quiet BGM bed with zero transition SFX
+- **Tactile-explainer curated SFX pack (`"sfxPack": "tactile-explainer"`, recommended default for tech / knowledge / screencast explainers)**: 100% pure real-recorded, pitchless physical & UI foley (`tactile/*` in `audio-library/catalog.json`, zero loud variety-show SFX) with deterministic round-robin variation to prevent ear fatigue — `cues.keyAt` / numbered 1-2-3 steps → `tactile/key-thock-01..04`, `cues.enterAt` → `tactile/key-space-settle`, `cues.softKeyAt` → `tactile/key-topre-soft`, `cues.typeAt` → `tactile/typing-burst-short` & `typing-burst-creamy`, `cues.clickAt` → `tactile/click-mouse-01..02` & `click-ui-minimal`, `cues.popAt` → `tactile/pop-dry-soft` & `pop-explainer-crisp`, `cues.shutterAt` → `tactile/shutter-focus`, `cues.paperAt` → `tactile/paper-slide-warm`, `cues.whooshAt` → `tactile/whoosh-air-micro`. Pair with 2–3 surgical `0.45–0.65s` BGM breath drops (`audio.muteRanges`) on core thesis lines, zero SFX on plain A-roll jump cuts.
 - Broadcast talking-head chimes: set `"sfxPack": "broadcast-chime"` with `"sfxDensity": "normal"` (and per-item `at` timestamps on `gridStack` / `visualFlow` items) for crisp chimes on 1-2-3 enumerations & UI spotlights, soft UI pops, and silky air whooshes (zero dry paper slaps)
 - `--remux-video`: lossless video copy for instant audio remix iterations
 - `--alpha broll.mov`: also emit a transparent ProRes 4444 B-roll overlay
@@ -181,9 +184,13 @@ Static-first 1920x1080 screencast compositor with UI spotlighting, locked rounde
 
 Replaces lip-smacks and swallows with real sampled room tone using 30ms cosine crossfades without jump cuts (`audio-clean`), or trims long pauses (`breath-cut`).
 
-### Canvas Animation Renderer (`scripts/render-anim.mjs`)
+### Living Sketchnote Knowledge Animation (`templates/sketchnote-engine.js`, `scripts/sketchnote-audit.mjs`, `scripts/render-anim.mjs`)
 
-Renders any custom deterministic `window.render(t)` HTML/Canvas scene into MP4, GIF, or QA frame strips via HyperFrames.
+For concept-heavy explainers that need animated hand-drawn diagrams alongside live webcam PiP (instead of static PPT sticker slides), build deterministic `window.render(t)` + `window.auditAt(t)` HTML/Canvas scenes on top of `templates/sketchnote-engine.js` and enforce all 4 hard camera/framing invariants before full 30fps render:
+1. **Locked-Camera Speaking**: `vx = vy = vz = 0` inside every `hold` shot while the speaker explains.
+2. **Breath-Gap Whip Pans**: camera motion occurs strictly inside natural `0.50–0.65s` breath pauses between topics.
+3. **Strict Zone Isolation + Poster Bloom**: during any speaking `hold`, only the active zone has `alpha = 1` (`0%` unrelated whiteboard bleed); all completed zones bloom together only on intentional `POSTER` pull-backs with zero PiP overlap.
+4. **16:9 Landscape Zones + Mechanical Audit**: author multi-step/branching concepts as compact 16:9 horizontal layouts (never tall scrolling stacks) and pass `node "$SKILL/scripts/sketchnote-audit.mjs" <index.html> --ranges "..."` with 0 violations before rendering via `scripts/render-anim.mjs` or parallel Playwright workers.
 
 ## References
 
@@ -191,7 +198,8 @@ Renders any custom deterministic `window.render(t)` HTML/Canvas scene into MP4, 
 |---|---|
 | [`references/visual-grammar.md`](./references/visual-grammar.md) | Layout safety zones, contrast thresholds, cold-hook pacing, audio ducking & LUFS specs, studio lighting tips |
 | [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Four-tier visual overlay strategy (typography, real screenshots, minimal concepts, HTML diagrams) |
-| [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline and mouth-noise DSP cleanup usage |
+| [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline, speech-rhythm tightening, tactile SFX pack, and mouth-noise DSP cleanup |
+| [`references/sketchnote-motion-rules.md`](./references/sketchnote-motion-rules.md) | Living Sketchnote aesthetic, 4 hard locked-camera/zone-isolation invariants, and automated framing audit |
 
 ## Verification
 

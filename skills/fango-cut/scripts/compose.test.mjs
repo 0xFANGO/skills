@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openingReview, requireOpeningApproval } from './opening-qa.mjs';
 
-import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts, resolveSplitStageGeometry, interpolateClipCrop, buildPortraitClipFilterParts } from './compose.mjs';
+import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts, resolveSplitStageGeometry, interpolateClipCrop, buildPortraitClipFilterParts, detectCameraPipEdgeBleed } from './compose.mjs';
 
 const opening = {
   titlePlate: { episode: 'EP05', title: '怎样退回改动前的版本？' },
@@ -1539,4 +1539,37 @@ test('framed-ip supports annotated still splitStage, gridStack per-item timing, 
   const tiltHtml = renderSceneHtml(tiltLong, 22.0, ctx);
   const sizeMatch = tiltHtml.match(/fip-top-headline[^>]*font-size:(\d+)px/);
   assert.ok(sizeMatch && Number(sizeMatch[1]) < 96, `long tiltAside topText should shrink below 96px, got ${sizeMatch?.[1]}`);
+});
+
+test('detectCameraPipEdgeBleed catches bright desktop edge and corner bleed while passing clean webcam frames', () => {
+  const w = 160, h = 90;
+  const makeDark = () => {
+    const buf = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) {
+      buf[i * 3] = 52; buf[i * 3 + 1] = 56; buf[i * 3 + 2] = 62;
+    }
+    return buf;
+  };
+  const setPx = (buf, x, y, r, g, b) => {
+    const i = (y * w + x) * 3;
+    buf[i] = r; buf[i + 1] = g; buf[i + 2] = b;
+  };
+  const rClean = detectCameraPipEdgeBleed(makeDark(), w, h, { radius: 10 });
+  assert.equal(rClean.ok, true);
+  assert.deepEqual(rClean.edges, []);
+  assert.deepEqual(rClean.corners, []);
+
+  const edgeBleed = makeDark();
+  for (let y = 0; y < h; y++) for (let x = w - 12; x < w; x++) setPx(edgeBleed, x, y, 250, 250, 250);
+  for (let y = h - 6; y < h; y++) for (let x = 0; x < w; x++) setPx(edgeBleed, x, y, 248, 248, 248);
+  const rEdge = detectCameraPipEdgeBleed(edgeBleed, w, h, { radius: 10 });
+  assert.equal(rEdge.ok, false);
+  assert.ok(rEdge.edges.includes('right'));
+  assert.ok(rEdge.edges.includes('bottom'));
+
+  const cornerBleed = makeDark();
+  for (let y = 0; y < 16; y++) for (let x = w - 16; x < w; x++) setPx(cornerBleed, x, y, 252, 252, 252);
+  const rCorner = detectCameraPipEdgeBleed(cornerBleed, w, h, { radius: 10 });
+  assert.equal(rCorner.ok, false);
+  assert.ok(rCorner.corners.includes('top-right'));
 });

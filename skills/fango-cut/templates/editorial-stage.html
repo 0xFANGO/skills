@@ -43,8 +43,9 @@
       display: none;
       z-index: 30;
       overflow: hidden;
-      border: 3px solid #FBF9F4;
-      box-shadow: 0 14px 34px rgba(27, 26, 24, 0.22), 0 0 0 1px #CBBFA9;
+      box-sizing: border-box;
+      border: 2px solid #18202C;
+      box-shadow: 0 12px 28px rgba(19, 41, 73, 0.26), 0 0 0 1px rgba(24, 32, 44, 0.20);
       pointer-events: none;
     }
     #preview-camera-pip img {
@@ -394,6 +395,7 @@
           camPipWrap.style.width = `${Math.round(d.w)}px`;
           camPipWrap.style.height = `${Math.round(d.h)}px`;
           camPipWrap.style.borderRadius = `${d.radius ?? 12}px`;
+          camPipWrap.style.borderWidth = `${d.border ?? 2}px`;
           camPipWrap.style.display = 'block';
         } else {
           camPipWrap.style.display = 'none';

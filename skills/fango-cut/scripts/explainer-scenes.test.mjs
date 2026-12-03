@@ -66,8 +66,10 @@ test('episode check reports unusable units, values, labels and spoken timing', (
 
 
 test('contact sheet shows the last spoken part', () => {
-  const lateCue = { ...parts, items: [parts.items[0], { ...parts.items[1], at: 17.25 }] };
-  assert.ok(scenePeakTime(lateCue) > 17.25);
+  const lateCue = { ...parts, items: [parts.items[0], { ...parts.items[1], at: 17.90 }] };
+  assert.equal(scenePeakTime(lateCue, 25), 17.96);
+  const tooLate = { ...parts, items: [parts.items[0], { ...parts.items[1], at: 17.999 }] };
+  assert.match(checkScene(tooLate).join(), /frame/);
 });
 
 test('the shared preview and render stage passes layout checks in all three aspect ratios', async () => {

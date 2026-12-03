@@ -17,7 +17,7 @@ Keep subtitle placement, names and color meanings consistent across cuts. A scre
 
 Set each built-in template on its own scene in `episode.json`. The planning agent makes the choice during storyboarding. Replace the scaffold's duration-based placeholders with the scenes the passage calls for. The workbench plays the saved timeline. Custom sketchnote passages use the linked Canvas authoring and rendering workflow.
 
-For example, after a process diagram for picking and packing, compare measured packing times, then identify the contents of the parcel. These illustrative numbers belong to this example. Replace them with source values for a real edit. Both diagrams accept two to four short labels. Give each item a distinct, increasing cue time in seconds on the edited episode timeline, at or after the scene start and before its end. Comparisons accept non-negative numbers in a single unit. For a larger set, group it by meaning or use a chart that shows the full series.
+For example, after a process diagram for picking and packing, compare measured packing times, then identify the contents of the parcel. These illustrative numbers belong to this example. Replace them with source values for a real edit. Both diagrams accept two to four short labels. Give each item a distinct, increasing cue time in seconds on the edited episode timeline, at or after the scene start. Leave at least one frame after the last cue for its reveal. Comparisons accept non-negative numbers in a single unit. For a larger set, group it by meaning or use a chart that shows the full series.
 
 ```json
 [

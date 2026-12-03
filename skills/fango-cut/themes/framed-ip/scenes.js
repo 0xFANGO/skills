@@ -1531,7 +1531,7 @@ function renderVisualFlow(scene, t, ctx = {}) {
 
 
 // These two full-frame graphics take their cue times from the episode timeline.
-export function explainerInputErrors(scene) {
+export function explainerInputErrors(scene, lastFrame = Infinity) {
   if (scene.template !== 'metricCompare' && scene.template !== 'partsDiagram') return [];
   const isMetric = scene.template === 'metricCompare';
   const errors = [];
@@ -1547,6 +1547,8 @@ export function explainerInputErrors(scene) {
     if (!hasText(item?.label)) errors.push(`${key}.label must name the item`);
     if (!Number.isFinite(item?.at) || item.at < scene.from || item.at >= scene.to || item.at <= previousAt) {
       errors.push(`${key}.at must be an increasing episode time in [from, to)`);
+    } else if (item.at >= lastFrame) {
+      errors.push(`${key}.at needs a visible frame after the cue`);
     }
     if (Number.isFinite(item?.at)) previousAt = item.at;
     if (isMetric && (!Number.isFinite(item?.value) || item.value < 0)) {

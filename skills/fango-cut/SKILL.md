@@ -194,7 +194,7 @@ For concept-heavy explainers that need animated hand-drawn diagrams alongside li
 | File | Covers |
 |---|---|
 | [`references/visual-grammar.md`](./references/visual-grammar.md) | Layout safety zones, contrast thresholds, cold-hook pacing, audio ducking & LUFS specs, studio lighting tips |
-| [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Four-tier visual overlay strategy (typography, real screenshots, minimal concepts, HTML diagrams) |
+| [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Preparing illustrations and screen captures for portrait overlays |
 | [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline, speech-rhythm tightening, tactile SFX pack, and mouth-noise DSP cleanup |
 | [`references/sketchnote-motion-rules.md`](./references/sketchnote-motion-rules.md) | Living Sketchnote aesthetic, 4 hard locked-camera/zone-isolation invariants, and automated framing audit |
 

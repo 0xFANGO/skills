@@ -231,8 +231,11 @@ export function resolveFocusGeometry(scene, { srcW, srcH, outW, outH, layout, ha
         y: Math.max(0, spRect.y - pad),
         w: Math.min(outW, spRect.w + pad * 2),
         h: Math.min(outH, spRect.h + pad * 2),
-        radius: scene.spotlight.radius ?? 10,
+        radius: scene.spotlight.radius ?? 14,
         dimOpacity: scene.spotlight.dimOpacity ?? 0.13,
+        theme: scene.spotlight.theme === 'dark' ? 'dark' : 'light',
+        label: typeof scene.spotlight.label === 'string' ? scene.spotlight.label : '',
+        at: typeof scene.spotlight.at === 'number' ? scene.spotlight.at : null,
       };
     }
   }
@@ -259,7 +262,7 @@ export function resolveFocusGeometry(scene, { srcW, srcH, outW, outH, layout, ha
     hasCrop,
     crop,
     dest,
-    bg: focus?.bg || '#FFFFFF',
+    bg: focus?.bg || '#F8F4E8',
     zoomInSec: focus?.zoomInSec ?? (hasCrop ? 0.32 : 0),
     spotlight,
     redactions,
@@ -2151,6 +2154,20 @@ export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
     const bleedErr = inspectCameraPipBleed(videoPath, camPip, episode.duration || videoInfo.duration);
     if (bleedErr) val.errors.push(bleedErr);
   }
+  // Warn when a screenFocus spotlight covers >50% of its focus.crop (redundant box over already-cropped page)
+  for (const sc of episode.scenes || []) {
+    const crop = sc.focus?.crop;
+    const sp = sc.spotlight;
+    if (Array.isArray(crop) && crop.length === 4 && sp) {
+      const spW = Array.isArray(sp) ? sp[2] : sp.w;
+      const spH = Array.isArray(sp) ? sp[3] : sp.h;
+      const cropArea = Math.max(1, crop[2] * crop[3]);
+      const ratio = (Number(spW || 0) * Number(spH || 0)) / cropArea;
+      if (ratio > 0.50) {
+        val.warnings.push(`${sc.id || sc.from}: redundant spotlight covers ${Math.round(ratio * 100)}% of focus.crop — omit spotlight when the crop already isolates the subject (keep spotlight <40% for specific controls/columns).`);
+      }
+    }
+  }
   if (val.errors.length) return { ...val, ok: false, qaIssues: [] };
   const qaIssues = [];
   const { missing } = resolveSceneAssets(applyImageEdits(episode), epDir);
@@ -3004,7 +3021,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
     nextInputIdx++;
   }
 
-  const videoFinish = cuts ? cutVideoFilter(cuts, FPS) + ',format=yuv420p' : 'format=yuv420p';
+  const videoFinish = cuts ? cutVideoFilter(cuts, FPS) + ',scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' : 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p';
   filterParts.push(`[${curLabel}]${videoFinish}[vfinal]`);
 
   // 5. Audio mix (Voice + sidechain-ducked BGM + editorial SFX -> two-pass linear loudnorm) unless --dry-audio

@@ -2,6 +2,9 @@
 
 本规范面向 `16:9`（`1920x1080`）带角落人像小窗的实操录屏、白板讲解以及带近距麦录音的口播成片，配套脚本为 `scripts/screencast-focus.py` 与 `scripts/clean-mouth-noise.py`。
 
+
+> **最新审美同步（2026-12）**：`compose.mjs` 的 `screenFocus` 模板已默认采用**编辑台克制聚光审美**——暖米点阵纸底板（`#F8F4E8`）、圆角浮窗（`r=16`）、非聚光片段保持 `100%` 原屏亮度零压暗；聚光仅用于占比 `< 40%` 的子区域（渲染前必须用 `scripts/measure-spotlight.py` 1:1 量测防切边），以自适应建筑 L 型角标（浅色 UI `#22529A` / 深色 UI `#F5B82E`）+ 细发丝线 + 单次扫光 + 极轻框外压暗（`dimOpacity: 0.12–0.15`）+ 极简角标胶囊替代粗实线框；输出统一走 `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p` 避免白屏发灰。详见 `references/scene-selection.md`。
+
 ## 一、横屏录屏静镜头聚焦（`scripts/screencast-focus.py`）
 
 默认保持画面静止，先按讲解主题和真实操作定构图，再决定是否动镜头；画面只保留当前主题所需信息，裁掉无关浏览器栏、工具条和侧栏噪音。

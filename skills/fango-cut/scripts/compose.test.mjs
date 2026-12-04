@@ -1573,3 +1573,61 @@ test('detectCameraPipEdgeBleed catches bright desktop edge and corner bleed whil
   assert.equal(rCorner.ok, false);
   assert.ok(rCorner.corners.includes('top-right'));
 });
+
+test('calm editorial corner-bracket spotlight: metadata passthrough, adaptive theme, callout tag, and pre-cue purity', async () => {
+  const pack = loadTheme('framed-ip');
+  const { layout } = resolveThemeLayout(pack.theme, 'landscape');
+  const { renderSceneHtml } = await import('../themes/framed-ip/scenes.js');
+
+  const geo = resolveFocusGeometry({
+    id: 'SF_ED',
+    from: 0,
+    to: 10,
+    mode: 'screen-focus',
+    focus: { crop: [500, 300, 1400, 900] },
+    spotlight: { rect: [600, 420, 400, 180], theme: 'dark', label: '核心按钮', at: 1.5, dimOpacity: 0.14 },
+  }, { srcW: 3024, srcH: 1964, outW: 1920, outH: 1080, layout, hasCameraPip: true });
+
+  assert.equal(geo.bg, '#F8F4E8');
+  assert.equal(geo.spotlight.theme, 'dark');
+  assert.equal(geo.spotlight.label, '核心按钮');
+  assert.equal(geo.spotlight.at, 1.5);
+
+  const html = renderSceneHtml({
+    id: 'SF_ED',
+    from: 0,
+    to: 10,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+    tag: '01 / 实操',
+    title: '克制聚焦示例',
+  }, 2.2, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'B1' },
+    focusGeometry: geo,
+  });
+
+  assert.match(html, /fip-ls-win-frame/);
+  assert.match(html, /fip-ls-spot-brackets/);
+  assert.match(html, /#F5B82E/);
+  assert.match(html, /fip-ls-spot-tag is-dark/);
+  assert.match(html, /核心按钮/);
+
+  // Before spotlight.at, zero spotlight box should be rendered (100% pure screen brightness)
+  const htmlBefore = renderSceneHtml({
+    id: 'SF_ED',
+    from: 0,
+    to: 10,
+    mode: 'screen-focus',
+    template: 'screenFocus',
+  }, 0.5, {
+    orientation: 'landscape',
+    canvas: { width: 1920, height: 1080 },
+    theme: pack.theme,
+    episode: { palette: 'B1' },
+    focusGeometry: geo,
+  });
+  assert.doesNotMatch(htmlBefore, /fip-ls-spot-brackets/);
+});

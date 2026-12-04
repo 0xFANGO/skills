@@ -1722,12 +1722,95 @@ html, body {
   box-shadow: 0 3px 10px rgba(36, 107, 72, 0.16);
 }
 
-.fip-ls-spot {
+.fip-ls-win-frame {
   position: absolute;
-  border-radius: 10px;
-  border: 3px solid var(--ls-accent, #EA541E);
+  border-radius: 16px;
+  border: 1.8px solid rgba(20, 26, 34, 0.24);
+  box-shadow: 0 8px 26px rgba(18, 24, 34, 0.20);
+  z-index: 14;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.fip-ls-spot-clip {
+  position: absolute;
+  overflow: hidden;
   z-index: 12;
   pointer-events: none;
+}
+
+.fip-ls-spot {
+  position: absolute;
+  border-radius: 14px;
+  overflow: visible;
+  z-index: 12;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.fip-ls-spot-hairline {
+  position: absolute;
+  inset: 0;
+  border: 1.6px solid rgba(34, 82, 154, 0.28);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.fip-ls-spot-brackets {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(34, 82, 154, 0.22));
+}
+
+.fip-ls-spot.is-dark .fip-ls-spot-brackets {
+  filter: drop-shadow(0 0 8px rgba(245, 184, 46, 0.34));
+}
+
+.fip-ls-spot-glint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 140px;
+  background: linear-gradient(108deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.28) 50%, rgba(255,255,255,0) 100%);
+  pointer-events: none;
+}
+
+.fip-ls-spot-glint.is-dark {
+  background: linear-gradient(108deg, rgba(255,255,255,0) 0%, rgba(255,244,210,0.15) 50%, rgba(255,255,255,0) 100%);
+}
+
+.fip-ls-spot-tag {
+  position: absolute;
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.96);
+  color: #1E3A6E;
+  border: 1.8px solid #22529A;
+  box-shadow: 0 3px 10px rgba(18, 24, 34, 0.16);
+  font-family: var(--fip-font-ui), 'PingFang SC', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fip-ls-spot-tag.is-dark {
+  background: rgba(26, 31, 40, 0.94);
+  color: #FCE39C;
+  border-color: #F5B82E;
+}
+
+.fip-ls-spot-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .fip-ls-redact {

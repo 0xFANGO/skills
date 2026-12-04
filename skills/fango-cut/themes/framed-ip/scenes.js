@@ -1331,23 +1331,97 @@ function renderScreenFocus(scene, t, ctx = {}) {
     `--ls-highlight:${highlight}`,
   ].join(';');
 
-  // 1. Optional spotlight border + soft surrounding dim veil
+  // 1. Optional subtle floating window hairline frame (zero dimming when no spotlight is active)
+  const dest = geo.dest || null;
+  let winFrameHtml = '';
+  if (geo.hasCrop && dest && typeof dest.x === 'number' && typeof dest.w === 'number') {
+    winFrameHtml = `
+      <div class="fip-ls-win-frame" style="
+        left:${Math.round(dest.x)}px;top:${Math.round(dest.y)}px;
+        width:${Math.round(dest.w)}px;height:${Math.round(dest.h)}px;
+        opacity:${baseAlpha.toFixed(3)};
+      "></div>
+    `;
+  }
+
+  // 2. Optional calm editorial spotlight: whisper-soft outside vignette + hairline + adaptive L-brackets + single glint + docked callout
   let spotHtml = '';
   const spot = geo.spotlight || scene.spotlight;
   if (spot && typeof spot.x === 'number' && typeof spot.w === 'number') {
-    const spotAt = scene.cues?.spotlightAt ?? showFrom;
-    const sp = easeOutCubic(prog(t, spotAt, 0.24));
-    const dimOp = Number((spot.dimOpacity ?? 0.12) * sp * aOut).toFixed(3);
-    const radius = spot.radius ?? 10;
-    spotHtml = `
-      <div class="fip-ls-spot" style="
-        left:${Math.round(spot.x)}px;top:${Math.round(spot.y)}px;
-        width:${Math.round(spot.w)}px;height:${Math.round(spot.h)}px;
-        border-radius:${radius}px;
-        opacity:${(sp * aOut).toFixed(3)};
-        box-shadow:0 0 0 2400px rgba(19,41,73,${dimOp}), 0 0 0 2px rgba(251,245,232,0.75);
-      "></div>
-    `;
+    const spotAt = spot.at ?? scene.cues?.spotlightAt ?? showFrom;
+    const dt = t - spotAt;
+    if (dt >= 0) {
+      const pSettle = easeOutCubic(clamp(dt / 0.32, 0, 1));
+      const pTrace = easeOutCubic(clamp((dt - 0.10) / 0.34, 0, 1));
+      const pGlint = clamp((dt - 0.20) / 0.52, 0, 1);
+      const pTag = easeOutCubic(clamp((dt - 0.16) / 0.28, 0, 1));
+      const expand = (1 - pSettle) * 6;
+      const sx = spot.x - expand;
+      const sy = spot.y - expand;
+      const sw = spot.w + expand * 2;
+      const sh = spot.h + expand * 2;
+      const radius = Math.min(spot.radius ?? 14, sw / 2, sh / 2);
+      const arm = Math.max(16, Math.min(28, Math.min(sw, sh) * 0.24));
+      const isDark = spot.theme === 'dark';
+      const bracketCol = isDark ? '#F5B82E' : '#22529A';
+      const hairlineCol = isDark ? 'rgba(245, 184, 46, 0.36)' : 'rgba(34, 82, 154, 0.28)';
+      const dimOp = Number((spot.dimOpacity ?? 0.13) * pSettle * aOut).toFixed(4);
+      const clipX = dest ? dest.x : 0;
+      const clipY = dest ? dest.y : 0;
+      const clipW = dest ? dest.w : (ctx?.canvas?.width || 1920);
+      const clipH = dest ? dest.h : (ctx?.canvas?.height || 1080);
+      const relX = sx - clipX;
+      const relY = sy - clipY;
+
+      const glintX = -sw * 0.4 + sw * 1.8 * pGlint;
+      const glintHtml = (pGlint > 0.01 && pGlint < 0.99)
+        ? `<div class="fip-ls-spot-glint ${isDark ? 'is-dark' : ''}" style="transform:translateX(${glintX.toFixed(1)}px)"></div>`
+        : '';
+
+      let tagHtml = '';
+      if (spot.label && pTag > 0.01) {
+        const flipTop = (sy + sh + 22) > (clipY + clipH - 6);
+        const tagTop = flipTop ? (sy - 38 + (1 - pTag) * 5) : (sy + sh - 15 + (1 - pTag) * 5);
+        const tagRight = Math.max(12, (ctx?.canvas?.width || 1920) - (sx + sw) + 12);
+        tagHtml = `
+          <div class="fip-ls-spot-tag ${isDark ? 'is-dark' : ''}" style="
+            top:${Math.round(tagTop)}px;right:${Math.round(tagRight)}px;
+            border-color:${bracketCol};
+            opacity:${(pTag * aOut).toFixed(3)};
+          "><span class="fip-ls-spot-dot" style="background:${bracketCol}"></span>${esc(spot.label)}</div>
+        `;
+      }
+
+      spotHtml = `
+        <div class="fip-ls-spot-clip" style="
+          left:${Math.round(clipX)}px;top:${Math.round(clipY)}px;
+          width:${Math.round(clipW)}px;height:${Math.round(clipH)}px;
+          border-radius:${dest ? 16 : 0}px;
+        ">
+          <div class="fip-ls-spot ${isDark ? 'is-dark' : 'is-light'}" style="
+            left:${Math.round(relX)}px;top:${Math.round(relY)}px;
+            width:${Math.round(sw)}px;height:${Math.round(sh)}px;
+            border-radius:${radius}px;
+            opacity:${(pSettle * aOut).toFixed(3)};
+            box-shadow:0 0 0 2400px rgba(18,24,34,${dimOp});
+          ">
+            <div class="fip-ls-spot-hairline" style="
+              border-radius:${radius}px;
+              border-color:${hairlineCol};
+              opacity:${pTrace.toFixed(3)};
+            "></div>
+            <svg class="fip-ls-spot-brackets" viewBox="0 0 ${Math.round(sw)} ${Math.round(sh)}" width="${Math.round(sw)}" height="${Math.round(sh)}" fill="none" aria-hidden="true">
+              <path d="M 1.5 ${arm.toFixed(1)} L 1.5 ${radius.toFixed(1)} Q 1.5 1.5 ${radius.toFixed(1)} 1.5 L ${arm.toFixed(1)} 1.5" stroke="${bracketCol}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M ${(sw - arm).toFixed(1)} 1.5 L ${(sw - radius).toFixed(1)} 1.5 Q ${(sw - 1.5).toFixed(1)} 1.5 ${(sw - 1.5).toFixed(1)} ${radius.toFixed(1)} L ${(sw - 1.5).toFixed(1)} ${arm.toFixed(1)}" stroke="${bracketCol}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 1.5 ${(sh - arm).toFixed(1)} L 1.5 ${(sh - radius).toFixed(1)} Q 1.5 ${(sh - 1.5).toFixed(1)} ${radius.toFixed(1)} ${(sh - 1.5).toFixed(1)} L ${arm.toFixed(1)} ${(sh - 1.5).toFixed(1)}" stroke="${bracketCol}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M ${(sw - arm).toFixed(1)} ${(sh - 1.5).toFixed(1)} L ${(sw - radius).toFixed(1)} ${(sh - 1.5).toFixed(1)} Q ${(sw - 1.5).toFixed(1)} ${(sh - 1.5).toFixed(1)} ${(sw - 1.5).toFixed(1)} ${(sh - radius).toFixed(1)} L ${(sw - 1.5).toFixed(1)} ${(sh - arm).toFixed(1)}" stroke="${bracketCol}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            ${glintHtml}
+          </div>
+        </div>
+        ${tagHtml}
+      `;
+    }
   }
 
   // 2. Optional privacy redaction overlays (default 'soft-blur' uses pure feathered FFmpeg blur with no visual box)
@@ -1423,7 +1497,7 @@ function renderScreenFocus(scene, t, ctx = {}) {
     `;
   }
 
-  return `<div class="fip-ls-layer" style="${cssVars}">${spotHtml}${redactHtml}${chapHtml}${slipHtml}</div>`;
+  return `<div class="fip-ls-layer" style="${cssVars}">${spotHtml}${winFrameHtml}${redactHtml}${chapHtml}${slipHtml}</div>`;
 }
 
 

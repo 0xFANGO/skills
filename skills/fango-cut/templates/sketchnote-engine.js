@@ -486,6 +486,9 @@ function createPage(shots, opts = {}) {
   }
 
   function ribbon(cx, cy, w, h, label, size, t0, o = {}) {
+    if (!Number.isFinite(size) || !Number.isFinite(t0)) {
+      throw new Error(`ribbon invalid args (expected cx, cy, w, h, label, size, t0, o): size=${size}, t0=${t0}`);
+    }
     const { fill = YEL, arc = 3, col = INK, d = 0.32, font = F_HAND } = o;
     const dy = h * 0.30, tl = h * 0.72;
     for (const sd of [-1, 1]) {
@@ -703,6 +706,9 @@ function createPage(shots, opts = {}) {
   }
 
   function COUNTER(x, y, prefix, fromVal, toVal, suffix, size, t0, d = 1.1, o = {}) {
+    if (!Number.isFinite(t0) || !Number.isFinite(d)) {
+      throw new Error(`COUNTER invalid timing (expected prefix, fromVal, toVal, suffix, size, t0, d): t0=${t0}, d=${d}`);
+    }
     const { col = INK, align = 'left', hi = null, font = F_MONO } = o;
     addLive(t0, (t, age) => {
       const p = eo(clamp(age / d));
@@ -713,19 +719,33 @@ function createPage(shots, opts = {}) {
   }
 
   function CHECKMARK(cx, cy, size, t0, d = 0.28, col = GRND) {
+    let dur = d, strokeCol = col, strokeW = 4.5;
+    if (d && typeof d === 'object') {
+      dur = d.d ?? 0.28;
+      strokeCol = d.col ?? GRND;
+      strokeW = d.w ?? 4.5;
+    }
+    if (!Number.isFinite(t0) || !Number.isFinite(dur)) throw new Error(`CHECKMARK invalid timing: t0=${t0}, d=${dur}`);
     const pts = [
       [cx - size * 0.48, cy + size * 0.02],
       [cx - size * 0.12, cy + size * 0.42],
       [cx + size * 0.56, cy - size * 0.42],
     ];
-    INK_(pts, { w: 4.5, col, amp: 0.65, passes: 2 }, t0, d);
-    return t0 + d;
+    INK_(pts, { w: strokeW, col: strokeCol, amp: 0.65, passes: 2 }, t0, dur);
+    return t0 + dur;
   }
 
   function STRIKEX(cx, cy, r, t0, d = 0.30) {
-    MST([[cx - r, cy - r * 0.72], [cx + r, cy + r * 0.72]], { col: REDM, w: 12, amp: 1.4 }, t0, d * 0.55);
-    MST([[cx + r, cy - r * 0.72], [cx - r, cy + r * 0.72]], { col: REDM, w: 12, amp: 1.4 }, t0 + d * 0.42, d * 0.55);
-    return t0 + d;
+    let dur = d, strokeCol = REDM, strokeW = 10;
+    if (d && typeof d === 'object') {
+      dur = d.d ?? 0.30;
+      strokeCol = d.col ?? REDM;
+      strokeW = d.w ?? 10;
+    }
+    if (!Number.isFinite(t0) || !Number.isFinite(dur)) throw new Error(`STRIKEX invalid timing: t0=${t0}, d=${dur}`);
+    MST([[cx - r, cy - r * 0.72], [cx + r, cy + r * 0.72]], { col: strokeCol, w: strokeW, amp: 1.4 }, t0, dur * 0.55);
+    MST([[cx + r, cy - r * 0.72], [cx - r, cy + r * 0.72]], { col: strokeCol, w: strokeW, amp: 1.4 }, t0 + dur * 0.42, dur * 0.55);
+    return t0 + dur;
   }
 
   function WATERLINE(x1, x2, y, t0, o = {}) {

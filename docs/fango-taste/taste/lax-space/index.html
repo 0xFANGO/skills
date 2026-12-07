@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · LAX SPACE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;400;500;600&family=Space+Mono:wght@400;700&display=swap">
+<style>
+  :root { --canvas: #e6e5e0; --canvas-ink: #5a5a5e; --canvas-ink-strong: #151517; --canvas-panel: rgba(255,255,255,.92); --canvas-line: rgba(0,0,0,.10); }
+  :root {
+    --taste-ground: #cbcbcb;
+    --taste-surface: #d8d8d8;
+    --taste-ink: #000000;
+    --taste-ink-soft: rgba(0, 0, 0, 0.52);
+    --taste-accent: #333333;
+    --taste-line: #000000;
+    --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --taste-mono: 'Space Mono', ui-monospace, monospace;
+    --taste-radius: 0px;
+    --taste-ease: ease-in-out;
+  }
+</style>
+<script src="../canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · LAX SPACE
+Source:   https://www.laxspace.co/ · captured 2026-12-08
+Feels:    raw #cbcbcb matte concrete studio floor, 1px pure-black structural rules, ultra-light oversized index numerals, and a full-width DESIGN—CODE horizon bar
+Rules:
+          - Set the entire studio on matte concrete #cbcbcb with pure #000000 ink and 50% black secondary copy
+          - Use razor-sharp 0px corners on buttons and panels (only embedded video frames carry 8px radius) with 1px #000 rules
+          - Pair ultra-light display numerals (weight 200, -0.06em tracking) with 10px tracked 0.10em // role tags
+          - Anchor viewport edges with micro-telemetry (Points, FPS, [Tab], [Space]) and a thick 6px DESIGN—CODE bar
+          - Keep UI hover transitions crisp at 200ms ease-in-out and spatial transforms at 500ms ease-in-out
+Swaps:    Brockmann → Plus Jakarta Sans (200/400/500) + Space Mono for telemetry: Brockmann is a licensed foundry face
+Avoid:    rounded pill buttons, colored gradients, soft drop shadows on UI chrome, heavy bold body copy
+-->
+
+<template id="palette" data-name="Palette · measured colour shares and roles" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .wrap { padding: 28px 30px; }
+    .strip { display: flex; height: 112px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:64;background:#cbcbcb"></div><div style="flex:20;background:#000000"></div><div style="flex:8;background:#333333"></div><div style="flex:5;background:#666666"></div><div style="flex:3;background:#ffffff"></div></div>
+    <div class="keys">
+      <div><i style="background:#cbcbcb"></i><span class="hex">#cbcbcb</span><div class="role">ground · 64%<br>matte concrete studio backdrop</div></div>
+      <div><i style="background:#000000"></i><span class="hex">#000000</span><div class="role">ink · 20%<br>primary typography, 1px borders, horizon rule</div></div>
+      <div><i style="background:#333333"></i><span class="hex">#333333</span><div class="role">surface-dark · 8%<br>full-width sharp CTA button</div></div>
+      <div><i style="background:#666666"></i><span class="hex">#666666</span><div class="role">ink-soft · 5%<br>50% black // role metadata tags</div></div>
+      <div><i style="background:#ffffff"></i><span class="hex">#ffffff</span><div class="role">surface-light · 3%<br>sandbox card & crisp light contrast</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Plus Jakarta Sans specimens and swaps" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .card { padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 108px; line-height: 0.84; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font: 400 12px/1.3 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--taste-ink-soft); text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 1.45; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:200;font-family:var(--taste-sans)">01 Spatial Archive<span>200 · giant numerals & horizon titles</span></div>
+      <div style="font-weight:500;font-family:var(--taste-sans)">Selected Works<span>500 · project index rows</span></div>
+      <div style="font-weight:400;font-family:var(--taste-mono)">FPS 000060 [Tab]<span>400 · Space Mono HUD telemetry</span></div>
+    </div>
+    <div class="name">Swaps: Brockmann → Plus Jakarta Sans (200/400/500) + Space Mono for telemetry: Brockmann is a licensed foundry face</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to metadata" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 16px 30px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  </style>
+  <div class="row"><span style="font: 200 64px/64px var(--taste-sans); letter-spacing: -0.06em;">01 / 13</span><span class="label">numeral · 200 · 64/64 · -0.06em</span></div>
+  <div class="row"><span style="font: 200 38px/42px var(--taste-sans); letter-spacing: 0.02em;">DESIGN — CODE</span><span class="label">display · 200 · 38/42 · 0.02em</span></div>
+  <div class="row"><span style="font: 400 16px/26px var(--taste-sans);">Spatial director building crisp interactive systems.</span><span class="label">lead · 400 · 16/26 · 0</span></div>
+  <div class="row"><span style="font: 400 11px/14px var(--taste-mono); letter-spacing: 0.10em; color: var(--taste-ink-soft);">// BRANDING // INTERACTION // WEBGL</span><span class="label">meta · 400 · 11/14 · +0.10em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · raw concrete studio, floating 3D cylinder shadow and DESIGN—CODE bar" data-w="920">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .stage { position: relative; min-height: 440px; padding: 28px 36px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+        .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+        .mark { font: 700 14px/1 var(--taste-sans); letter-spacing: 0.14em; }
+        .intro { max-width: 240px; font: 400 13px/1.65 var(--taste-sans); }
+        .hud { display: grid; grid-template-columns: auto auto; gap: 4px 18px; font: 400 10px/1.4 var(--taste-mono); }
+        .hud b { font-weight: 700; }
+        .hud span { color: var(--taste-ink-soft); text-align: right; }
+        .center { position: relative; display: grid; place-items: center; height: 220px; }
+        .shadow { position: absolute; width: 240px; height: 110px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.22), transparent); transform: translate(-42px, 52px) rotate(-18deg); }
+        .roll { position: relative; width: 220px; height: 150px; border-radius: 75px / 44px; transform: rotate(-28deg);
+                background: linear-gradient(90deg, #1b4d89 0%, #e7e5e0 28%, #b88b3a 42%, #d8d8d8 64%, #9c9c9c 100%);
+                border: 1px solid rgba(0,0,0,.35); box-shadow: inset -28px 0 36px rgba(0,0,0,.28); display: flex; align-items: center; justify-content: flex-end; padding-right: 16px; }
+        .core { width: 92px; height: 132px; border-radius: 50%; background: radial-gradient(circle at 40% 45%, #8f8f8f 0%, #b7b7b7 58%, #e4e4e4 62%, #a6a6a6 100%); border: 1px solid rgba(0,0,0,.3); }
+        .horizon { display: flex; align-items: center; gap: 24px; }
+        .horizon span { font: 200 44px/1 var(--taste-sans); letter-spacing: 0.04em; }
+        .bar { flex: 1; height: 5px; background: var(--taste-ink); }
+      </style>
+      <div class="stage">
+        <div class="top">
+          <div class="mark">STUDIO.<br><span style="font-size:10px;font-weight:400;letter-spacing:.18em">ARCHIVE</span></div>
+          <div class="intro">Spatial director + developer crafting bold, architectural web tools.</div>
+          <div class="hud"><b>Points</b><span>000014</span><b>FPS</b><span>000060</span><b>Orbit</b><span>[Tab]</span><b>Rewind</b><span>[Space]</span></div>
+        </div>
+        <div class="center">
+          <div class="shadow"></div>
+          <div class="roll" role="img" aria-label="Cylindrical concrete studio archive roll casting a directional shadow"><div class="core"></div></div>
+        </div>
+        <div class="horizon"><span>DESIGN</span><div class="bar"></div><span>CODE</span></div>
+      </div>
+</template>
+
+<template id="primary-button" data-name="Button · primary and secondary states" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 18px; padding: 28px 32px; align-items: center; }
+        .lbl { font: 400 11px/1 var(--taste-mono); color: var(--taste-ink-soft); }
+        button { font: 500 13px/1 var(--taste-sans); letter-spacing: 0.04em; border: 1px solid #000; border-radius: 0; padding: 12px 20px; cursor: pointer;
+                 transition: background-color 200ms ease-in-out, color 200ms ease-in-out, transform 200ms ease-in-out; }
+        .primary { background: #333333; color: #ffffff; border-color: #333333; }
+        .primary:hover, .primary.is-hover { background: #000000; }
+        .secondary { background: transparent; color: #000000; }
+        .secondary:hover, .secondary.is-hover { background: #000000; color: #cbcbcb; }
+        button:active, button.is-press { transform: translateY(1px); }
+        button:focus-visible, button.is-focus { outline: 2px solid #000000; outline-offset: 3px; }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+      </style>
+      <div class="grid">
+        <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+        <button class="primary" type="button">View Works</button><button class="primary is-hover" type="button">View Works</button><button class="primary is-press" type="button">View Works</button><button class="primary is-focus" type="button">View Works</button>
+        <button class="secondary" type="button">Sandbox</button><button class="secondary is-hover" type="button">Sandbox</button><button class="secondary is-press" type="button">Sandbox</button><button class="secondary is-focus" type="button">Sandbox</button>
+      </div>
+</template>
+
+<template id="interaction" data-name="Interaction · architectural index row shift and HUD readout" data-w="560">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .wrap { padding: 24px 32px; display: grid; gap: 10px; }
+        .row { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; border-top: 1px solid #000; background: none; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; cursor: pointer; text-align: left; color: inherit;
+               transition: padding-left 200ms ease-in-out, background-color 200ms ease-in-out; }
+        .row:hover, .row.active { padding-left: 12px; background: rgba(0,0,0,.05); }
+        .row:focus-visible, .pause:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+        .n { font: 200 28px/1 var(--taste-sans); letter-spacing: -0.06em; margin-right: 16px; }
+        .name { font: 500 15px/1 var(--taste-sans); }
+        .tags { font: 400 10px/1 var(--taste-mono); letter-spacing: 0.08em; color: var(--taste-ink-soft); }
+        .foot { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #000; font: 400 11px/1 var(--taste-mono); }
+        .pause { border: 1px solid #000; background: transparent; padding: 5px 12px; font: 400 11px/1 var(--taste-mono); cursor: pointer; }
+        @media (prefers-reduced-motion: reduce) { .row { transition: none; } }
+      </style>
+      <div class="wrap">
+        <button class="row active" type="button"><span><span class="n">01</span><span class="name">Monolith Index</span></span><span class="tags">// DESIGN // WEBGL</span></button>
+        <button class="row" type="button"><span><span class="n">02</span><span class="name">Concrete Type</span></span><span class="tags">// BRAND // CODE</span></button>
+        <button class="row" type="button"><span><span class="n">03</span><span class="name">Orbit Sandbox</span></span><span class="tags">// MOTION // FE</span></button>
+        <div class="foot"><span>ACTIVE INDEX: <b class="cur">01</b></span><button class="pause" type="button">Pause</button></div>
+      </div>
+</template>
+<script>
+  taste.setup('interaction', (root) => {
+      const rows = [...root.querySelectorAll('.row')], cur = root.querySelector('.cur'), pause = root.querySelector('.pause');
+      let i = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const set = (k) => { i = k; rows.forEach((r, idx) => r.classList.toggle('active', idx === k)); cur.textContent = '0' + (k + 1); };
+      rows.forEach((r, k) => r.addEventListener('click', () => set(k)));
+      if (paused) { pause.hidden = true; return; }
+      const id = setInterval(() => { if (!paused) set((i + 1) % rows.length); }, 1800);
+      pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? 'Play' : 'Pause'; });
+      return () => clearInterval(id);
+    });
+</script>
+
+<template id="application" data-name="Application · independent podcast card in this taste" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .box { padding: 28px 32px; display: grid; gap: 16px; }
+        .top { display: flex; justify-content: space-between; font: 400 10px/1 var(--taste-mono); letter-spacing: 0.1em; color: var(--taste-ink-soft); }
+        .main { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 18px 0; }
+        .num { font: 200 52px/1 var(--taste-sans); letter-spacing: -0.06em; }
+        .copy h3 { margin: 0 0 4px; font: 500 17px/1.2 var(--taste-sans); }
+        .copy p { margin: 0; font-size: 13px; color: var(--taste-ink-soft); }
+        .btn { justify-self: start; background: #333; color: #fff; border: 0; border-radius: 0; padding: 11px 22px; font: 500 13px/1 var(--taste-sans); cursor: pointer; }
+        .btn:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+      </style>
+      <div class="box">
+        <div class="top"><span>// ARCHIVE RELEASE</span><span>BUILD 2026.12</span></div>
+        <div class="main"><span class="num">04</span><div class="copy"><h3>Zero-Radius Grid Kit</h3><p>Architectural spacing scale and hairline tokens</p></div></div>
+        <button class="btn" type="button">Export Spec Sheet</button>
+      </div>
+</template>
+</body>
+</html>

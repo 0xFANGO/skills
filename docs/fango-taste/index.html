@@ -1,0 +1,2629 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-room="light" data-lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fango Taste Atlas — 审美标本库与可复用前端设计系统</title>
+  <meta name="description" content="Curated museum-grade visual gallery of 10 measured website aesthetic systems—with live interactive miniature previews, direct links, pan/zoom extract-taste canvases, signature interactions, and reusable CSS tokens." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;800&family=Big+Shoulders+Display:wght@700;800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Cabin+Sketch:wght@400;700&family=Courier+Prime:wght@400;700&family=Cutive+Mono&family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=VT323&family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,700;12..96,800&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@200;400;500;600&family=Inter:wght@400;600;700&family=Archivo:wght@400;700;800&family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
+  <style>
+/* ============================================================================
+ * Fango Taste Atlas · Architectural Viewing Room Chrome
+ * ============================================================================ */
+:root,
+[data-room="light"] {
+  --bg: #f4f3ee;
+  --surface: #ffffff;
+  --surface-2: #eceae3;
+  --ink: #141412;
+  --ink-soft: #5c5952;
+  --ink-faint: #8b877d;
+  --line: rgba(20, 20, 18, 0.11);
+  --line-strong: rgba(20, 20, 18, 0.24);
+  --accent: #0b41c2;
+  --accent-ink: #f4efe8;
+  --keep: #13734a;
+  --weaken: #b4690e;
+  --drop: #b92b27;
+  --shadow: 0 1px 2px rgba(20, 20, 18, 0.04), 0 12px 32px rgba(20, 20, 18, 0.05);
+  --shadow-hover: 0 4px 12px rgba(20, 20, 18, 0.06), 0 24px 48px rgba(20, 20, 18, 0.10);
+  --backdrop: rgba(20, 20, 18, 0.42);
+}
+
+[data-room="dark"] {
+  --bg: #0c0d0f;
+  --surface: #141518;
+  --surface-2: #1c1d22;
+  --ink: #f3f2ed;
+  --ink-soft: #9e9d96;
+  --ink-faint: #6c6b66;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --accent: #d2ff00;
+  --accent-ink: #111112;
+  --keep: #4ade80;
+  --weaken: #fbbf24;
+  --drop: #f87171;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.42);
+  --shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.45), 0 24px 56px rgba(0, 0, 0, 0.62);
+  --backdrop: rgba(0, 0, 0, 0.65);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+button, input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+ * Top Navigation Bar
+ * ============================================================================ */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 12px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.brand-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-faint);
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+
+.nav-tabs {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-2);
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.nav-tab {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.nav-tab:hover { color: var(--ink); }
+
+.nav-tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.tab-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.tool-btn:hover {
+  border-color: var(--line-strong);
+}
+
+.tool-btn-accent {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.tool-btn-accent:hover {
+  opacity: 0.9;
+}
+
+/* ============================================================================
+ * Main Container & Architectural Hero
+ * ============================================================================ */
+.container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 40px 28px 96px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+  gap: 32px;
+  align-items: end;
+  padding-bottom: 30px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.hero h1 {
+  margin: 0 0 12px;
+  font-family: 'Instrument Serif', 'Songti SC', 'Noto Serif SC', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2.35rem, 4.4vw, 3.85rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.hero-lead {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--ink-soft);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+
+.stat-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* ============================================================================
+ * Filter Ribbon
+ * ============================================================================ */
+.controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+
+.filter-groups {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chip-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.group-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+
+.chip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.chip:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.search-box {
+  position: relative;
+  min-width: 230px;
+}
+
+.search-box svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px 0 32px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.search-input::placeholder { color: var(--ink-faint); }
+
+/* ============================================================================
+ * Gallery Grid & Mounted Specimen Cards
+ * ============================================================================ */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.site-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 240ms ease, border-color 200ms ease;
+}
+
+.site-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--line-strong);
+}
+
+/* 16:10 Live Interactive Miniature Stage */
+.stage-wrap {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+
+.stage-wrap > .mini {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.stage-floating-url {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(14, 14, 16, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f4f4f0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  text-decoration: none;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.stage-floating-url:hover {
+  background: rgba(14, 14, 16, 0.94);
+  transform: translateY(-1px);
+}
+
+.stage-prov-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(14, 14, 16, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f4f4f0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+/* Clickable Proportional Palette Strip */
+.palette-strip {
+  display: flex;
+  height: 14px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+
+.swatch-seg {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  transition: filter 140ms ease;
+}
+
+.swatch-seg:hover {
+  filter: brightness(1.08);
+  z-index: 2;
+  outline: 1.5px solid var(--ink);
+}
+
+/* Card Body */
+.card-body {
+  padding: 20px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  flex: 1;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-title-group {
+  min-width: 0;
+}
+
+.card-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-archetype {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.card-link-row {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.card-ext-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.card-ext-link:hover {
+  text-decoration-color: var(--ink);
+}
+
+.card-feels {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.58;
+  color: var(--ink-soft);
+}
+
+.meta-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.meta-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.meta-k {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+  width: 58px;
+  flex-shrink: 0;
+}
+
+.meta-v {
+  color: var(--ink-soft);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stack-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+
+.dot-confirmed { width: 5px; height: 5px; border-radius: 50%; background: var(--keep); }
+.dot-inferred { width: 5px; height: 5px; border-radius: 50%; background: var(--weaken); }
+
+/* Keep/Weaken/Drop + Compare Row */
+.curation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.seg-group {
+  display: inline-flex;
+  background: var(--surface-2);
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.seg-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.seg-btn[aria-pressed="true"][data-val="keep"] {
+  background: var(--keep);
+  color: #ffffff;
+}
+
+.seg-btn[aria-pressed="true"][data-val="weaken"] {
+  background: var(--weaken);
+  color: #ffffff;
+}
+
+.seg-btn[aria-pressed="true"][data-val="drop"] {
+  background: var(--drop);
+  color: #ffffff;
+}
+
+.compare-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.compare-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+/* Primary Actions Footer */
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.btn:hover {
+  border-color: var(--ink);
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.btn-primary:hover {
+  opacity: 0.88;
+}
+
+.btn-icon {
+  padding: 0 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* ============================================================================
+ * 10 Bespoke Interactive Miniature Aesthetic Stages (CSS Art + Micro-Motion)
+ * ============================================================================ */
+
+/* 1. HUMAN.md */
+.mini-human-md {
+  background: #0b41c2;
+  color: #f4efe8;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-human-md .m-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 44px 18px 0;
+  font-family: 'Cutive Mono', monospace;
+  font-size: 11px;
+  color: rgba(244, 239, 232, 0.82);
+}
+.mini-human-md .m-pill {
+  background: #ffabc8;
+  color: #201e1f;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.site-card:hover .mini-human-md .m-pill { transform: scale(1.08); }
+.mini-human-md .m-center {
+  padding: 8px 18px 14px;
+}
+.mini-human-md .m-title {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+.mini-human-md .m-title em {
+  font-family: 'Instrument Serif', serif;
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+.mini-human-md .m-dot { color: #fc4109; }
+.mini-human-md .m-floor {
+  background: #d1c2af;
+  color: #201e1f;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Cutive Mono', monospace;
+  font-size: 11px;
+  border-top: 2px solid #201e1f;
+}
+
+/* 2. Trevor Noah */
+.mini-trevor-noah {
+  background: linear-gradient(180deg, #1d2440 0%, #1d2440 68%, #2b2b2b 68%, #2b2b2b 100%);
+  color: #f9fcf4;
+  padding: 42px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-trevor-noah .m-head {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: #ff9bb4;
+  text-align: center;
+}
+.mini-trevor-noah .m-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mini-trevor-noah .m-peel-box {
+  position: relative;
+  width: 52%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3c1f35, #1d2440);
+  border: 1px solid rgba(255, 155, 180, 0.25);
+  overflow: hidden;
+}
+.mini-trevor-noah .m-peel-box::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(315deg, #2b2b2b 50%, #f9fcf4 50%);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.site-card:hover .mini-trevor-noah .m-peel-box::after { width: 32px; height: 32px; }
+.mini-trevor-noah .m-badge {
+  display: inline-block;
+  background: #ff9bb4;
+  color: #1d2440;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 5px;
+}
+.mini-trevor-noah .m-cta {
+  background: #f9fcf4;
+  color: #1d2440;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 3. LAX SPACE */
+.mini-lax-space {
+  background: #cbcbcb;
+  color: #000000;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-lax-space .m-hud {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: rgba(0, 0, 0, 0.72);
+}
+.mini-lax-space .m-orb {
+  width: 120px;
+  height: 76px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #3264a8 0%, #c8a25a 46%, #d8d8d8 74%, #6a6a6a 100%);
+  box-shadow: -8px 12px 24px rgba(0, 0, 0, 0.16), inset -18px 0 0 rgba(0, 0, 0, 0.12);
+  transform: rotate(-16deg);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.site-card:hover .mini-lax-space .m-orb { transform: rotate(-6deg) scale(1.05); }
+.mini-lax-space .m-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.mini-lax-space .m-rule {
+  flex: 1;
+  height: 2.5px;
+  background: #000000;
+}
+
+/* 4. ITom */
+.mini-itom {
+  background: #fafafa;
+  color: #0a0a0a;
+  padding: 42px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.mini-itom .m-sign {
+  border: 1.5px solid #0a0a0a;
+  padding: 4px 16px;
+  font-family: 'Cabin Sketch', cursive;
+  font-weight: 700;
+  font-size: 20px;
+  background: #ffffff;
+  box-shadow: 2px 3px 0 rgba(10, 10, 10, 0.14);
+}
+.mini-itom .m-stage {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.mini-itom .m-ring {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1.5px dashed #0a0a0a;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  transition: transform 500ms ease;
+}
+.site-card:hover .mini-itom .m-ring { transform: rotate(45deg); }
+.mini-itom .m-door {
+  width: 112px;
+  height: 92px;
+  border: 1.8px solid #0a0a0a;
+  background: #ffffff;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+}
+.mini-itom .m-door::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #0a0a0a;
+}
+.mini-itom .m-stickers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mini-itom .stk {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 1px solid #0a0a0a;
+  border-radius: 5px;
+  transition: transform 220ms ease;
+}
+.site-card:hover .mini-itom .stk { transform: rotate(0deg) scale(1.06); }
+
+/* 5. Felix Rieseberg */
+.mini-felix-rieseberg {
+  background: radial-gradient(circle at 70% 25%, #1d2238 0%, #07080d 72%);
+  color: #efe9dc;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-felix-rieseberg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+  pointer-events: none;
+}
+.mini-felix-rieseberg .m-crt {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: 'VT323', monospace;
+  font-size: 17px;
+  color: #a29fae;
+}
+.mini-felix-rieseberg .m-title {
+  font-family: 'Archivo', sans-serif;
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.mini-felix-rieseberg .m-tapes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mini-felix-rieseberg .tape {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 11px;
+  border-radius: 4px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 220ms ease;
+}
+.site-card:hover .mini-felix-rieseberg .tape-1 { transform: translateX(6px); }
+.site-card:hover .mini-felix-rieseberg .tape-2 { transform: translateX(12px); }
+
+/* 6. Lando Norris */
+.mini-lando-norris {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  background: #282c20;
+}
+.mini-lando-norris .m-left {
+  background: #f4f4ed;
+  color: #111112;
+  padding: 44px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+.mini-lando-norris .m-store {
+  align-self: flex-start;
+  background: #d2ff00;
+  color: #111112;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 6px;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.site-card:hover .mini-lando-norris .m-store { transform: translateY(-2px); }
+.mini-lando-norris .m-right {
+  background: #282c20;
+  color: #f4f4ed;
+  padding: 44px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-lando-norris .m-big {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+}
+.mini-lando-norris .m-big span { color: #d2ff00; }
+.mini-lando-norris .m-tel {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid rgba(210, 255, 0, 0.35);
+  padding-top: 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #d2ff00;
+}
+
+/* 7. Charles Leclerc */
+.mini-charles-leclerc {
+  background: #000016;
+  color: #f1f1f1;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-charles-leclerc .m-frame {
+  border: 1px solid rgba(241, 241, 241, 0.18);
+  padding: 16px 18px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, #1a1a26, #000016);
+}
+.mini-charles-leclerc .m-big {
+  font-family: 'Big Shoulders Display', sans-serif;
+  font-weight: 800;
+  font-size: clamp(32px, 3.8vw, 44px);
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+}
+.mini-charles-leclerc .m-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mini-charles-leclerc .m-red {
+  background: #e4032e;
+  color: #f1f1f1;
+  padding: 6px 13px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  transition: transform 180ms ease;
+}
+.site-card:hover .mini-charles-leclerc .m-red { transform: translateX(3px); }
+
+/* 8. Rauno Freiberg */
+.mini-rauno {
+  background: #ededed;
+  color: #171717;
+  padding: 44px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-rauno .m-center {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.mini-rauno .m-sun {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #ffff02;
+  box-shadow: 0 0 28px rgba(255, 255, 2, 0.55);
+  flex-shrink: 0;
+  transition: transform 320ms ease;
+}
+.site-card:hover .mini-rauno .m-sun { transform: scale(1.08); }
+.mini-rauno .m-copy {
+  font-family: 'Inter', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.mini-rauno .m-ticks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.mini-rauno .m-ticks span {
+  width: 1px;
+  height: 12px;
+  background: rgba(23, 23, 23, 0.45);
+  transition: all 200ms ease;
+}
+.mini-rauno .m-ticks span.active {
+  width: 20px;
+  height: 12px;
+  background: transparent;
+  border: 1px solid #171717;
+}
+.site-card:hover .mini-rauno .m-ticks span.active {
+  border-color: #056ff7;
+}
+
+/* 9. Linear */
+.mini-linear {
+  background: #08090a;
+  color: #f7f8f8;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-linear .m-board {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: #0f1011;
+  overflow: hidden;
+}
+.mini-linear .m-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11.5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color 120ms ease;
+}
+.mini-linear .m-row:last-child { border-bottom: 0; }
+.site-card:hover .mini-linear .m-row:nth-child(2) { background: rgba(255, 255, 255, 0.05); }
+.mini-linear .m-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #8a8f98;
+  margin-right: 8px;
+}
+.mini-linear .m-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #8a8f98;
+}
+
+/* 10. Daylight Computer */
+.mini-daylight {
+  background: radial-gradient(circle at 78% 28%, rgba(255, 157, 0, 0.34), transparent 52%), #18190f;
+  color: #faf5f2;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-daylight .m-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(26px, 3.2vw, 35px);
+  line-height: 1.02;
+  font-weight: 400;
+  max-width: 14ch;
+}
+.mini-daylight .m-paper {
+  background: #e8ded8;
+  color: #18190f;
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.site-card:hover .mini-daylight .m-paper { transform: translateY(-2px); }
+.mini-daylight .m-amber {
+  background: #ff9d00;
+  color: #18190f;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* ============================================================================
+ * Compare View & Curation View
+ * ============================================================================ */
+.view-panel[hidden] { display: none; }
+
+.compare-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.compare-col {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-section {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.compare-section h4 {
+  margin: 0 0 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.compare-section ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.compare-section li { margin-bottom: 5px; }
+
+.curation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.bucket-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.bucket-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bucket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bucket-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.export-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  position: sticky;
+  top: 76px;
+}
+
+.export-pre {
+  margin: 12px 0 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  max-height: 460px;
+  overflow-y: auto;
+  color: var(--ink);
+}
+
+/* ============================================================================
+ * Slide-Over Inspector Drawer
+ * ============================================================================ */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--backdrop);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drawer {
+  width: min(620px, 100vw);
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 28px 28px 64px;
+  transform: translateX(24px);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.drawer-backdrop.open .drawer {
+  transform: translateX(0);
+}
+
+.drawer-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+
+.drawer-title {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.drawer-close {
+  border: 1px solid var(--line);
+  background: transparent;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.drawer-block {
+  margin-bottom: 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-block:last-child { border-bottom: 0; }
+
+.drawer-label {
+  margin: 0 0 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.swatch-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  text-align: left;
+}
+
+.swatch-chip {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.swatch-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.swatch-meta span {
+  display: block;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.rule-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.rule-list li { margin-bottom: 7px; }
+
+.kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.kv-table td {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.kv-table td:first-child {
+  width: 132px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-faint);
+  padding-right: 12px;
+}
+
+.code-snippet {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* Toast Notification */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(14px);
+  z-index: 100;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Footer */
+.site-footer {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px 28px 56px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.site-footer a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+/* Responsive */
+@media (max-width: 980px) {
+  .group-sep { display: none; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-stats { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+  .gallery-grid { grid-template-columns: 1fr; }
+  .curation-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .topbar-inner { padding: 10px 16px; }
+  .container { padding: 26px 16px 72px; }
+  .brand-sub { display: none; }
+  .search-box { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true">FT</span>
+        <span>Fango Taste Atlas</span>
+        <span class="brand-sub" id="brandSub">v1.1 · 10 MEASURED SITES</span>
+      </a>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Atlas views">
+        <button type="button" class="nav-tab" data-view="gallery" role="tab" aria-selected="true">
+          <span data-i18n="tabGallery">画廊</span>
+          <span class="tab-count" id="galleryCount">10</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="compare" role="tab" aria-selected="false">
+          <span data-i18n="tabCompare">并排对比</span>
+          <span class="tab-count" id="compareCount">3</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="curation" role="tab" aria-selected="false">
+          <span data-i18n="tabCuration">我的筛选</span>
+          <span class="tab-count" id="keepCount">8</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button type="button" class="tool-btn" id="absorbOpenBtn">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span data-i18n="absorbBtn">吸收新站</span>
+        </button>
+        <a class="tool-btn tool-btn-accent" href="example/podcast.html">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3.5l8 4.5-8 4.5V3.5z" fill="currentColor"/></svg>
+          <span data-i18n="podcastDemo">播客实测页</span>
+        </a>
+        <button type="button" class="tool-btn" id="roomToggle" aria-label="Toggle Light/Dark Viewing Room">
+          <span id="roomLabel">暗房 Dark</span>
+        </button>
+        <button type="button" class="tool-btn" id="langToggle" aria-label="Switch Language">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+    <section class="hero">
+      <div>
+        <h1 data-i18n="heroTitle">十个真实站点的审美标本与可复用系统</h1>
+        <p class="hero-lead" data-i18n="heroLead">
+          每个站点都在真实 Chromium 中实测色板、字阶、技术栈与签名交互。直接预览视觉呈现、跳转原站、打开 1:1 自由缩放画布，或一键复制 CSS Token 与 Agent 提示词复用至下一个项目。
+        </p>
+      </div>
+      <div class="hero-stats">
+        <div>
+          <div class="stat-num" id="statSitesNum">10</div>
+          <div class="stat-label" data-i18n="statSites">实测审美站点</div>
+        </div>
+        <div>
+          <div class="stat-num" id="statPiecesNum">70</div>
+          <div class="stat-label" data-i18n="statPieces">独立画布标本</div>
+        </div>
+        <div>
+          <div class="stat-num">100%</div>
+          <div class="stat-label" data-i18n="statFonts">开源字体可直用</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GALLERY VIEW -->
+    <section id="view-gallery" class="view-panel">
+      <div class="controls-bar">
+        <div class="filter-groups">
+          <div class="chip-group" id="moodFilters" role="group" aria-label="Mood filter"></div>
+          <span class="group-sep" aria-hidden="true"></span>
+          <div class="chip-group" id="provFilters" role="group" aria-label="Provenance filter"></div>
+        </div>
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="搜索站点、字体、色值、技术栈…" />
+        </div>
+      </div>
+
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </section>
+
+    <!-- COMPARE VIEW -->
+    <section id="view-compare" class="view-panel" hidden>
+      <div class="compare-header">
+        <div>
+          <strong data-i18n="compareTitle">并排对比审美系统（最多 3 个站点）</strong>
+          <div style="font-size:13px;color:var(--ink-soft);margin-top:2px" data-i18n="compareSub">在画廊卡片上点击「+ 对比」切换组合，直接横向比较色板、字阶、规则与签名交互。</div>
+        </div>
+        <button type="button" class="btn" id="resetCompareBtn" data-i18n="resetCompare">重置推荐组合</button>
+      </div>
+      <div class="compare-grid" id="compareGrid"></div>
+    </section>
+
+    <!-- CURATION VIEW -->
+    <section id="view-curation" class="view-panel" hidden>
+      <div class="curation-layout">
+        <div>
+          <div class="bucket-card">
+            <h3 class="bucket-title">
+              <span style="color:var(--keep)" data-i18n="bucketKeep">保留 · 默认复用 (Keep)</span>
+              <span class="tab-count" id="bucketKeepCount">0</span>
+            </h3>
+            <div class="bucket-list" id="bucketKeep"></div>
+          </div>
+          <div class="bucket-card">
+            <h3 class="bucket-title">
+              <span style="color:var(--weaken)" data-i18n="bucketWeaken">弱化 · 仅借局部技法 (Weaken)</span>
+              <span class="tab-count" id="bucketWeakenCount">0</span>
+            </h3>
+            <div class="bucket-list" id="bucketWeaken"></div>
+          </div>
+          <div class="bucket-card">
+            <h3 class="bucket-title">
+              <span style="color:var(--drop)" data-i18n="bucketDrop">淘汰 · 不作主基调 (Drop)</span>
+              <span class="tab-count" id="bucketDropCount">0</span>
+            </h3>
+            <div class="bucket-list" id="bucketDrop"></div>
+          </div>
+        </div>
+
+        <aside class="export-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <strong data-i18n="exportTitle">我的审美规则导出</strong>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-primary" id="copyCurationBtn" data-i18n="copyPrompt">复制提示词</button>
+              <button type="button" class="btn" id="resetCurationBtn" data-i18n="resetDefault">恢复默认</button>
+            </div>
+          </div>
+          <p style="margin:8px 0 0;font-size:12.5px;color:var(--ink-soft)" data-i18n="exportNote">
+            所有筛选自动保存在本地浏览器。复制下方规则块，直接贴给 Claude Code / Codex / Cursor 搭配 <code>$fango-taste</code> 使用。
+          </p>
+          <pre class="export-pre" id="curationExport"></pre>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>fango-taste</strong> · Part of <a href="https://github.com/0xFANGO/skills" target="_blank" rel="noopener noreferrer">0xFANGO/skills</a> · Measured in live Chromium with zero scraped screenshots or proprietary font files.
+    </div>
+    <div>
+      Canvas runtime adapted from <a href="https://github.com/ibelick/skills" target="_blank" rel="noopener noreferrer">ibelick/skills</a> (MIT).
+    </div>
+  </footer>
+
+  <!-- Inspector Slide-Over Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <div class="drawer-top">
+        <div>
+          <h2 class="drawer-title" id="drawerTitle"></h2>
+          <div id="drawerSub" style="font-size:13px;color:var(--ink-soft)"></div>
+        </div>
+        <button type="button" class="drawer-close" id="drawerClose" aria-label="Close inspector">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div id="drawerContent"></div>
+    </aside>
+  </div>
+
+
+  <!-- Absorb New Website Modal -->
+  <div class="drawer-backdrop" id="absorbBackdrop" aria-hidden="true">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="absorbTitle">
+      <div class="drawer-top">
+        <div>
+          <h2 class="drawer-title" id="absorbTitle" data-i18n="absorbModalTitle">吸收新网站为独立模板</h2>
+          <div style="font-size:13px;color:var(--ink-soft)" data-i18n="absorbModalSub">粘贴任意你想学习的网站 URL，一键生成给 Agent 的吸收指令，自动沉淀为独立 CSS 模板、1:1 画布与在线示例。</div>
+        </div>
+        <button type="button" class="drawer-close" id="absorbClose" aria-label="Close absorb modal">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="drawer-block">
+        <h3 class="drawer-label" data-i18n="absorbStep1">1. 输入目标网站</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <input id="absorbUrlInput" class="search-input" style="padding:0 14px;border-radius:10px;height:38px" type="url" placeholder="https://example.com" value="https://stripe.dev/" />
+          <input id="absorbSlugInput" class="search-input" style="padding:0 14px;border-radius:10px;height:38px" type="text" placeholder="slug (optional, e.g. stripe-dev)" value="stripe-dev" />
+        </div>
+      </div>
+      <div class="drawer-block">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <h3 class="drawer-label" style="margin:0" data-i18n="absorbStep2">2. 发给 Agent 的「吸收」指令</h3>
+          <button type="button" class="btn btn-primary" id="copyAbsorbPromptBtn" data-i18n="copyPrompt">复制提示词</button>
+        </div>
+        <pre class="code-snippet" id="absorbPromptOut" style="white-space:pre-wrap"></pre>
+      </div>
+      <div class="drawer-block">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <h3 class="drawer-label" style="margin:0" data-i18n="absorbStep3">3. 本地 CLI 流水线（自动产出 4 项资产）</h3>
+          <button type="button" class="btn" id="copyAbsorbCliBtn">Copy CLI</button>
+        </div>
+        <pre class="code-snippet" id="absorbCliOut" style="white-space:pre-wrap"></pre>
+        <ol class="rule-list" style="margin-top:14px">
+          <li><code>skills/fango-taste/templates/presets/&lt;slug&gt;.css</code> — 独立可复用 CSS 模板 + 同步写入 <code>tokens.css</code></li>
+          <li><code>docs/fango-taste/taste/&lt;slug&gt;/index.html</code> — 7 块可交互 1:1 自由缩放画布</li>
+          <li><code>docs/fango-taste/index.html</code> — 自动上新到本在线图谱（带实时 16:10 视觉舞台与原站链接）</li>
+          <li><code>docs/fango-taste/example/podcast.html</code> — 自动加入播客实测页顶部预设栏</li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const EMBEDDED_DATA = {"version":"1.0.0","capturedAt":"2026-12-08","sites":[{"slug":"human-md","name":"HUMAN.md","author":"Briana (Mazzio) May","url":"https://www.human-md.ai/","displayUrl":"human-md.ai","provenance":{"category":"owner-pick","label":"Owner Pick","labelZh":"主理人点名","note":"Explicitly curated for vivid pigment-blue editorial storytelling and Markdown-native chrome."},"mood":["editorial","playful"],"theme":"bold","archetype":"Klein Blue Markdown Manifesto","archetypeZh":"克莱因蓝 Markdown 宣言","feels":"vivid Klein-blue pigment wall over warm travertine, oversized mixed sans-serif display, raw markdown syntax used as live navigation chrome","feelsZh":"高饱和克莱因蓝墙面配暖石灰华地面，超大无衬线与衬线混排标题，直接把 Markdown 语法做成页面导航骨架","defaultDecision":"keep","palette":[{"hex":"#0b41c2","share":48,"role":"ground","where":"main pigment blue wall"},{"hex":"#d1c2af","share":18,"role":"surface","where":"warm travertine floor band"},{"hex":"#201e1f","share":16,"role":"ink-dark","where":"obsidian base & dark contrast bands"},{"hex":"#f4efe8","share":11,"role":"ink-light","where":"warm bone display & body copy"},{"hex":"#fc4109","share":4,"role":"accent","where":"punctuation dot, blockquote markers"},{"hex":"#ffabc8","share":3,"role":"accent-soft","where":"index pill button"}],"fonts":{"display":"Bricolage Grotesque","serif":"Instrument Serif","mono":"Cutive Mono","googleFontsHref":"https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,700;12..96,800&family=Cutive+Mono&family=Instrument+Serif:ital@0;1&display=swap","swaps":"none (Bricolage Grotesque, Instrument Serif, and Cutive Mono are all open-license Google Fonts used natively)"},"rules":["Pair saturated Klein blue #0b41c2 (48% area) with warm stone #d1c2af and bone ink #f4efe8, never cool #ffffff","Mix Bricolage Grotesque 800 (-0.045em) with Instrument Serif 400 (-0.01em) inside the same hero title lockup","Use Cutive Mono 12-15px (0.04-0.12em tracking) with literal ## and > markdown tokens as structural metadata","Reserve vermilion #fc4109 for tiny punctuation dots (≤4% area) and bubblegum #ffabc8 strictly for the index pill","Drive scroll and hover shifts with 500ms cubic-bezier(0.16, 1, 0.3, 1); keep film grain stepped at 0.9s steps(6)"],"avoid":"generic dark SaaS cards, pure #fff text on cobalt blue, dropping the warm travertine anchor, turning markdown syntax into decorative code blocks","techStack":[{"item":"Vercel Static / SPA","status":"confirmed","evidence":"HTTP server: Vercel; Vite-hashed asset filenames (/assets/wall-*.webp)"},{"item":"Lenis Smooth Scroll","status":"confirmed","evidence":"html.lenis class detected in live DOM runtime"},{"item":"Canvas 2D / WebGL Layer","status":"confirmed","evidence":"1 full-viewport <canvas> element measured in Chromium"},{"item":"CSS Keyframe Micro-Motion","status":"confirmed","evidence":"@keyframes grain, hint, breathe, fidget measured in stylesheets"}],"interaction":{"name":"Markdown Sticky Chapter & Vermilion Scroll Pulse","nameZh":"Markdown 章节吸顶导航 + 朱红呼吸脉动","trigger":"Scroll past hero threshold or hover index pill / manifesto blockquote rows","stateChange":"Top bar swaps to show active `## section` marker beside the brand dot; index pill scales smoothly while a vertical hairline cue scales Y 0→1→0","feedback":"500ms cubic-bezier(0.16, 1, 0.3, 1) transform + 600ms color shift; subtle stepped grain keeps the flat blue wall tactile","timing":"transform 500ms cubic-bezier(0.16,1,0.3,1); scroll cue 2200ms cubic-bezier(0.65,0,0.35,1) infinite","mobileAndReducedMotion":"On narrow viewports the mixed lockup scales fluidly and stacks above the travertine band; prefers-reduced-motion freezes grain and scroll cue at resting opacity.","reuseRecipe":"Use CSS position:sticky + IntersectionObserver updating a single `## chapter` text node; pair with CSS transform-origin scaleY keyframe."},"tokens":{"--taste-ground":"#0b41c2","--taste-surface":"#d1c2af","--taste-ink":"#f4efe8","--taste-ink-dark":"#201e1f","--taste-ink-soft":"rgba(244, 239, 232, 0.78)","--taste-accent":"#fc4109","--taste-accent-soft":"#ffabc8","--taste-line":"rgba(244, 239, 232, 0.22)","--taste-sans":"'Bricolage Grotesque', system-ui, sans-serif","--taste-serif":"'Instrument Serif', Georgia, serif","--taste-mono":"'Cutive Mono', ui-monospace, monospace","--taste-radius":"999px","--taste-ease":"cubic-bezier(0.16, 1, 0.3, 1)"}},{"slug":"trevor-noah","name":"Trevor Noah","author":"Off+Brand Studio","url":"https://www.trevornoah.com/","displayUrl":"trevornoah.com","provenance":{"category":"video-case","label":"Video Case #1","labelZh":"视频案例 #1","note":"Confirmed by creator in comments for '拆解3个高级审美个人网站的设计思路' (1st showcased site)."},"mood":["editorial","playful"],"theme":"dark","archetype":"Cutout Editorial Stage","archetypeZh":"剪纸拼贴舞台风","feels":"midnight navy theatre ground with full-bleed coral-pink display type, torn-paper sticker cutouts, and pill buttons with peeling-corner media thumbnails","feelsZh":"午夜海军蓝舞台底配通栏珊瑚粉大字、白边撕纸拼贴感、大圆角胶囊按钮与折角贴纸缩略卡","defaultDecision":"keep","palette":[{"hex":"#1d2440","share":44,"role":"ground","where":"midnight navy hero stage"},{"hex":"#2b2b2b","share":30,"role":"surface","where":"matte charcoal story band"},{"hex":"#f9fcf4","share":12,"role":"ink","where":"warm white copy, pill CTA, sticker rim"},{"hex":"#ff9bb4","share":9,"role":"accent","where":"oversized wordmark, inline highlights, pill tags"},{"hex":"#6f7ba9","share":5,"role":"ink-soft","where":"secondary slate metadata"}],"fonts":{"display":"Space Grotesk","body":"DM Sans","googleFontsHref":"https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Grotesk:wght@500;700&display=swap","swaps":"Die Grotesk B/C/D → Space Grotesk (display) + DM Sans (body/italic): Die Grotesk is a commercial typeface"},"rules":["Stage midnight navy #1d2440 above matte charcoal #2b2b2b with warm bone ink #f9fcf4, never cold grey","Set hero wordmark edge-to-edge in bold coral-pink #ff9bb4 at 0.95 line-height, letting foreground cutouts overlap it","Frame editorial copy at 19px/1.40 with italic 23px/1.60 attributions and coral #ff9bb4 emphasis spans","Keep primary buttons high-contrast #f9fcf4 pills (radius 60px) paired with a circular = menu button","Float tactile cutouts and peeling-corner cards with drop-shadow(0 8px 12px rgba(0,0,0,0.35))"],"avoid":"flat rectangular banners without depth overlap, harsh neon magenta instead of warm #ff9bb4 coral, boxy 4px buttons","techStack":[{"item":"Webflow","status":"confirmed","evidence":"window.Webflow runtime and cdn.prod.website-files.com stylesheet"},{"item":"Custom Canvas / SVG Filters","status":"confirmed","evidence":"1 <canvas> + SVG filter url(#cp-blur) measured in Chromium"},{"item":"Vercel Edge Helper","status":"confirmed","evidence":"Preconnect header to trevor-nine.vercel.app"},{"item":"GSAP Scroll Choreography","status":"inferred","evidence":"Scroll-scrubbed cutout reveals typical of Off+Brand Webflow builds"}],"interaction":{"name":"Peeling-Corner Sticker Card & Overlapping Pill Depth","nameZh":"折角贴纸卡片与拼贴层级悬浮","trigger":"Hover or focus on media thumbnail card or tilted topic pill","stateChange":"Corner dog-ear fold expands smoothly from 22px to 34px while card lifts -4px with deepened drop-shadow; tilted pill straightens by 3deg","feedback":"Tactile paper-peel affordance using CSS linear-gradient fold triangle + filter drop-shadow","timing":"transform & clip 280ms cubic-bezier(0.22, 1, 0.36, 1)","mobileAndReducedMotion":"On touch devices the peel corner stays visible as a static cue; prefers-reduced-motion disables tilt and lift transitions.","reuseRecipe":"Pure CSS ::after folded triangle with linear-gradient(225deg, transparent 50%, #f9fcf4 50%) and smooth width/height transition."},"tokens":{"--taste-ground":"#1d2440","--taste-surface":"#2b2b2b","--taste-ink":"#f9fcf4","--taste-ink-soft":"#6f7ba9","--taste-accent":"#ff9bb4","--taste-line":"rgba(249, 252, 244, 0.14)","--taste-sans":"'Space Grotesk', system-ui, sans-serif","--taste-body":"'DM Sans', system-ui, sans-serif","--taste-radius":"60px","--taste-card-radius":"16px","--taste-ease":"cubic-bezier(0.22, 1, 0.36, 1)"}},{"slug":"lax-space","name":"LAX SPACE","author":"Lax Chee","url":"https://www.laxspace.co/","displayUrl":"laxspace.co","provenance":{"category":"video-case","label":"Video Case #2","labelZh":"视频案例 #2","note":"Confirmed by creator in comments for '拆解3个高级审美个人网站的设计思路' (2nd showcased site)."},"mood":["architectural","technical"],"theme":"light","archetype":"Architectural Raw Concrete","archetypeZh":"粗犷清水混凝土网格","feels":"raw #cbcbcb matte concrete studio floor, 1px pure-black structural rules, ultra-light oversized index numerals, and a full-width DESIGN—CODE horizon bar","feelsZh":"亚光清水灰混凝土底面、1px 纯黑结构细线、超细超大编号数字与底部通栏 DESIGN——CODE 标尺","defaultDecision":"keep","palette":[{"hex":"#cbcbcb","share":64,"role":"ground","where":"matte concrete studio backdrop"},{"hex":"#000000","share":20,"role":"ink","where":"primary typography, 1px borders, horizon rule"},{"hex":"#333333","share":8,"role":"surface-dark","where":"full-width sharp CTA button"},{"hex":"#666666","share":5,"role":"ink-soft","where":"50% black // role metadata tags"},{"hex":"#ffffff","share":3,"role":"surface-light","where":"sandbox card & crisp light contrast"}],"fonts":{"display":"Plus Jakarta Sans","mono":"Space Mono","googleFontsHref":"https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;400;500;600&family=Space+Mono:wght@400;700&display=swap","swaps":"Brockmann → Plus Jakarta Sans (200/400/500) + Space Mono for telemetry: Brockmann is a licensed foundry face"},"rules":["Set the entire studio on matte concrete #cbcbcb with pure #000000 ink and 50% black secondary copy","Use razor-sharp 0px corners on buttons and panels (only embedded video frames carry 8px radius) with 1px #000 rules","Pair ultra-light display numerals (weight 200, -0.06em tracking) with 10px tracked 0.10em // role tags","Anchor viewport edges with micro-telemetry (Points, FPS, [Tab], [Space]) and a thick 6px DESIGN—CODE bar","Keep UI hover transitions crisp at 200ms ease-in-out and spatial transforms at 500ms ease-in-out"],"avoid":"rounded pill buttons, colored gradients, soft drop shadows on UI chrome, heavy bold body copy","techStack":[{"item":"Next.js on Vercel","status":"confirmed","evidence":"/_next/ assets and Vercel cache headers verified"},{"item":"WebGL / Three.js 3D Roll","status":"confirmed","evidence":"Full-screen <canvas> rendering interactive 3D tape roll + FPS/Orbit HUD"},{"item":"HTML5 Video Preview","status":"confirmed","evidence":"1 inline <video> element with 8px radius measured"}],"interaction":{"name":"3D Spatial Orbit HUD & Sharp Inversion Index","nameZh":"空间 HUD 遥测栏 + 锐利反色目录行","trigger":"Drag/scroll 3D object, press [Tab] for Orbit / [Space] for Rewind, or hover project index rows","stateChange":"Telemetry counters increment in real time; project row smoothly shifts right by 10px while revealing `// Branding // Design // FE Dev` metadata and crisp thumbnail preview","feedback":"Instant 200ms ease-in-out fill inversion on sharp rectangular CTAs; zero bounce or rubbery overshoot","timing":"UI state 200ms ease-in-out; spatial panel shift 500ms ease-in-out","mobileAndReducedMotion":"Mobile simplifies the 3D scene to a clean vertical concrete poster with a full-width #333 View Works button; prefers-reduced-motion disables auto-rotation and row slides.","reuseRecipe":"Build the `DESIGN — CODE` flex bridge with a 1fr 4px solid #000 divider and CSS `transition: transform 200ms ease-in-out` on index rows."},"tokens":{"--taste-ground":"#cbcbcb","--taste-surface":"#d8d8d8","--taste-ink":"#000000","--taste-ink-soft":"rgba(0, 0, 0, 0.52)","--taste-accent":"#333333","--taste-line":"#000000","--taste-sans":"'Plus Jakarta Sans', system-ui, sans-serif","--taste-mono":"'Space Mono', ui-monospace, monospace","--taste-radius":"0px","--taste-ease":"ease-in-out"}},{"slug":"itom","name":"ITom","author":"Tomasz Szmajda","url":"https://itomdev.com/","displayUrl":"itomdev.com","provenance":{"category":"video-case","label":"Video Case #3","labelZh":"视频案例 #3","note":"Confirmed by creator in comments for '拆解3个高级审美个人网站的设计思路' (3rd showcased site)."},"mood":["playful","tactile"],"theme":"light","archetype":"Hand-Drawn Paper Diorama","archetypeZh":"手绘纸本微缩场景","feels":"monochrome graphite sketch world on #fafafa paper where colorful vinyl stickers and counter-rotating dashed rings act as the only interactive color signals","feelsZh":"#fafafa 素描纸面与石墨线条构成黑白手绘场景，只用彩色贴纸徽章与双层反向虚线环提示可交互热点","defaultDecision":"weaken","palette":[{"hex":"#fafafa","share":62,"role":"ground","where":"sketch paper canvas"},{"hex":"#0a0a0a","share":24,"role":"ink","where":"graphite outlines, headings, dashed rings"},{"hex":"#e5e5e5","share":7,"role":"surface","where":"paper crease shading & stone path"},{"hex":"#facc15","share":3,"role":"accent-1","where":"JS vinyl sticker pop"},{"hex":"#ef4444","share":2,"role":"accent-2","where":"React sticker pop"},{"hex":"#2563eb","share":2,"role":"accent-3","where":"CSS/TS sticker pop"}],"fonts":{"display":"Cabin Sketch","accent":"Fredericka the Great","body":"Inter","googleFontsHref":"https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Inter:wght@400;600;700&display=swap","swaps":"none (Cabin Sketch and Inter are open-license Google Fonts used natively on the source)"},"rules":["Hold 86%+ of the viewport in monochrome paper #fafafa and graphite ink #0a0a0a so color stickers read as interactive hotspots","Pair Cabin Sketch 700 headings with crisp Inter 400/700 16px body copy so instructions stay effortlessly legible","Use concentric counter-rotating dashed rings (10s clockwise, 4s counter-clockwise) for loading and focus targets","Frame status prompts in jagged torn-paper banners with a crisp 1px graphite outline and toggleable [ON/OFF] audio cue"],"avoid":"applying sketch fonts to dense paragraphs, saturating the background paper, shipping WebGL scenes without a readable HTML fallback","techStack":[{"item":"WebGL / 3D Canvas Engine","status":"confirmed","evidence":"Full-viewport <canvas> diorama measured in Chromium"},{"item":"GSAP + Lenis + Tailwind + Sanity","status":"confirmed","evidence":"Explicit references in initial HTML/script bundle"},{"item":"CSS Keyframe Loader Rings","status":"confirmed","evidence":"@keyframes ring-spin (10s) and ring-spin-reverse (4s) measured in digest"}],"interaction":{"name":"Counter-Rotating Dashed Ring & Sticker Door Hover","nameZh":"双层反向虚线加载环 + 贴纸门板反馈","trigger":"Preload progress, hover/click on interactive scene door or vinyl sticker badges","stateChange":"Outer dashed ring rotates clockwise over 10s while inner dashed ring spins counter-clockwise in 4s; hovering a vinyl badge tilts and pops it forward with crisp shadow","feedback":"Clear contrast between monochrome sketch environment and saturated interactive stickers; optional audio toggle in bottom torn-paper bar","timing":"ring-spin 10s linear infinite; ring-spin-reverse 4s linear infinite; sticker hover 200ms ease-out","mobileAndReducedMotion":"Mobile crops cleanly onto the central doorway with tap-to-enter guidance; prefers-reduced-motion pauses ring spin and shows a static completed ring.","reuseRecipe":"Two SVG circles with `stroke-dasharray` animated with opposite `rotate(360deg)` keyframes, gated behind `@media (prefers-reduced-motion: no-preference)`."},"tokens":{"--taste-ground":"#fafafa","--taste-surface":"#f0f0ee","--taste-ink":"#0a0a0a","--taste-ink-soft":"#525252","--taste-accent":"#2563eb","--taste-accent-warm":"#facc15","--taste-line":"rgba(10, 10, 10, 0.22)","--taste-display":"'Cabin Sketch', cursive, sans-serif","--taste-sans":"'Inter', system-ui, sans-serif","--taste-radius":"4px","--taste-ease":"cubic-bezier(0.2, 0.8, 0.2, 1)"}},{"slug":"felix-rieseberg","name":"Felix Rieseberg","author":"Felix Rieseberg","url":"https://felixrieseberg.com/","displayUrl":"felixrieseberg.com","provenance":{"category":"video-case","label":"Video Case #4","labelZh":"视频案例 #4","note":"Featured in '我真的很喜欢这套个人网站' with domain confirmed in post and comments."},"mood":["tactile","dark"],"theme":"dark","archetype":"Nocturnal CRT Desk & VHS Tape","archetypeZh":"午夜 CRT 桌面与录像带","feels":"warm rainy-night studio desk centered on a glowing phosphor-blue CRT monitor, VHS tape spines as project menus, and a LO-FI mode pill","feelsZh":"雨夜暖灯书桌中央摆着蓝光扫描线 CRT 监视器，项目履历做成一摞 VHS 录像带书脊，右下角带 LO-FI 切换开关","defaultDecision":"keep","palette":[{"hex":"#07080d","share":46,"role":"ground","where":"midnight studio & viewport base"},{"hex":"#4c6ac9","share":20,"role":"accent-crt","where":"phosphor blue CRT radial glow"},{"hex":"#efe9dc","share":15,"role":"ink","where":"warm cream wordmark & body text"},{"hex":"#a29fae","share":9,"role":"ink-soft","where":"VT323 top navigation & secondary HUD"},{"hex":"#d97757","share":6,"role":"accent-warm","where":"desk lamp & VHS spine highlights"},{"hex":"#141218","share":4,"role":"surface","where":"55% translucent LO-FI pill with 14% white border"}],"fonts":{"display":"Archivo","mono":"VT323","body":"Courier Prime","googleFontsHref":"https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=Courier+Prime:wght@400;700&family=VT323&display=swap","swaps":"none (Archivo, VT323, and Courier Prime are all open-license Google Fonts used natively)"},"rules":["Set the night room on #07080d with warm cream #efe9dc text and muted lavender-grey #a29fae nav links","Pair bold Archivo 800 uppercase (0.03em tracking) for identity with VT323 19-31px (0.06-0.07em) for CRT OSD controls","Render CRT depth via radial phosphor gradient (#5d7ddb → #3a55b3), 1px/3px scanlines, and inset 12px dark vignette","Always provide an accessible LO-FI toggle pill (radius 999px, #141218@55%, 1px white@14%, backdrop-blur 8px) to drop 3D overhead","Keep CRT flicker subtle (3.3s steps(1)) and opacity transitions restrained at 200-450ms ease"],"avoid":"harsh matrix-green terminal clichés, illegible scanline opacity >30%, blocking content behind 3D without a LO-FI text mode","techStack":[{"item":"Custom WebGL / Canvas 3D Scene","status":"confirmed","evidence":"Full-screen <canvas> desk scene + OpenResty server + /llms.txt header"},{"item":"Google Fonts (4 families)","status":"confirmed","evidence":"Archivo, VT323, Courier Prime, Caveat verified loaded in document.fonts"},{"item":"CSS Scanline & Phosphor Shaders","status":"confirmed","evidence":"radial-gradient + repeating-linear-gradient + tvflick 3.3s steps(1) measured"}],"interaction":{"name":"VHS Spine Selector & LO-FI Mode Escape Hatch","nameZh":"VHS 录像带选台 + LO-FI 轻量文本模式","trigger":"Click/hover VHS tape spine to switch CRT channel, or toggle bottom-right LO-FI pill","stateChange":"Selected VHS spine slides out 14px with amber highlight, CRT OSD switches channel readout (`CH 01` → `CH 04`), and LO-FI toggles cleanly between immersive CRT and pure readable text","feedback":"Crisp 200ms opacity/slide transitions paired with subtle phosphor glow and accessible keyboard navigation","timing":"opacity 200-450ms ease; CRT flicker 3300ms steps(1) infinite","mobileAndReducedMotion":"Mobile offers fast access to LO-FI readable view; prefers-reduced-motion halts tvflick scanline jitter and snaps channel switches.","reuseRecipe":"Combine a 2-layer CSS CRT box (radial-gradient + repeating-linear-gradient scanlines) with a `data-lofi` toggle class that strips visual effects for accessibility."},"tokens":{"--taste-ground":"#07080d","--taste-surface":"#141218","--taste-ink":"#efe9dc","--taste-ink-soft":"#a29fae","--taste-accent":"#4c6ac9","--taste-accent-warm":"#d97757","--taste-line":"rgba(255, 255, 255, 0.14)","--taste-sans":"'Archivo', system-ui, sans-serif","--taste-mono":"'VT323', ui-monospace, monospace","--taste-body":"'Courier Prime', ui-monospace, monospace","--taste-radius":"4px","--taste-ease":"ease"}},{"slug":"lando-norris","name":"Lando Norris","author":"Off+Brand Studio","url":"https://landonorris.com/","displayUrl":"landonorris.com","provenance":{"category":"comment-bonus","label":"Comment Bonus","labelZh":"评论区推荐","note":"Recommended in author comments alongside the three video cases (same studio lineage as Trevor Noah)."},"mood":["motorsport","dark"],"theme":"dual","archetype":"Tactical Acid-Lime Telemetry","archetypeZh":"战术橄榄绿 + 荧光柠黄遥测风","feels":"dual-polarity world flipping between topographic alabaster daylight and tactical dark olive, electrified by a single #d2ff00 acid-lime signal and compressed motorsport display type","feelsZh":"等高线暖白首屏与深橄榄战术暗底双极切换，通篇只用高能荧光柠黄 #d2ff00 点燃速度感与窄体赛场大字","defaultDecision":"keep","palette":[{"hex":"#282c20","share":34,"role":"ground-dark","where":"tactical olive storytelling sections"},{"hex":"#111112","share":26,"role":"surface-dark","where":"deep obsidian footer & media blocks"},{"hex":"#f4f4ed","share":24,"role":"ground-light","where":"topographic warm alabaster hero"},{"hex":"#d2ff00","share":9,"role":"accent","where":"acid-lime STORE CTA, 1px frames, loader"},{"hex":"#b4b8a5","share":7,"role":"ink-soft","where":"sage-grey secondary telemetry copy"}],"fonts":{"display":"Anton","body":"DM Sans","googleFontsHref":"https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;600;700;800&display=swap","swaps":"Brier → Anton (tight uppercase display); Mona Sans Variable → DM Sans (400-800): Brier is a custom commercial display face"},"rules":["Pair tactical olive #282c20 and obsidian #111112 against warm alabaster #f4f4ed, bridged by a single #d2ff00 acid-lime accent","Compress uppercase display statements to 0.83-0.89 line-height and -0.025em tracking for poster-like velocity","Contrast massive 60-110px headlines with 9-12px uppercase telemetry badges (NEXT RACE, SEASON 2025)","Use crisp 7-10px corners on action blocks and 1px #d2ff00 wireframe borders on dark olive panels","Reserve full-bleed #d2ff00 strictly for brief brand accents and primary CTA buttons, never long-form reading backgrounds"],"avoid":"mixing multiple neon colors, putting light grey text on #d2ff00 (always use #111112 ink on lime), soft pastel gradients","techStack":[{"item":"Webflow","status":"confirmed","evidence":"window.Webflow runtime and lando-offbrand.shared CSS on website-files CDN"},{"item":"19 Canvas Instances","status":"confirmed","evidence":"19 <canvas> elements + 133 images measured in Chromium digest"},{"item":"Lenis + Scroll Choreography","status":"confirmed","evidence":"Lenis reference in HTML bundle + Off+Brand scroll system"}],"interaction":{"name":"Dual-Line Marquee Ticker & Folder-Tab Telemetry Card","nameZh":"双行跑马灯按钮 + 文件夹切角遥测卡","trigger":"Hover primary STORE CTA or inspect bottom-left notched telemetry widget","stateChange":"Button label rolls vertically into its uppercase twin (`Store` → `STORE`) inside an overflow-hidden slot while the lime glow tightens; telemetry card highlights next event slot","feedback":"Crisp mechanical slot-roll typography swap with high-contrast #111112 on #d2ff00","timing":"slot roll 240ms cubic-bezier(0.16, 1, 0.3, 1)","mobileAndReducedMotion":"Mobile collapses hero badges cleanly into a top bar; prefers-reduced-motion swaps to instant contrast shift without vertical label roll.","reuseRecipe":"Stack two identical spans inside an `overflow:hidden; height:1.1em` button and translateY(-100%) on `:hover` / `:focus-visible`."},"tokens":{"--taste-ground":"#282c20","--taste-surface":"#111112","--taste-ground-light":"#f4f4ed","--taste-ink":"#f4f4ed","--taste-ink-soft":"#b4b8a5","--taste-accent":"#d2ff00","--taste-accent-ink":"#111112","--taste-line":"rgba(210, 255, 0, 0.45)","--taste-display":"'Anton', Impact, sans-serif","--taste-sans":"'DM Sans', system-ui, sans-serif","--taste-radius":"8px","--taste-ease":"cubic-bezier(0.16, 1, 0.3, 1)"}},{"slug":"charles-leclerc","name":"Charles Leclerc","author":"CL16 / Studio Build","url":"https://charlesleclerc.com/en/","displayUrl":"charlesleclerc.com/en","provenance":{"category":"comment-bonus","label":"Comment Bonus","labelZh":"评论区推荐","note":"Recommended in author comments alongside the three video cases as a luxury European motorsport benchmark."},"mood":["motorsport","editorial"],"theme":"dual","archetype":"Notched Motorsport Editorial","archetypeZh":"斜切角赛车画报风","feels":"framed viewport with diagonal notched corner tabs, towering ultra-condensed white poster headlines, Scuderia crimson accents, and razor-sharp Manrope chapter typography","feelsZh":"斜切缺口画框包裹视口，极高极窄的白色海报级大字配法拉利深红点缀，内页转入利落的 Manrope 杂志章节排版","defaultDecision":"keep","palette":[{"hex":"#000016","share":38,"role":"ground-dark","where":"midnight navy-black hero & editorial ink"},{"hex":"#f1f1f1","share":32,"role":"ground-light","where":"framed viewport bezel & light chapter pages"},{"hex":"#1a1a26","share":15,"role":"surface-dark","where":"deep slate-indigo panels"},{"hex":"#e4032e","share":9,"role":"accent","where":"Scuderia crimson preloader, toggles, active indicator"},{"hex":"#8ec0ef","share":6,"role":"accent-ice","where":"bottom-right notched action tab"}],"fonts":{"display":"Big Shoulders Display","body":"Manrope","googleFontsHref":"https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Manrope:wght@400;500;600;700&display=swap","swaps":"coign-87-bold / LeclercSans → Big Shoulders Display (700/800): Coign is commercial; Manrope is native Google Font"},"rules":["Frame hero media inside a light #f1f1f1 bezel with diagonal 45deg notched corner tabs for brand mark and primary CTA","Set poster headlines in ultra-condensed uppercase (0.74-0.84 line-height) over a subtle -6deg slanted telemetry grid","Pair towering condensed display with Manrope 500 body at 15px/1.20 (-0.01em) and 10-12px uppercase 0.04em chapter labels","Separate editorial chapters with a full-width 1px solid #000016 rule and a 6px leading dot before uppercase section names","Apply 5-8px radii on media cards and reserve Scuderia crimson #e4032e for active toggles and high-priority signals"],"avoid":"full pill buttons (use chamfered 45deg corners instead), wide relaxed leading on poster titles, pure #000 instead of #000016","techStack":[{"item":"WordPress + Cloudflare APO","status":"confirmed","evidence":"wp-json/wp-content links and cf-edge-cache: cache,platform=wordpress header"},{"item":"Lenis Smooth Scroll","status":"confirmed","evidence":"html.lenis class detected in live DOM runtime"},{"item":"HTML5 Full-Bleed Video","status":"confirmed","evidence":"4 <video> elements measured in Chromium"}],"interaction":{"name":"Chamfered Notch Tab & Chapter Rule Reveal","nameZh":"45° 切角动作标签 + 章节标线切换","trigger":"Hover chamfered action button (`KNOW THE MAN`) or open `CHAPTERS ∨` dropdown","stateChange":"Chamfered button fills from outline to solid #000016 with inverted #f1f1f1 text and sliding leading crosshair; chapter toggle flips a crimson dot indicator","feedback":"Precision European motorsport instrumentation feel with crisp 180ms cubic-bezier easing","timing":"fill & shift 180ms cubic-bezier(0.2, 0.8, 0.2, 1)","mobileAndReducedMotion":"Mobile keeps both top-left monogram notch and bottom-right ice-blue action notch locked to viewport edges; prefers-reduced-motion disables arrow slide.","reuseRecipe":"Apply `clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%)` for authentic 45° chamfered motorsport buttons."},"tokens":{"--taste-ground":"#000016","--taste-surface":"#1a1a26","--taste-ground-light":"#f1f1f1","--taste-ink":"#f1f1f1","--taste-ink-dark":"#000016","--taste-ink-soft":"#9797a5","--taste-accent":"#e4032e","--taste-accent-ice":"#8ec0ef","--taste-line":"rgba(241, 241, 241, 0.16)","--taste-display":"'Big Shoulders Display', Impact, sans-serif","--taste-sans":"'Manrope', system-ui, sans-serif","--taste-radius":"5px","--taste-ease":"cubic-bezier(0.2, 0.8, 0.2, 1)"}},{"slug":"rauno","name":"Rauno Freiberg","author":"Rauno Freiberg","url":"https://rauno.me/","displayUrl":"rauno.me","provenance":{"category":"benchmark","label":"Benchmark","labelZh":"审美标杆","note":"Curated Swiss interaction-design benchmark complementing the video cases with restrained modernist exhibition craft."},"mood":["architectural","editorial"],"theme":"light","archetype":"Swiss Kinetic Gallery","archetypeZh":"瑞士现代主义动态画廊","feels":"quiet #ededed museum mat holding crisp white exhibition frames, one pure electric-yellow circle, cobalt crosshair calibration, and a tactile top tick-ruler scrubber","feelsZh":"#ededed 美术馆衬纸托起纯白画框，一轮高纯度明黄圆面与钴蓝十字准星形成极致克制的瑞士现代主义张力","defaultDecision":"keep","palette":[{"hex":"#ededed","share":44,"role":"ground","where":"museum gallery mat backdrop"},{"hex":"#ffffff","share":34,"role":"surface","where":"framed exhibition slide canvas"},{"hex":"#ffff02","share":11,"role":"accent-yellow","where":"signature geometric sun disc"},{"hex":"#171717","share":7,"role":"ink","where":"staggered neo-grotesque statements"},{"hex":"#056ff7","share":2,"role":"accent-blue","where":"center + calibration crosshair"},{"hex":"#6f6f6f","share":2,"role":"ink-soft","where":"14px slide captions & tick marks"}],"fonts":{"display":"Inter","mono":"JetBrains Mono","googleFontsHref":"https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap","swaps":"Custom X (dd.woff2) → Inter 400/500: custom portfolio face; JetBrains Mono is native Google Font"},"rules":["Float pure #ffffff exhibition frames on #ededed gallery mat with 14px #6f6f6f top-left captions outside the frame","Stagger 50-85px weight-400 neo-grotesque lines intentionally across a single flat primary shape (#ffff02 or Display-P3 orange)","Use a single 1px #8f8f8f tick-ruler scrubber (active slide widens to a 24px rectangle) instead of dots or bulky nav bars","Anchor geometric compositions with a tiny 12px cobalt #056ff7 + crosshair at optical center","Keep hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount"],"avoid":"drop shadows under gallery frames, bold 700+ weights on display copy, multi-color gradients, noisy chrome around the artwork","techStack":[{"item":"Next.js","status":"confirmed","evidence":"/_next/ assets and __NEXT_DATA__ verified in HTML"},{"item":"Display-P3 Color Tokens","status":"confirmed","evidence":"color(display-p3 ...) CSS custom properties measured in :root"},{"item":"Pure DOM + CSS Transitions","status":"confirmed","evidence":"0 canvas, 0 video, 3 inline SVGs — ultra-lightweight runtime"}],"interaction":{"name":"Tick-Ruler Scrubber & Peek-Edge Exhibition Carousel","nameZh":"刻度尺游标导航 + 画廊侧边窥视切换","trigger":"Click/drag top tick-ruler or press Left/Right arrow keys","stateChange":"Active tick expands from a 1px vertical hairline into a 24px framed rectangle while the horizontal gallery smoothly glides to center the next exhibition frame","feedback":"Physical optical-instrument feel; adjacent slide always peeks 6-8% from the right edge to signal horizontal depth","timing":"tick morph 200ms ease-in-out; frame transition 350ms cubic-bezier(0.22, 1, 0.36, 1)","mobileAndReducedMotion":"Touch swipe glides cleanly across frames; prefers-reduced-motion snaps slides instantaneously with crossfade.","reuseRecipe":"Render a flexbox row of 1px vertical tick buttons where `[aria-current='true']` transitions `width: 1px → 28px` with `border: 1px solid #8f8f8f`."},"tokens":{"--taste-ground":"#ededed","--taste-surface":"#ffffff","--taste-ink":"#171717","--taste-ink-soft":"#6f6f6f","--taste-accent":"#ffff02","--taste-accent-blue":"#056ff7","--taste-line":"#8f8f8f","--taste-sans":"'Inter', system-ui, sans-serif","--taste-mono":"'JetBrains Mono', ui-monospace, monospace","--taste-radius":"12px","--taste-ease":"ease-in-out"}},{"slug":"linear","name":"Linear","author":"Linear Design Team","url":"https://linear.app/","displayUrl":"linear.app","provenance":{"category":"benchmark","label":"Benchmark","labelZh":"审美标杆","note":"Curated precision dark SaaS benchmark for developer tools, dashboards, and high-density technical UI."},"mood":["technical","dark"],"theme":"dark","archetype":"Obsidian Precision Instrument","archetypeZh":"黑曜石精密工程仪表风","feels":"near-black #08090a obsidian void, #0f1011 stepped panels bound by 8% white hairlines, weight-510 tight headings, and micro-motion you barely notice","feelsZh":"近黑 #08090a 底面配 #0f1011 阶梯面板与 8% 白色细线，510 字重收紧字距，动效极度克制精准","defaultDecision":"keep","palette":[{"hex":"#08090a","share":52,"role":"ground","where":"obsidian page ground"},{"hex":"#0f1011","share":30,"role":"surface","where":"elevated panels & app mockups"},{"hex":"#f7f8f8","share":7,"role":"ink-strong","where":"headings & primary CTA fill"},{"hex":"#d0d6e0","share":5,"role":"ink","where":"readable UI text"},{"hex":"#8a8f98","share":4,"role":"ink-soft","where":"body descriptions & timestamps"},{"hex":"#62666d","share":2,"role":"ink-muted","where":"issue IDs & keyboard hints"}],"fonts":{"display":"Inter","mono":"JetBrains Mono","googleFontsHref":"https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap","swaps":"Inter Variable (510) → Inter 500; Berkeley Mono → JetBrains Mono: Berkeley Mono is licensed"},"rules":["Layer #08090a ground, #0f1011 panels and 2-5% white hovers bound by 1px rgba(255,255,255,0.08) hairlines","Set headings in Inter 500-510 at 48px/1.00 (-0.022em) and body at 15px/1.60 (-0.011em) using #f7f8f8 → #d0d6e0 → #8a8f98","Keep UI controls crisp: 8px radius on action buttons, 12px on panels, 9999px only on status pills and top CTA","Confine saturated hues (#27a644 green, #f34e52 red, #5e6ad2 indigo) to 7-10% tinted status badges and 6px status dots","Limit hover feedback to 120-160ms ease-out color/border shifts; nothing moves more than 2px"],"avoid":"pure #ffffff walls of text, heavy drop shadows on dark panels, font weights above 600, rainbow decorative gradients","techStack":[{"item":"Next.js","status":"confirmed","evidence":"/_next/ bundles detected in page HTML"},{"item":"Inter Variable + Berkeley Mono","status":"confirmed","evidence":"Both variable woff2 files verified loaded in document.fonts"},{"item":"SVG + CSS Micro-Transitions","status":"confirmed","evidence":"219 crisp inline SVGs, 0 videos, 0 canvases on measured hero"}],"interaction":{"name":"Keyboard-First Command Row & Hairline Focus Illumination","nameZh":"键盘优先指令行 + 细线高光聚焦","trigger":"Hover or arrow-key navigate across issue rows or press keyboard shortcut badge","stateChange":"Row background lifts from transparent to rgba(255,255,255,0.04) while border brightens from 8% to 16% white and inline action pills sharpen to full opacity","feedback":"Instantaneous 120ms instrument response with zero layout shift and tabular-nums alignment","timing":"background & border 120ms ease-out","mobileAndReducedMotion":"Touch targets maintain ≥40px row height; prefers-reduced-motion keeps state colors identical with 0ms transitions.","reuseRecipe":"Pair `border: 1px solid rgba(255,255,255,.08)` with `:hover { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.16); }` and `font-variant-numeric: tabular-nums`."},"tokens":{"--taste-ground":"#08090a","--taste-surface":"#0f1011","--taste-ink":"#f7f8f8","--taste-ink-body":"#d0d6e0","--taste-ink-soft":"#8a8f98","--taste-ink-muted":"#62666d","--taste-accent":"#5e6ad2","--taste-line":"rgba(255, 255, 255, 0.08)","--taste-sans":"'Inter', system-ui, sans-serif","--taste-mono":"'JetBrains Mono', ui-monospace, monospace","--taste-radius":"8px","--taste-card-radius":"12px","--taste-ease":"cubic-bezier(0.2, 0.8, 0.2, 1)"}},{"slug":"daylight","name":"Daylight Computer","author":"Daylight Computer Co.","url":"https://daylightcomputer.com/","displayUrl":"daylightcomputer.com","provenance":{"category":"benchmark","label":"Benchmark","labelZh":"审美标杆","note":"Curated warm hardware & editorial benchmark showing how serif typography and amber sunlight warmth elevate product pages."},"mood":["editorial","tactile"],"theme":"warm","archetype":"Warm Daylight Editorial Hardware","archetypeZh":"日光暖纸硬件编辑风","feels":"rounded inset viewport framing organic moss-dark surfaces, warm paper #e8ded8, bookish tight-tracked serif headlines, and glowing #ff9d00 sunlight amber controls","feelsZh":"圆角内嵌画框搭配深苔藓底面、温润纸感 #e8ded8、收紧字距的优雅衬线标题与琥珀暖橙 #ff9d00 交互控件","defaultDecision":"keep","palette":[{"hex":"#18190f","share":42,"role":"ground","where":"deep moss-charcoal canvas"},{"hex":"#e8ded8","share":24,"role":"surface-paper","where":"warm daylight paper surface"},{"hex":"#faf5f2","share":15,"role":"ink-light","where":"warm alabaster headline & body ink"},{"hex":"#ff9d00","share":9,"role":"accent","where":"ORDER NOW CTA, amber 2px borders"},{"hex":"#434626","share":6,"role":"surface-olive","where":"90% translucent moss pill & cards"},{"hex":"#272819","share":4,"role":"surface-deep","where":"dark olive newsletter overlay"}],"fonts":{"display":"Instrument Serif","body":"Plus Jakarta Sans","googleFontsHref":"https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap","swaps":"ABC Arizona Flare (300) → Instrument Serif (400); ABC Room → Plus Jakarta Sans (400/500): ABC Dinamo fonts are commercial"},"rules":["Set dark surfaces in moss #18190f / #272819 with cream #faf5f2 and paper #e8ded8, never cold blue-grey","Set editorial headlines in high-contrast serif at 60-65px/0.97 with tight -0.04em tracking for poetic calm","Pair serif headlines with clean sans 18-21px/1.25 body and 12-14px uppercase availability status badges","Use warm amber #ff9d00 for the single primary ORDER button (#18190f ink) and 1.5-2px highlighted card frames","Inset hero scenes inside a 14px rounded frame with translucent #18190f@80% floating cards and 10% white hairlines"],"avoid":"clinical blue-white screens, sterile #000000/#ffffff contrast, crowded multi-accent badges, sharp 0px corners","techStack":[{"item":"Next.js","status":"confirmed","evidence":"__abcRoomFont / __abcArizonaFlareFont Next/font hashes in computed styles"},{"item":"CSS Backdrop & Warm Lighting","status":"confirmed","evidence":"Translucent #434626@90% and #18190f@80% layered overlays measured"},{"item":"Responsive Motion","status":"inferred","evidence":"Motion references in Next.js client bundle"}],"interaction":{"name":"Warm Amber Card Focus & Sunlight Paper Reveal","nameZh":"琥珀金框聚焦 + 纸感明暗卡片过渡","trigger":"Hover/focus ORDER CTA or dismiss/expand the floating amber-bordered Newsletter overlay","stateChange":"Amber button warms brightness (+6%) and compresses gently on press (scale 0.985); floating card smoothly expands with a 2px #ff9d00 border illumination","feedback":"Calm, tactile analog-hardware feedback matching the distraction-free positioning","timing":"220ms cubic-bezier(0.22, 1, 0.36, 1)","mobileAndReducedMotion":"Mobile pins the amber CTA cleanly to the bottom safe area; prefers-reduced-motion removes scale animations while preserving high-contrast amber focus rings.","reuseRecipe":"Layer `background: rgba(24,25,15,0.82); backdrop-filter: blur(12px); border: 1.5px solid #ff9d00; border-radius: 14px;` over warm organic imagery."},"tokens":{"--taste-ground":"#18190f","--taste-surface":"#272819","--taste-paper":"#e8ded8","--taste-ink":"#faf5f2","--taste-ink-dark":"#17190f","--taste-ink-soft":"rgba(250, 245, 242, 0.72)","--taste-accent":"#ff9d00","--taste-accent-ink":"#18190f","--taste-line":"rgba(255, 255, 255, 0.14)","--taste-serif":"'Instrument Serif', Georgia, serif","--taste-sans":"'Plus Jakarta Sans', system-ui, sans-serif","--taste-radius":"12px","--taste-ease":"cubic-bezier(0.22, 1, 0.36, 1)"}}]};
+
+    function escHtml(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function safeHref(raw) {
+      try {
+        const u = new URL(String(raw || ''));
+        if (u.protocol === 'https:') return u.origin + u.pathname;
+      } catch {}
+      return '#';
+    }
+    function safeCssVal(raw, fallback) {
+      const s = String(raw == null ? '' : raw).trim();
+      if (!s || /[<>;"'`\\\r\n]|url\(|expression\(/i.test(s)) return fallback;
+      return s;
+    }
+    function safeHex(raw, fallback) {
+      const s = String(raw || '').trim();
+      return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+    }
+    function shellSingleQuote(str) {
+      return "'" + String(str).replace(/'/g, "'\\''") + "'";
+    }
+
+
+    const I18N = {
+      zh: {
+        tabGallery: '画廊',
+        tabCompare: '并排对比',
+        tabCuration: '我的筛选',
+        absorbBtn: '吸收新站',
+        absorbModalTitle: '吸收新网站为独立模板',
+        absorbModalSub: '粘贴任意你想学习的网站 URL，一键生成给 Agent 的吸收指令，自动沉淀为独立 CSS 模板、1:1 画布与在线示例。',
+        absorbStep1: '1. 输入目标网站',
+        absorbStep2: '2. 发给 Agent 的「吸收」指令',
+        absorbStep3: '3. 本地 CLI 流水线（自动产出 4 项资产）',
+        podcastDemo: '播客实测页',
+        heroTitle: '十个真实站点的审美标本与可复用系统',
+        heroLead: '每个站点都在真实 Chromium 中实测色板、字阶、技术栈与签名交互。直接预览视觉呈现、跳转原站、打开 1:1 自由缩放画布，或一键复制 CSS Token 与 Agent 提示词复用至下一个项目。',
+        statSites: '实测审美站点',
+        statPieces: '独立画布标本',
+        statFonts: '开源字体可直用',
+        searchPlaceholder: '搜索站点、字体、色值、技术栈…',
+        compareTitle: '并排对比审美系统（最多 3 个站点）',
+        compareSub: '在画廊卡片上点击「+ 对比」切换组合，直接横向比较色板、字阶、规则与签名交互。',
+        resetCompare: '重置推荐组合',
+        bucketKeep: '保留 · 默认复用 (Keep)',
+        bucketWeaken: '弱化 · 仅借局部技法 (Weaken)',
+        bucketDrop: '淘汰 · 不作主基调 (Drop)',
+        exportTitle: '我的审美规则导出',
+        copyPrompt: '复制提示词',
+        resetDefault: '恢复默认',
+        exportNote: '所有筛选自动保存在本地浏览器。复制下方规则块，直接贴给 Coding Agent 搭配 $fango-taste 使用。',
+        openCanvas: '完整画布',
+        liveDemo: '播客实测',
+        inspect: '详情拆解',
+        copyCss: 'CSS',
+        copyAgent: 'Prompt',
+        compareAdd: '+ 对比',
+        compareAdded: '已加入对比',
+        keep: '保留',
+        weaken: '弱化',
+        drop: '淘汰',
+        labelFonts: '字体',
+        labelStack: '技术栈',
+        labelMotion: '交互',
+        visitOrigin: '访问原站',
+        roomLight: '白墙 Light',
+        roomDark: '暗房 Dark',
+        moods: {
+          all: '全部风格',
+          editorial: '叙事编辑',
+          dark: '暗黑系',
+          technical: '技术工具',
+          playful: '玩味插画',
+          tactile: '触感物理',
+          architectural: '建筑极简',
+          motorsport: '赛道机能'
+        },
+        provs: {
+          all: '全部来源',
+          'owner-pick': '主理人点名',
+          'video-case': '视频案例',
+          'comment-bonus': '评论区推荐',
+          benchmark: '审美标杆',
+          absorbed: '吸收沉淀'
+        }
+      },
+      en: {
+        tabGallery: 'Gallery',
+        tabCompare: 'Compare',
+        tabCuration: 'My Curation',
+        absorbBtn: 'Absorb Site',
+        absorbModalTitle: 'Absorb a Website into a Standalone Template',
+        absorbModalSub: 'Paste any inspiring URL to copy the $fango-taste absorb prompt—automatically creating a standalone CSS preset, 1:1 canvas, Atlas card, and live podcast preset.',
+        absorbStep1: '1. Target Website',
+        absorbStep2: '2. Copy Agent Absorb Prompt',
+        absorbStep3: '3. Local CLI Pipeline (Outputs 4 Artifacts)',
+        podcastDemo: 'Podcast Demo',
+        heroTitle: 'Ten Measured Aesthetic Systems, Ready to Reuse',
+        heroLead: 'Every site was measured in live Chromium for palette shares, type scale, verified tech stack, and signature micro-interactions. Preview visually, jump to the original URL, open full pan/zoom canvases, or copy tokens and prompts straight into your next build.',
+        statSites: 'Measured Sites',
+        statPieces: 'Canvas Specimens',
+        statFonts: 'Open-License Fonts',
+        searchPlaceholder: 'Search site, font, hex, tech stack…',
+        compareTitle: 'Side-by-Side System Comparison (Up to 3 Sites)',
+        compareSub: 'Toggle "+ Compare" on any gallery card to inspect palettes, typography, rules, and signature motion side by side.',
+        resetCompare: 'Reset Default Trio',
+        bucketKeep: 'Keep · Default Reuse',
+        bucketWeaken: 'Weaken · Borrow Details Only',
+        bucketDrop: 'Drop · Avoid as Base',
+        exportTitle: 'Export My Taste Rules',
+        copyPrompt: 'Copy Prompt',
+        resetDefault: 'Reset Defaults',
+        exportNote: 'Your Keep / Weaken / Drop choices persist locally. Paste this block into your coding agent with $fango-taste.',
+        openCanvas: 'Full Canvas',
+        liveDemo: 'Podcast Demo',
+        inspect: 'Inspect',
+        copyCss: 'CSS',
+        copyAgent: 'Prompt',
+        compareAdd: '+ Compare',
+        compareAdded: 'Comparing',
+        keep: 'Keep',
+        weaken: 'Weaken',
+        drop: 'Drop',
+        labelFonts: 'Fonts',
+        labelStack: 'Stack',
+        labelMotion: 'Motion',
+        visitOrigin: 'Visit Site',
+        roomLight: 'Light Mat',
+        roomDark: 'Dark Room',
+        moods: {
+          all: 'All Moods',
+          editorial: 'Editorial',
+          dark: 'Dark',
+          technical: 'Technical',
+          playful: 'Playful',
+          tactile: 'Tactile',
+          architectural: 'Architectural',
+          motorsport: 'Motorsport'
+        },
+        provs: {
+          all: 'All Sources',
+          'owner-pick': 'Owner Pick',
+          'video-case': 'Video Cases',
+          'comment-bonus': 'Comment Bonus',
+          benchmark: 'Benchmarks',
+          absorbed: 'Absorbed'
+        }
+      }
+    };
+
+    const SITES = EMBEDDED_DATA.sites;
+    const STORAGE_KEY = 'fango-taste-decisions-v1';
+    const COMPARE_KEY = 'fango-taste-compare-v1';
+
+    function safeGet(key, fallback) {
+      try { const v = window.localStorage.getItem(key); return v === null ? fallback : v; } catch { return fallback; }
+    }
+    function safeSet(key, value) {
+      try { window.localStorage.setItem(key, value); } catch {}
+    }
+
+    const state = {
+      lang: safeGet('fango-taste-lang', 'zh'),
+      room: safeGet('fango-taste-room', 'light'),
+      view: 'gallery',
+      mood: 'all',
+      prov: 'all',
+      query: '',
+      decisions: loadDecisions(),
+      compare: loadCompare()
+    };
+
+    function loadDecisions() {
+      try {
+        const saved = JSON.parse(safeGet(STORAGE_KEY, 'null') || 'null');
+        if (saved && typeof saved === 'object') return saved;
+      } catch {}
+      const init = {};
+      SITES.forEach((s) => { init[s.slug] = s.defaultDecision || 'keep'; });
+      return init;
+    }
+
+    function loadCompare() {
+      try {
+        const saved = JSON.parse(safeGet(COMPARE_KEY, 'null') || 'null');
+        if (Array.isArray(saved) && saved.length) return saved.filter((slug) => SITES.some((s) => s.slug === slug)).slice(0, 3);
+      } catch {}
+      return ['human-md', 'rauno', 'linear'];
+    }
+
+    function saveDecisions() {
+      safeSet(STORAGE_KEY, JSON.stringify(state.decisions));
+    }
+
+    function saveCompare() {
+      safeSet(COMPARE_KEY, JSON.stringify(state.compare));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(label);
+    }
+
+    function t(key) {
+      return I18N[state.lang][key];
+    }
+
+    function buildCssBlock(site) {
+      const lines = Object.entries(site.tokens).map(([k, v]) => '  ' + k + ': ' + v + ';');
+      return '/* fango-taste · ' + site.name + ' (' + site.displayUrl + ') */\n:root {\n' + lines.join('\n') + '\n}';
+    }
+
+    function buildAgentPrompt(site) {
+      const rules = site.rules.map((r, i) => (i + 1) + '. ' + r).join('\n');
+      return [
+        'Use $fango-taste with preset "' + site.slug + '" (' + site.name + ' · ' + site.url + ').',
+        'Visual feel: ' + site.feels + '.',
+        'Signature interaction: ' + site.interaction.name + ' — ' + site.interaction.reuseRecipe,
+        'Rules:',
+        rules,
+        'Avoid: ' + site.avoid + '.',
+        'Open-license fonts: ' + [site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.mono].filter(Boolean).join(', ') + '.'
+      ].join('\n');
+    }
+
+    function renderMiniStage(site) {
+      switch (site.slug) {
+        case 'human-md':
+          return '<div class="mini mini-human-md">' +
+            '<div class="m-top"><span>## manifesto · 01</span><span class="m-pill">Index</span></div>' +
+            '<div class="m-center"><div class="m-title">HUMAN<em>.md</em><span class="m-dot">.</span></div></div>' +
+            '<div class="m-floor"><span>&gt; Klein Blue #0B41C2</span><span>TRAVERTINE #D1C2AF</span></div>' +
+          '</div>';
+        case 'trevor-noah':
+          return '<div class="mini mini-trevor-noah">' +
+            '<div class="m-head">STAGE LIVE</div>' +
+            '<div style="margin:0 auto;padding:6px 14px;border:2px solid #f9fcf4;border-radius:12px;display:inline-flex;align-items:center;gap:8px;font-family:\'DM Sans\',sans-serif;font-size:11px;font-weight:700;background:rgba(29,36,64,0.6)"><span style="width:18px;height:12px;border-radius:3px;background:#e44c31;display:inline-block"></span><span>Watch &amp; Listen</span></div>' +
+            '<div class="m-bottom">' +
+              '<div class="m-peel-box"><span class="m-badge">Latest</span><div style="font-size:11.5px;font-weight:600;line-height:1.25">Peeling Sticker Cutout</div></div>' +
+              '<div class="m-cta">Get Tickets</div>' +
+            '</div>' +
+          '</div>';
+        case 'lax-space':
+          return '<div class="mini mini-lax-space">' +
+            '<div class="m-hud"><span>STUDIO.ARCHIVE</span><span>FPS 060 · [TAB]</span></div>' +
+            '<div class="m-orb"></div>' +
+            '<div class="m-bar"><span>DESIGN</span><span class="m-rule"></span><span>CODE</span></div>' +
+          '</div>';
+        case 'itom':
+          return '<div class="mini mini-itom">' +
+            '<div class="m-sign">STUDIO DOOR</div>' +
+            '<div class="m-stage">' +
+              '<div class="m-ring">100%</div>' +
+              '<div class="m-door">' +
+                '<div class="m-stickers"><span class="stk" style="background:#facc15;transform:rotate(-6deg)">JS</span><span class="stk" style="background:#2563eb;color:#fff;transform:rotate(5deg)">TS</span></div>' +
+                '<div class="m-stickers"><span class="stk" style="background:#ef4444;color:#fff;transform:rotate(6deg)">UI</span><span class="stk" style="background:#22c55e;transform:rotate(-5deg)">3D</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:#525252">Click door to enter · Audio [ON]</div>' +
+          '</div>';
+        case 'felix-rieseberg':
+          return '<div class="mini mini-felix-rieseberg">' +
+            '<div class="m-crt"><span>CH—03 · PAL</span><span style="color:#d97757">● REC 1998</span></div>' +
+            '<div class="m-title">VHS ARCHIVE</div>' +
+            '<div class="m-tapes">' +
+              '<div class="tape tape-1" style="background:#1b1e2e"><span style="color:#4c6ac9">■ TAPE 01</span><span>WINDOWS 95 IN JS</span></div>' +
+              '<div class="tape tape-2" style="background:#141218"><span style="color:#d97757">■ TAPE 02</span><span>MACINTOSH.JS</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'lando-norris':
+          return '<div class="mini mini-lando-norris">' +
+            '<div class="m-left">' +
+              '<svg viewBox="0 0 220 180" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.22;pointer-events:none"><path d="M-10 40 C50 10, 120 90, 230 40 M-10 95 C60 65, 130 140, 230 95 M-10 145 C70 120, 140 175, 230 140" fill="none" stroke="#111112" stroke-width="1.4"/></svg>' +
+              '<div class="m-store">STORE ↗</div>' +
+              '<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;border:1px solid #111112;padding:6px 8px;border-radius:6px;background:#f4f4ed;position:relative">NEXT · SILVERSTONE</div>' +
+            '</div>' +
+            '<div class="m-right">' +
+              '<div class="m-big">PUSH THE<br/><span>HORIZON</span></div>' +
+              '<div class="m-tel"><span>28.4s</span><span>–0.19s</span><span>334</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'charles-leclerc':
+          return '<div class="mini mini-charles-leclerc">' +
+            '<div class="m-frame">' +
+              '<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:#8ec0ef;margin-bottom:6px">NO. 16 · MONACO</div>' +
+              '<div class="m-big">BEYOND SPEED</div>' +
+            '</div>' +
+            '<div class="m-foot">' +
+              '<span style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:#9797a5">45° CHAMFER GEOMETRY</span>' +
+              '<span class="m-red">EXPLORE</span>' +
+            '</div>' +
+          '</div>';
+        case 'rauno':
+          return '<div class="mini mini-rauno">' +
+            '<div class="m-center">' +
+              '<div class="m-copy">Craft &amp;<br/>Interaction</div>' +
+              '<div class="m-sun"></div>' +
+            '</div>' +
+            '<div class="m-ticks">' +
+              '<span></span><span></span><span></span><span></span><span class="active"></span><span></span><span></span><span></span><span></span><span></span>' +
+            '</div>' +
+          '</div>';
+        case 'linear':
+          return '<div class="mini mini-linear">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;font-family:\'Inter\',sans-serif;font-size:12px;font-weight:600">' +
+              '<span>Vector · Issues</span><span style="background:#f7f8f8;color:#08090a;padding:3px 10px;border-radius:999px;font-size:10.5px">Start free</span>' +
+            '</div>' +
+            '<div class="m-board">' +
+              '<div class="m-row"><span><span class="m-id">ENG-926</span>Remove hairline mismatch</span><span class="m-pill" style="color:#5e6ad2;border-color:rgba(94,106,210,0.4)">UI</span></div>' +
+              '<div class="m-row"><span><span class="m-id">ENG-884</span>Keyboard focus ring pass</span><span class="m-pill">A11y</span></div>' +
+              '<div class="m-row"><span><span class="m-id">ENG-941</span>Stream cold-start tokens</span><span class="m-pill">Perf</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'daylight':
+          return '<div class="mini mini-daylight">' +
+            '<div class="m-title">A calmer computer for deep thought.</div>' +
+            '<div class="m-paper"><span>DC-1 · Paper Display</span><span class="m-amber">Preorder</span></div>' +
+          '</div>';
+        default: {
+          const tk = site.tokens || {};
+          const g = safeCssVal(tk['--taste-ground'] || (site.palette[0] && site.palette[0].hex), '#141416');
+          const sf = safeCssVal(tk['--taste-surface'] || (site.palette[1] && site.palette[1].hex), '#1f1f24');
+          const ink = safeCssVal(tk['--taste-ink'], '#f4f4f0');
+          const inkSurface = safeCssVal(tk['--taste-ink-on-surface'] || ink, ink);
+          const acc = safeCssVal(tk['--taste-accent'] || (site.palette[site.palette.length - 1] && site.palette[site.palette.length - 1].hex), '#fc4109');
+          const accInk = safeCssVal(tk['--taste-accent-ink'], '#111112');
+          const disp = safeCssVal(String(tk['--taste-display'] || tk['--taste-sans'] || 'system-ui, sans-serif').replace(/['"]/g, ''), 'system-ui, sans-serif');
+          const mono = safeCssVal(String(tk['--taste-mono'] || 'JetBrains Mono, monospace').replace(/['"]/g, ''), 'JetBrains Mono, monospace');
+          const rad = safeCssVal(tk['--taste-radius'], '10px');
+          const line = safeCssVal(tk['--taste-line'], 'rgba(127,127,127,0.22)');
+          return '<div class="mini" style="background:' + g + ';color:' + ink + ';padding:44px 18px 16px;display:flex;flex-direction:column;justify-content:space-between">' +
+            '<div style="font-family:' + disp + ';font-size:clamp(26px,3.4vw,38px);line-height:0.98;letter-spacing:-0.03em;font-weight:700">' + escHtml(site.name) + '</div>' +
+            '<div style="background:' + sf + ';color:' + inkSurface + ';border:1px solid ' + line + ';border-radius:' + rad + ';padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+              '<span style="font-family:' + mono + ';font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(site.archetype) + '</span>' +
+              '<span style="background:' + acc + ';color:' + accInk + ';padding:4px 10px;border-radius:' + rad + ';font-size:10.5px;font-weight:700;flex-shrink:0">Template</span>' +
+            '</div>' +
+          '</div>';
+        }
+      }
+    }
+
+    function applyStaticI18n() {
+      document.documentElement.setAttribute('data-lang', state.lang);
+      document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[state.lang][key]) el.textContent = I18N[state.lang][key];
+      });
+      document.getElementById('searchInput').placeholder = t('searchPlaceholder');
+      document.getElementById('langToggle').textContent = state.lang === 'zh' ? 'EN' : '中文';
+      document.getElementById('roomLabel').textContent = state.room === 'light' ? t('roomDark') : t('roomLight');
+    }
+
+    function applyRoom() {
+      document.documentElement.setAttribute('data-room', state.room);
+      document.getElementById('roomLabel').textContent = state.room === 'light' ? t('roomDark') : t('roomLight');
+    }
+
+    function renderFilters() {
+      const moodWrap = document.getElementById('moodFilters');
+      moodWrap.innerHTML = '';
+      Object.entries(I18N[state.lang].moods).forEach(([key, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = label;
+        btn.setAttribute('aria-pressed', String(state.mood === key));
+        btn.addEventListener('click', () => { state.mood = key; renderFilters(); renderGallery(); });
+        moodWrap.appendChild(btn);
+      });
+
+      const provWrap = document.getElementById('provFilters');
+      provWrap.innerHTML = '';
+      const hasAbsorbed = SITES.some((s) => s.provenance && s.provenance.category === 'absorbed'); Object.entries(I18N[state.lang].provs).filter(([key]) => key !== 'absorbed' || hasAbsorbed).forEach(([key, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = label;
+        btn.setAttribute('aria-pressed', String(state.prov === key));
+        btn.addEventListener('click', () => { state.prov = key; renderFilters(); renderGallery(); });
+        provWrap.appendChild(btn);
+      });
+    }
+
+    function filteredSites() {
+      const q = state.query.trim().toLowerCase();
+      return SITES.filter((s) => {
+        if (state.mood !== 'all' && !s.mood.includes(state.mood)) return false;
+        if (state.prov !== 'all' && s.provenance.category !== state.prov) return false;
+        if (q) {
+          const hay = [
+            s.name, s.slug, s.displayUrl, s.archetype, s.archetypeZh, s.feels, s.feelsZh,
+            s.fonts.display, s.fonts.serif, s.fonts.sans, s.fonts.mono,
+            ...s.palette.map((p) => p.hex),
+            ...s.techStack.map((x) => x.item)
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderGallery() {
+      const list = filteredSites();
+      document.getElementById('galleryCount').textContent = String(list.length);
+      const grid = document.getElementById('galleryGrid');
+      grid.innerHTML = '';
+
+      if (!list.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:48px 20px;text-align:center;color:var(--ink-soft);border:1px dashed var(--line);border-radius:14px">' +
+          (state.lang === 'zh' ? '没有匹配的审美站点，试试清空筛选或搜索词。' : 'No matching sites. Try clearing a filter or search term.') +
+        '</div>';
+        return;
+      }
+
+      list.forEach((site) => {
+        const card = document.createElement('article');
+        card.className = 'site-card';
+
+        const provLabel = state.lang === 'zh' ? site.provenance.labelZh : site.provenance.label;
+        const archetype = state.lang === 'zh' ? site.archetypeZh : site.archetype;
+        const feels = state.lang === 'zh' ? site.feelsZh : site.feels;
+        const motionName = state.lang === 'zh' ? site.interaction.nameZh : site.interaction.name;
+        const fontList = [site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.mono].filter(Boolean).join(' · ');
+        const decision = state.decisions[site.slug] || 'keep';
+        const isCompared = state.compare.includes(site.slug);
+
+        const swatchesHtml = site.palette.map((p) =>
+          '<button type="button" class="swatch-seg" data-hex="' + escHtml(safeHex(p.hex, '#000000')) + '" style="flex:' + Number(p.share || 1) + ';background:' + safeHex(p.hex, '#000000') + '" title="' + escHtml(p.hex + ' · ' + p.where + ' (' + p.share + '%)') + '"></button>'
+        ).join('');
+
+        const stackHtml = site.techStack.slice(0, 3).map((st) =>
+          '<span class="stack-pill"><span class="' + (st.status === 'confirmed' ? 'dot-confirmed' : 'dot-inferred') + '"></span>' + escHtml(st.item) + '</span>'
+        ).join('');
+
+        card.innerHTML =
+          '<div class="stage-wrap">' +
+            '<span class="stage-prov-pill">' + escHtml(provLabel) + '</span>' +
+            '<a class="stage-floating-url" href="' + escHtml(safeHref(site.url)) + '" target="_blank" rel="noopener noreferrer">' + escHtml(site.displayUrl) + ' ↗</a>' +
+            renderMiniStage(site) +
+          '</div>' +
+          '<div class="palette-strip">' + swatchesHtml + '</div>' +
+          '<div class="card-body">' +
+            '<div class="card-head">' +
+              '<div class="card-title-group">' +
+                '<h2 class="card-name">' + escHtml(site.name) + ' <span class="card-archetype">· ' + escHtml(archetype) + '</span></h2>' +
+                '<div class="card-link-row">' +
+                  '<a class="card-ext-link" href="' + escHtml(safeHref(site.url)) + '" target="_blank" rel="noopener noreferrer">' + escHtml(safeHref(site.url)) + '</a>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<p class="card-feels">' + escHtml(feels) + '</p>' +
+            '<div class="meta-lines">' +
+              '<div class="meta-line"><span class="meta-k">' + escHtml(t('labelFonts')) + '</span><span class="meta-v">' + escHtml(fontList) + '</span></div>' +
+              '<div class="meta-line"><span class="meta-k">' + escHtml(t('labelMotion')) + '</span><span class="meta-v">' + escHtml(motionName) + '</span></div>' +
+              '<div class="meta-line"><span class="meta-k">' + t('labelStack') + '</span><span class="meta-v">' + stackHtml + '</span></div>' +
+            '</div>' +
+            '<div class="curation-row">' +
+              '<div class="seg-group" role="group" aria-label="Curation status for ' + site.name + '">' +
+                '<button type="button" class="seg-btn" data-val="keep" aria-pressed="' + (decision === 'keep') + '">' + t('keep') + '</button>' +
+                '<button type="button" class="seg-btn" data-val="weaken" aria-pressed="' + (decision === 'weaken') + '">' + t('weaken') + '</button>' +
+                '<button type="button" class="seg-btn" data-val="drop" aria-pressed="' + (decision === 'drop') + '">' + t('drop') + '</button>' +
+              '</div>' +
+              '<button type="button" class="compare-toggle" aria-pressed="' + isCompared + '">' + (isCompared ? t('compareAdded') : t('compareAdd')) + '</button>' +
+            '</div>' +
+            '<div class="card-actions">' +
+              '<a class="btn btn-primary" href="taste/' + encodeURIComponent(site.slug) + '/index.html">' + t('openCanvas') + '</a>' +
+              '<a class="btn" href="example/podcast.html?taste=' + encodeURIComponent(site.slug) + '">' + t('liveDemo') + '</a>' +
+              '<button type="button" class="btn" data-action="inspect">' + t('inspect') + '</button>' +
+              '<button type="button" class="btn btn-icon" data-action="css" title="Copy :root CSS">' + t('copyCss') + '</button>' +
+              '<button type="button" class="btn btn-icon" data-action="prompt" title="Copy Agent Prompt">' + t('copyAgent') + '</button>' +
+            '</div>' +
+          '</div>';
+
+        card.querySelectorAll('.swatch-seg').forEach((btn) => {
+          btn.addEventListener('click', () => copyText(btn.dataset.hex, 'Copied ' + btn.dataset.hex));
+        });
+
+        card.querySelectorAll('.seg-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.decisions[site.slug] = btn.dataset.val;
+            saveDecisions();
+            updateCounts();
+            renderGallery();
+            renderCuration();
+          });
+        });
+
+        card.querySelector('.compare-toggle').addEventListener('click', () => {
+          const idx = state.compare.indexOf(site.slug);
+          if (idx >= 0) {
+            state.compare.splice(idx, 1);
+          } else {
+            if (state.compare.length >= 3) state.compare.shift();
+            state.compare.push(site.slug);
+          }
+          saveCompare();
+          updateCounts();
+          renderGallery();
+          renderCompare();
+        });
+
+        card.querySelector('[data-action="inspect"]').addEventListener('click', () => openDrawer(site));
+        card.querySelector('[data-action="css"]').addEventListener('click', () => copyText(buildCssBlock(site), 'Copied ' + site.name + ' :root CSS'));
+        card.querySelector('[data-action="prompt"]').addEventListener('click', () => copyText(buildAgentPrompt(site), 'Copied ' + site.name + ' Agent Prompt'));
+
+        grid.appendChild(card);
+      });
+    }
+
+    function renderCompare() {
+      const grid = document.getElementById('compareGrid');
+      grid.innerHTML = '';
+      const picks = state.compare.map((slug) => SITES.find((s) => s.slug === slug)).filter(Boolean);
+      if (!picks.length) {
+        grid.innerHTML = '<div style="padding:40px;text-align:center;color:var(--ink-soft);border:1px dashed var(--line);border-radius:14px">' +
+          (state.lang === 'zh' ? '请先在画廊中选择 2–3 个站点加入对比。' : 'Select 2–3 sites in the Gallery to compare.') +
+        '</div>';
+        return;
+      }
+
+      picks.forEach((site) => {
+        const col = document.createElement('div');
+        col.className = 'compare-col';
+        const swatchesHtml = site.palette.map((p) =>
+          '<button type="button" class="swatch-seg" data-hex="' + escHtml(safeHex(p.hex, '#000000')) + '" style="flex:' + Number(p.share || 1) + ';background:' + safeHex(p.hex, '#000000') + '" title="' + escHtml(p.hex) + '"></button>'
+        ).join('');
+        col.innerHTML =
+          '<div class="stage-wrap">' +
+            '<a class="stage-floating-url" href="' + escHtml(safeHref(site.url)) + '" target="_blank" rel="noopener noreferrer">' + escHtml(site.displayUrl) + ' ↗</a>' +
+            renderMiniStage(site) +
+          '</div>' +
+          '<div class="palette-strip">' + swatchesHtml + '</div>' +
+          '<div class="compare-section" style="border-top:0">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+              '<strong style="font-size:17px">' + escHtml(site.name) + '</strong>' +
+              '<a class="btn" style="height:28px;font-size:11.5px" href="taste/' + encodeURIComponent(site.slug) + '/index.html">' + escHtml(t('openCanvas')) + '</a>' +
+            '</div>' +
+            '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">' + escHtml(state.lang === 'zh' ? site.archetypeZh : site.archetype) + '</div>' +
+          '</div>' +
+          '<div class="compare-section"><h4>' + escHtml(t('labelFonts')) + '</h4><div style="font-size:13px">' + escHtml([site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.mono].filter(Boolean).join(' · ')) + '</div></div>' +
+          '<div class="compare-section"><h4>Rules</h4><ul>' + site.rules.slice(0, 3).map((r) => '<li>' + escHtml(r) + '</li>').join('') + '</ul></div>' +
+          '<div class="compare-section"><h4>' + t('labelMotion') + '</h4><div style="font-size:13px;font-weight:600;margin-bottom:4px">' + (state.lang === 'zh' ? site.interaction.nameZh : site.interaction.name) + '</div><div style="font-size:12.5px;color:var(--ink-soft)">' + site.interaction.timing + '</div></div>' +
+          '<div class="compare-section"><h4>' + t('labelStack') + '</h4><div style="display:flex;flex-wrap:wrap;gap:6px">' +
+            site.techStack.map((st) => '<span class="stack-pill"><span class="' + (st.status === 'confirmed' ? 'dot-confirmed' : 'dot-inferred') + '"></span>' + escHtml(st.item) + '</span>').join('') +
+          '</div></div>';
+
+        col.querySelectorAll('.swatch-seg').forEach((btn) => {
+          btn.addEventListener('click', () => copyText(btn.dataset.hex, 'Copied ' + btn.dataset.hex));
+        });
+        grid.appendChild(col);
+      });
+    }
+
+    function renderCuration() {
+      const buckets = { keep: [], weaken: [], drop: [] };
+      SITES.forEach((s) => {
+        const d = state.decisions[s.slug] || 'keep';
+        (buckets[d] || buckets.keep).push(s);
+      });
+
+      ['keep', 'weaken', 'drop'].forEach((key) => {
+        const cap = key[0].toUpperCase() + key.slice(1);
+        document.getElementById('bucket' + cap + 'Count').textContent = String(buckets[key].length);
+        const container = document.getElementById('bucket' + cap);
+        container.innerHTML = '';
+        if (!buckets[key].length) {
+          container.innerHTML = '<div style="font-size:12.5px;color:var(--ink-faint)">—</div>';
+          return;
+        }
+        buckets[key].forEach((site) => {
+          const item = document.createElement('div');
+          item.className = 'bucket-item';
+          item.innerHTML =
+            '<div><strong>' + escHtml(site.name) + '</strong> <span style="color:var(--ink-soft);font-size:12px">· ' + escHtml(state.lang === 'zh' ? site.archetypeZh : site.archetype) + '</span></div>' +
+            '<a href="' + escHtml(safeHref(site.url)) + '" target="_blank" rel="noopener noreferrer" style="font-family:\'JetBrains Mono\',monospace;font-size:11px;color:var(--ink-soft)">' + escHtml(site.displayUrl) + ' ↗</a>';
+          container.appendChild(item);
+        });
+      });
+
+      const exportLines = [
+        '# My fango-taste Ruleset',
+        '',
+        '## Keep (Default Taste References)',
+        ...buckets.keep.map((s) => '- **' + s.name + '** (' + s.url + '): ' + s.rules[0]),
+        '',
+        '## Weaken (Borrow Targeted Details Only)',
+        ...buckets.weaken.map((s) => '- **' + s.name + '** (' + s.url + '): ' + s.interaction.name + ' — ' + s.interaction.reuseRecipe),
+        '',
+        '## Drop (Avoid as Primary Baseline)',
+        ...buckets.drop.map((s) => '- **' + s.name + '**: Avoid ' + s.avoid),
+        '',
+        'Use \ with \ and \.'
+      ];
+      document.getElementById('curationExport').textContent = exportLines.join('\n');
+    }
+
+    function openDrawer(site) {
+      document.getElementById('drawerTitle').textContent = site.name;
+      document.getElementById('drawerSub').innerHTML =
+        escHtml(state.lang === 'zh' ? site.archetypeZh : site.archetype) +
+        ' · <a href="' + escHtml(safeHref(site.url)) + '" target="_blank" rel="noopener noreferrer" style="color:var(--ink)">' + escHtml(safeHref(site.url)) + ' ↗</a>';
+
+      const content = document.getElementById('drawerContent');
+      content.innerHTML =
+        '<div class="drawer-block">' +
+          '<div class="stage-wrap" style="border-radius:10px;border:1px solid var(--line);margin-bottom:14px">' + renderMiniStage(site) + '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<a class="btn btn-primary" href="taste/' + encodeURIComponent(site.slug) + '/index.html">' + escHtml(t('openCanvas')) + '</a>' +
+            '<a class="btn" href="example/podcast.html?taste=' + encodeURIComponent(site.slug) + '">' + escHtml(t('liveDemo')) + '</a>' +
+            '<button type="button" class="btn" id="drawerCopyCss">Copy :root CSS</button>' +
+            '<button type="button" class="btn" id="drawerCopyPrompt">Copy Agent Prompt</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="drawer-block">' +
+          '<h3 class="drawer-label">Palette Shares (Click to Copy)</h3>' +
+          '<div class="swatch-grid">' +
+            site.palette.map((p) =>
+              '<button type="button" class="swatch-card" data-hex="' + escHtml(safeHex(p.hex, '#000000')) + '">' +
+                '<span class="swatch-chip" style="background:' + safeHex(p.hex, '#000000') + '"></span>' +
+                '<span class="swatch-meta">' + escHtml(p.hex) + ' · ' + Number(p.share || 0) + '%<span>' + escHtml(p.where) + '</span></span>' +
+              '</button>'
+            ).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="drawer-block">' +
+          '<h3 class="drawer-label">Measured Rules</h3>' +
+          '<ol class="rule-list">' + site.rules.map((r) => '<li>' + escHtml(r) + '</li>').join('') + '</ol>' +
+          '<p style="margin:12px 0 0;font-size:13px;color:var(--ink-soft)"><strong>Avoid:</strong> ' + escHtml(site.avoid) + '</p>' +
+        '</div>' +
+        '<div class="drawer-block">' +
+          '<h3 class="drawer-label">Signature Interaction · ' + escHtml(state.lang === 'zh' ? site.interaction.nameZh : site.interaction.name) + '</h3>' +
+          '<table class="kv-table">' +
+            '<tr><td>Trigger</td><td>' + escHtml(site.interaction.trigger) + '</td></tr>' +
+            '<tr><td>State Change</td><td>' + escHtml(site.interaction.stateChange) + '</td></tr>' +
+            '<tr><td>Feedback</td><td>' + escHtml(site.interaction.feedback) + '</td></tr>' +
+            '<tr><td>Timing</td><td><code>' + escHtml(site.interaction.timing) + '</code></td></tr>' +
+            '<tr><td>Mobile / A11y</td><td>' + escHtml(site.interaction.mobileAndReducedMotion) + '</td></tr>' +
+            '<tr><td>Reuse Recipe</td><td>' + escHtml(site.interaction.reuseRecipe) + '</td></tr>' +
+          '</table>' +
+        '</div>' +
+        '<div class="drawer-block">' +
+          '<h3 class="drawer-label">Verified Tech Stack &amp; Font Swaps</h3>' +
+          '<table class="kv-table">' +
+            site.techStack.map((st) =>
+              '<tr><td>' + escHtml(String(st.status || '').toUpperCase()) + '</td><td><strong>' + escHtml(st.item) + '</strong> — ' + escHtml(st.evidence) + '</td></tr>'
+            ).join('') +
+            '<tr><td>Font Swaps</td><td>' + escHtml(site.fonts.swaps) + '</td></tr>' +
+            '<tr><td>Provenance</td><td>' + escHtml(site.provenance.label) + ' — ' + escHtml(site.provenance.note) + '</td></tr>' +
+          '</table>' +
+        '</div>' +
+        '<div class="drawer-block">' +
+          '<h3 class="drawer-label">Standalone Template · templates/presets/' + escHtml(site.slug) + '.css</h3>' +
+          '<pre class="code-snippet">' + escHtml(buildCssBlock(site)) + '</pre>' +
+        '</div>';
+
+      content.querySelectorAll('.swatch-card').forEach((btn) => {
+        btn.addEventListener('click', () => copyText(btn.dataset.hex, 'Copied ' + btn.dataset.hex));
+      });
+      content.querySelector('#drawerCopyCss').addEventListener('click', () => copyText(buildCssBlock(site), 'Copied :root CSS'));
+      content.querySelector('#drawerCopyPrompt').addEventListener('click', () => copyText(buildAgentPrompt(site), 'Copied Agent Prompt'));
+
+      const backdrop = document.getElementById('drawerBackdrop');
+      backdrop.classList.add('open');
+      backdrop.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeDrawer() {
+      const backdrop = document.getElementById('drawerBackdrop');
+      backdrop.classList.remove('open');
+      backdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    function updateCounts() {
+      document.getElementById('compareCount').textContent = String(state.compare.length);
+      const keeps = SITES.filter((s) => (state.decisions[s.slug] || 'keep') === 'keep').length;
+      document.getElementById('keepCount').textContent = String(keeps);
+    }
+
+    function switchView(view) {
+      state.view = view;
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.view === view));
+      });
+      document.querySelectorAll('.view-panel').forEach((panel) => {
+        panel.hidden = panel.id !== 'view-' + view;
+      });
+      if (view === 'compare') renderCompare();
+      if (view === 'curation') renderCuration();
+    }
+
+    // Bind global controls
+    document.querySelectorAll('.nav-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById('roomToggle').addEventListener('click', () => {
+      state.room = state.room === 'light' ? 'dark' : 'light';
+      safeSet('fango-taste-room', state.room);
+      applyRoom();
+    });
+
+    document.getElementById('langToggle').addEventListener('click', () => {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      safeSet('fango-taste-lang', state.lang);
+      applyStaticI18n();
+      renderFilters();
+      renderGallery();
+      renderCompare();
+      renderCuration();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.query = e.target.value;
+      renderGallery();
+    });
+
+    document.getElementById('resetCompareBtn').addEventListener('click', () => {
+      state.compare = ['human-md', 'rauno', 'linear'];
+      saveCompare();
+      updateCounts();
+      renderGallery();
+      renderCompare();
+    });
+
+    document.getElementById('copyCurationBtn').addEventListener('click', () => {
+      copyText(document.getElementById('curationExport').textContent, 'Copied My Curation Rules');
+    });
+
+    document.getElementById('resetCurationBtn').addEventListener('click', () => {
+      SITES.forEach((s) => { state.decisions[s.slug] = s.defaultDecision || 'keep'; });
+      saveDecisions();
+      updateCounts();
+      renderGallery();
+      renderCuration();
+      showToast('Restored default Keep/Weaken/Drop');
+    });
+
+    document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+    document.getElementById('drawerBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'drawerBackdrop') closeDrawer();
+    });
+
+    function slugifyUrl(raw) {
+      try {
+        const u = new URL(raw.trim());
+        return u.hostname.replace(/^www\./, '').replace(/\.[a-z]{2,}$/i, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'custom-site';
+      } catch {
+        return 'custom-site';
+      }
+    }
+
+    function updateAbsorbSnippets() {
+      const rawUrl = (document.getElementById('absorbUrlInput').value || 'https://example.com').trim();
+      let url = 'https://example.com/';
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === 'https:') url = parsed.origin + parsed.pathname;
+      } catch {}
+      const slug = (document.getElementById('absorbSlugInput').value || slugifyUrl(url)).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'custom-site';
+      const promptZh = '用 $fango-taste 吸收 ' + url + '（slug: ' + slug + '）。\n' +
+        '1. 用 skills/fango-taste/scripts/absorb-taste.mjs probe 实测它的真实色板、字体、字阶、技术栈和签名交互（不保存原站截图与商业字体）；\n' +
+        '2. 提炼 5 条可执行审美规则与开源 Google Fonts 替换方案，沉淀为独立模板 templates/presets/' + slug + '.css；\n' +
+        '3. 运行 absorb-taste.mjs add 自动生成 1:1 画布、同步上新到在线图谱与播客实测页，并跑通 validate-taste.mjs。';
+      const promptEn = 'Use $fango-taste to absorb ' + url + ' (slug: ' + slug + ').\n' +
+        '1. Probe live palette, fonts, type scale, tech stack, and signature interaction with skills/fango-taste/scripts/absorb-taste.mjs probe (no scraped screenshots or proprietary fonts).\n' +
+        '2. Distill 5 executable rules and open-license Google Font swaps into a standalone preset at templates/presets/' + slug + '.css.\n' +
+        '3. Run absorb-taste.mjs add to generate the 1:1 canvas, update the online Taste Atlas & live Podcast Demo, and pass validate-taste.mjs.';
+      document.getElementById('absorbPromptOut').textContent = state.lang === 'zh' ? promptZh : promptEn;
+      document.getElementById('absorbCliOut').textContent =
+        'node skills/fango-taste/scripts/absorb-taste.mjs probe ' + shellSingleQuote(url) + ' --slug ' + slug + ' --out /tmp/' + slug + '.json\n' +
+        '# Review & curate /tmp/' + slug + '.json, then absorb into skill + website:\n' +
+        'node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/' + slug + '.json\n' +
+        'node skills/fango-taste/scripts/validate-taste.mjs';
+    }
+
+    function openAbsorbModal() {
+      updateAbsorbSnippets();
+      const b = document.getElementById('absorbBackdrop');
+      b.classList.add('open');
+      b.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAbsorbModal() {
+      const b = document.getElementById('absorbBackdrop');
+      b.classList.remove('open');
+      b.setAttribute('aria-hidden', 'true');
+    }
+
+    document.getElementById('absorbOpenBtn').addEventListener('click', openAbsorbModal);
+    document.getElementById('absorbClose').addEventListener('click', closeAbsorbModal);
+    document.getElementById('absorbBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'absorbBackdrop') closeAbsorbModal();
+    });
+    document.getElementById('absorbUrlInput').addEventListener('input', (e) => {
+      document.getElementById('absorbSlugInput').value = slugifyUrl(e.target.value);
+      updateAbsorbSnippets();
+    });
+    document.getElementById('absorbSlugInput').addEventListener('input', updateAbsorbSnippets);
+    document.getElementById('copyAbsorbPromptBtn').addEventListener('click', () => {
+      copyText(document.getElementById('absorbPromptOut').textContent, state.lang === 'zh' ? '已复制吸收指令' : 'Copied Absorb Prompt');
+    });
+    document.getElementById('copyAbsorbCliBtn').addEventListener('click', () => {
+      copyText(document.getElementById('absorbCliOut').textContent, 'Copied CLI Pipeline');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeDrawer(); closeAbsorbModal(); }
+    });
+
+    // Init
+    applyRoom();
+    applyStaticI18n();
+    updateCounts();
+    renderFilters();
+    renderGallery();
+    renderCompare();
+    renderCuration();
+  </script>
+</body>
+</html>

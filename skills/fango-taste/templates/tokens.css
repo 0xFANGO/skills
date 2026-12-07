@@ -1,0 +1,230 @@
+/* fango-taste · Measured CSS Custom Property Presets
+ * Reuse by setting `data-taste="<slug>"` on <html> or any container,
+ * or copy a single block into :root. All font families are open-license Google Fonts.
+ */
+
+:root,
+[data-taste="fango-default"] {
+  --taste-ground: #f5f3ee;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #ebe7df;
+  --taste-ink: #121210;
+  --taste-ink-soft: #57544d;
+  --taste-accent: #0b41c2;
+  --taste-accent-ink: #f4efe8;
+  --taste-accent-2: #fc4109;
+  --taste-line: rgba(18, 18, 16, 0.12);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 999px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 220ms;
+  --taste-shadow: 0 12px 32px rgba(18, 18, 16, 0.08);
+}
+
+[data-taste="human-md"] {
+  --taste-ground: #0b41c2;
+  --taste-surface: #d1c2af;
+  --taste-surface-alt: #201e1f;
+  --taste-ink: #f4efe8;
+  --taste-ink-on-surface: #201e1f;
+  --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
+  --taste-line-on-surface: rgba(32, 30, 31, 0.18);
+  --taste-ink-soft: rgba(244, 239, 232, 0.78);
+  --taste-accent: #fc4109;
+  --taste-accent-ink: #f4efe8;
+  --taste-accent-2: #ffabc8;
+  --taste-accent-on-ground: #ffabc8;
+  --taste-line: rgba(244, 239, 232, 0.22);
+  --taste-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --taste-serif: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --taste-mono: 'Cutive Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 999px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 500ms;
+  --taste-shadow: 0 18px 40px rgba(7, 25, 82, 0.32);
+}
+
+[data-taste="trevor-noah"] {
+  --taste-ground: #1d2440;
+  --taste-surface: #2b2b2b;
+  --taste-surface-alt: #242c4d;
+  --taste-ink: #f9fcf4;
+  --taste-ink-soft: #9aa5cf;
+  --taste-accent: #ff9bb4;
+  --taste-accent-ink: #1d2440;
+  --taste-accent-2: #f9fcf4;
+  --taste-line: rgba(249, 252, 244, 0.14);
+  --taste-display: 'Space Grotesk', system-ui, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 16px;
+  --taste-btn-radius: 60px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 280ms;
+  --taste-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+}
+
+[data-taste="lax-space"] {
+  --taste-ground: #cbcbcb;
+  --taste-surface: #d9d9d9;
+  --taste-surface-alt: #ffffff;
+  --taste-ink: #000000;
+  --taste-ink-soft: rgba(0, 0, 0, 0.54);
+  --taste-accent: #333333;
+  --taste-accent-ink: #ffffff;
+  --taste-accent-2: #000000;
+  --taste-line: #000000;
+  --taste-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'Space Mono', ui-monospace, monospace;
+  --taste-radius: 0px;
+  --taste-btn-radius: 0px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}
+
+[data-taste="itom"] {
+  --taste-ground: #fafafa;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f0f0ee;
+  --taste-ink: #0a0a0a;
+  --taste-ink-soft: #525252;
+  --taste-accent: #2563eb;
+  --taste-accent-ink: #fafafa;
+  --taste-accent-2: #facc15;
+  --taste-line: rgba(10, 10, 10, 0.24);
+  --taste-display: 'Cabin Sketch', cursive, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 4px;
+  --taste-btn-radius: 4px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 200ms;
+  --taste-shadow: 2px 3px 0 rgba(10, 10, 10, 0.16);
+}
+
+[data-taste="felix-rieseberg"] {
+  --taste-ground: #07080d;
+  --taste-surface: #141218;
+  --taste-surface-alt: #1b1e2e;
+  --taste-ink: #efe9dc;
+  --taste-ink-soft: #a29fae;
+  --taste-accent: #4c6ac9;
+  --taste-accent-ink: #f4f5ff;
+  --taste-accent-2: #d97757;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Archivo', system-ui, sans-serif;
+  --taste-sans: 'Courier Prime', ui-monospace, monospace;
+  --taste-mono: 'VT323', ui-monospace, monospace;
+  --taste-radius: 6px;
+  --taste-btn-radius: 999px;
+  --taste-ease: ease;
+  --taste-dur: 220ms;
+  --taste-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+[data-taste="lando-norris"] {
+  --taste-ground: #282c20;
+  --taste-surface: #111112;
+  --taste-surface-alt: #333829;
+  --taste-ink: #f4f4ed;
+  --taste-ink-soft: #b4b8a5;
+  --taste-accent: #d2ff00;
+  --taste-accent-ink: #111112;
+  --taste-accent-2: #f4f4ed;
+  --taste-line: rgba(210, 255, 0, 0.36);
+  --taste-display: 'Anton', Impact, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 8px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 240ms;
+  --taste-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+[data-taste="charles-leclerc"] {
+  --taste-ground: #000016;
+  --taste-surface: #1a1a26;
+  --taste-surface-alt: #f1f1f1;
+  --taste-ink: #f1f1f1;
+  --taste-ink-soft: #9797a5;
+  --taste-accent: #e4032e;
+  --taste-accent-ink: #f1f1f1;
+  --taste-accent-2: #8ec0ef;
+  --taste-line: rgba(241, 241, 241, 0.18);
+  --taste-display: 'Big Shoulders Display', Impact, sans-serif;
+  --taste-sans: 'Manrope', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 5px;
+  --taste-btn-radius: 5px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 180ms;
+  --taste-shadow: 0 12px 28px rgba(0, 0, 22, 0.45);
+}
+
+[data-taste="rauno"] {
+  --taste-ground: #ededed;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #e3e3e3;
+  --taste-ink: #171717;
+  --taste-ink-soft: #6f6f6f;
+  --taste-accent: #ffff02;
+  --taste-accent-ink: #171717;
+  --taste-accent-2: #056ff7;
+  --taste-line: rgba(23, 23, 23, 0.14);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 12px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}
+
+[data-taste="linear"] {
+  --taste-ground: #08090a;
+  --taste-surface: #0f1011;
+  --taste-surface-alt: #16171a;
+  --taste-ink: #f7f8f8;
+  --taste-ink-soft: #8a8f98;
+  --taste-accent: #f7f8f8;
+  --taste-accent-ink: #08090a;
+  --taste-accent-2: #5e6ad2;
+  --taste-line: rgba(255, 255, 255, 0.08);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 9999px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
+}
+
+[data-taste="daylight"] {
+  --taste-ground: #18190f;
+  --taste-surface: #272819;
+  --taste-surface-alt: #e8ded8;
+  --taste-ink: #faf5f2;
+  --taste-ink-soft: rgba(250, 245, 242, 0.72);
+  --taste-accent: #ff9d00;
+  --taste-accent-ink: #18190f;
+  --taste-accent-2: #e8ded8;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 10px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 220ms;
+  --taste-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+}

@@ -1,0 +1,34 @@
+/*
+ * fango-taste Standalone Preset · Daylight Computer (daylight)
+ * Source: https://daylightcomputer.com/
+ * Archetype: Warm Daylight Editorial Hardware
+ * Feels: rounded inset viewport framing organic moss-dark surfaces, warm paper #e8ded8, bookish tight-tracked serif headlines, and glowing #ff9d00 sunlight amber controls
+ * Fonts: https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap
+ * Rules:
+ *   - Set dark surfaces in moss #18190f / #272819 with cream #faf5f2 and paper #e8ded8, never cold blue-grey
+ *   - Set editorial headlines in high-contrast serif at 60-65px/0.97 with tight -0.04em tracking for poetic calm
+ *   - Pair serif headlines with clean sans 18-21px/1.25 body and 12-14px uppercase availability status badges
+ *   - Use warm amber #ff9d00 for the single primary ORDER button (#18190f ink) and 1.5-2px highlighted card frames
+ *   - Inset hero scenes inside a 14px rounded frame with translucent #18190f@80% floating cards and 10% white hairlines
+ * Avoid: clinical blue-white screens, sterile #000000/#ffffff contrast, crowded multi-accent badges, sharp 0px corners
+ */
+:root,
+[data-taste="daylight"] {
+  --taste-ground: #18190f;
+  --taste-surface: #272819;
+  --taste-surface-alt: #e8ded8;
+  --taste-ink: #faf5f2;
+  --taste-ink-soft: rgba(250, 245, 242, 0.72);
+  --taste-accent: #ff9d00;
+  --taste-accent-ink: #18190f;
+  --taste-accent-2: #e8ded8;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 10px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 220ms;
+  --taste-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+}

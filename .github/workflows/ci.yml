@@ -18,6 +18,8 @@ jobs:
           node-version: "22"
       - name: Validate repository structure and manifests
         run: node scripts/validate-repo.mjs
+      - name: Validate fango-taste tokens, canvases, and Atlas
+        run: node skills/fango-taste/scripts/validate-taste.mjs
 
   fango-cut-tests:
     runs-on: ubuntu-latest

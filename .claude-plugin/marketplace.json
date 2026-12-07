@@ -26,6 +26,15 @@
       "skills": [
         "./skills/open-source-polish"
       ]
+    },
+    {
+      "name": "fango-taste",
+      "description": "Curated frontend aesthetic system with 10 measured website presets, reusable CSS tokens, signature micro-interactions, and an online Taste Atlas.",
+      "version": "0.1.0",
+      "source": "./",
+      "skills": [
+        "./skills/fango-taste"
+      ]
     }
   ]
 }

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Trevor Noah</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  :root { --canvas: #141416; --canvas-ink: #94949c; --canvas-ink-strong: #f0f0f2; --canvas-panel: rgba(28,28,32,.92); --canvas-line: rgba(255,255,255,.12); }
+  :root {
+    --taste-ground: #1d2440;
+    --taste-surface: #2b2b2b;
+    --taste-ink: #f9fcf4;
+    --taste-ink-soft: #6f7ba9;
+    --taste-accent: #ff9bb4;
+    --taste-line: rgba(249, 252, 244, 0.14);
+    --taste-sans: 'Space Grotesk', system-ui, sans-serif;
+    --taste-body: 'DM Sans', system-ui, sans-serif;
+    --taste-radius: 60px;
+    --taste-card-radius: 16px;
+    --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+</style>
+<script src="../canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Trevor Noah
+Source:   https://www.trevornoah.com/ · captured 2026-12-08
+Feels:    midnight navy theatre ground with full-bleed coral-pink display type, torn-paper sticker cutouts, and pill buttons with peeling-corner media thumbnails
+Rules:
+          - Stage midnight navy #1d2440 above matte charcoal #2b2b2b with warm bone ink #f9fcf4, never cold grey
+          - Set hero wordmark edge-to-edge in bold coral-pink #ff9bb4 at 0.95 line-height, letting foreground cutouts overlap it
+          - Frame editorial copy at 19px/1.40 with italic 23px/1.60 attributions and coral #ff9bb4 emphasis spans
+          - Keep primary buttons high-contrast #f9fcf4 pills (radius 60px) paired with a circular = menu button
+          - Float tactile cutouts and peeling-corner cards with drop-shadow(0 8px 12px rgba(0,0,0,0.35))
+Swaps:    Die Grotesk B/C/D → Space Grotesk (display) + DM Sans (body/italic): Die Grotesk is a commercial typeface
+Avoid:    flat rectangular banners without depth overlap, harsh neon magenta instead of warm #ff9bb4 coral, boxy 4px buttons
+-->
+
+<template id="palette" data-name="Palette · measured colour shares and roles" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px 'Space Grotesk', system-ui, sans-serif; }
+    .wrap { padding: 28px 30px; }
+    .strip { display: flex; height: 112px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:44;background:#1d2440"></div><div style="flex:30;background:#2b2b2b"></div><div style="flex:12;background:#f9fcf4"></div><div style="flex:9;background:#ff9bb4"></div><div style="flex:5;background:#6f7ba9"></div></div>
+    <div class="keys">
+      <div><i style="background:#1d2440"></i><span class="hex">#1d2440</span><div class="role">ground · 44%<br>midnight navy hero stage</div></div>
+      <div><i style="background:#2b2b2b"></i><span class="hex">#2b2b2b</span><div class="role">surface · 30%<br>matte charcoal story band</div></div>
+      <div><i style="background:#f9fcf4"></i><span class="hex">#f9fcf4</span><div class="role">ink · 12%<br>warm white copy, pill CTA, sticker rim</div></div>
+      <div><i style="background:#ff9bb4"></i><span class="hex">#ff9bb4</span><div class="role">accent · 9%<br>oversized wordmark, inline highlights, pill tags</div></div>
+      <div><i style="background:#6f7ba9"></i><span class="hex">#6f7ba9</span><div class="role">ink-soft · 5%<br>secondary slate metadata</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Space Grotesk specimens and swaps" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Space Grotesk', system-ui, sans-serif; }
+    .card { padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 108px; line-height: 0.84; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font: 400 12px/1.3 'Space Grotesk', system-ui, sans-serif; color: var(--taste-ink-soft); text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 1.45; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:700;font-family:var(--taste-sans)">Storyteller<span>700 · full-bleed coral wordmark</span></div>
+      <div style="font-weight:500;font-family:var(--taste-body)">Watch & Listen<span>500 · pill actions & dates</span></div>
+      <div style="font-weight:400;font-family:var(--taste-body)">Curious minds gather here<span>400 · editorial biography copy</span></div>
+    </div>
+    <div class="name">Swaps: Die Grotesk B/C/D → Space Grotesk (display) + DM Sans (body/italic): Die Grotesk is a commercial typeface</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to metadata" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Space Grotesk', system-ui, sans-serif; }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 16px 30px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  </style>
+  <div class="row"><span style="font: 700 60px/57px var(--taste-sans); letter-spacing: -0.03em; color: var(--taste-accent);">Live Stage</span><span class="label">display · 700 · 60/57 · -0.03em</span></div>
+  <div class="row"><span style="font: 500 30px/34px var(--taste-sans); letter-spacing: -0.015em;">Finding the unexpected in daily life</span><span class="label">statement · 500 · 30/34 · -0.015em</span></div>
+  <div class="row"><span style="font: 400 18px/25px var(--taste-body); color: var(--taste-ink);">Conversations recorded on the road between tour stops.</span><span class="label">body · 400 · 18/25 · 0</span></div>
+  <div class="row"><span style="font: 500 14px/18px var(--taste-body); color: var(--taste-ink-soft);">Autumn Tour · New Episode · 11 Jun 26</span><span class="label">meta · 500 · 14/18 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · midnight navy theatre, coral-pink wordmark and peeling cutout card" data-w="920">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .stage { position: relative; min-height: 430px; padding: 24px 36px 32px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+                 background: linear-gradient(180deg, var(--taste-ground) 0%, var(--taste-ground) 72%, var(--taste-surface) 72%, var(--taste-surface) 100%); }
+        .word { font: 700 116px/0.88 var(--taste-sans); letter-spacing: -0.04em; color: var(--taste-accent); text-align: center; user-select: none; margin-top: 8px; }
+        .actions { position: absolute; right: 36px; top: 146px; display: flex; gap: 10px; align-items: center; }
+        .circle { width: 42px; height: 42px; border-radius: 50%; background: var(--taste-ink); color: var(--taste-ground); display: grid; place-items: center; font-weight: 700; }
+        .cta { background: var(--taste-ink); color: var(--taste-ground); padding: 11px 22px; border-radius: 60px; font: 700 14px/1 var(--taste-body); }
+        .collage { position: relative; margin: -36px auto 0; width: 340px; height: 220px; display: flex; align-items: flex-end; justify-content: center; }
+        .torn { width: 300px; height: 150px; background: #363a4f; border: 5px solid var(--taste-ink); border-radius: 26px 26px 14px 14px;
+                box-shadow: 0 14px 28px rgba(0,0,0,.42); position: relative; display: flex; align-items: center; justify-content: center; gap: 16px; }
+        .mic { width: 52px; height: 96px; border-radius: 26px; background: linear-gradient(145deg, #e7e7e7, #8b92a8); border: 4px solid var(--taste-ink); transform: rotate(-16deg) translateY(-28px); }
+        .screen { width: 138px; height: 94px; border-radius: 16px; background: #222328; border: 5px solid var(--taste-ink); transform: rotate(8deg) translateY(-22px); display: grid; place-items: center; }
+        .play { width: 42px; height: 30px; border-radius: 8px; background: #ef5b40; display: grid; place-items: center; color: #fff; font-size: 14px; }
+        .sticker { position: absolute; bottom: 26px; right: 26px; background: var(--taste-ink); color: var(--taste-ground); padding: 9px 18px; border-radius: 60px; font: 700 13px/1 var(--taste-body); transform: rotate(10deg); box-shadow: 0 8px 16px rgba(0,0,0,.35); }
+        .bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+        .peel-card { position: relative; width: 176px; height: 92px; border-radius: 14px; background: linear-gradient(135deg, #5a2232, #231929); padding: 14px; overflow: hidden; box-shadow: 0 10px 20px rgba(0,0,0,.38); }
+        .peel-card::after { content: ''; position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; background: linear-gradient(315deg, var(--taste-surface) 50%, var(--taste-ink) 50%); }
+        .badge { display: inline-block; background: var(--taste-accent); color: var(--taste-ground); padding: 4px 10px; border-radius: 999px; font: 700 11px/1 var(--taste-body); }
+        .peel-title { margin-top: 8px; font: 500 13px/1.25 var(--taste-body); }
+        .bio { max-width: 340px; font: 400 14px/1.45 var(--taste-body); color: var(--taste-ink); }
+        .bio b { color: var(--taste-accent); font-weight: 600; }
+      </style>
+      <div class="stage">
+        <div class="word">STAGE CRAFT</div>
+        <div class="actions"><span class="circle">=</span><span class="cta">Get Tickets</span></div>
+        <div class="collage">
+          <div class="torn"><div class="mic"></div><div class="screen"><span class="play">&#9654;</span></div></div>
+          <span class="sticker">Watch &amp; Listen</span>
+        </div>
+        <div class="bottom">
+          <div class="peel-card"><span class="badge">Latest</span><div class="peel-title">Joy in the Studio · Live Recording</div></div>
+          <div class="bio"><b>Open Stage</b> brings sharp stories, peeling cutout cards, and high-contrast midnight rhythm to every broadcast.</div>
+        </div>
+      </div>
+</template>
+
+<template id="primary-button" data-name="Button · primary and secondary states" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-body); }
+        .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 18px; padding: 28px 32px; align-items: center; }
+        .lbl { font-size: 12px; color: var(--taste-ink-soft); }
+        button { font: 700 14px/1 var(--taste-body); border: 0; border-radius: 60px; padding: 12px 22px; cursor: pointer;
+                 transition: transform 220ms var(--taste-ease), background-color 220ms; }
+        .primary { background: var(--taste-ink); color: var(--taste-ground); }
+        .primary:hover, .primary.is-hover { background: var(--taste-accent); transform: translateY(-2px); }
+        .secondary { background: transparent; color: var(--taste-ink); box-shadow: inset 0 0 0 1px rgba(249,252,244,.25); }
+        .secondary:hover, .secondary.is-hover { background: rgba(255,155,180,.14); border-color: var(--taste-accent); }
+        button:active, button.is-press { transform: scale(.96); }
+        button:focus-visible, button.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+      </style>
+      <div class="grid">
+        <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+        <button class="primary" type="button">Get Tickets</button><button class="primary is-hover" type="button">Get Tickets</button><button class="primary is-press" type="button">Get Tickets</button><button class="primary is-focus" type="button">Get Tickets</button>
+        <button class="secondary" type="button">All Media</button><button class="secondary is-hover" type="button">All Media</button><button class="secondary is-press" type="button">All Media</button><button class="secondary is-focus" type="button">All Media</button>
+      </div>
+</template>
+
+<template id="interaction" data-name="Interaction · peeling-corner sticker card on hover and toggle" data-w="560">
+
+      <style>
+        :host { display: block; background: var(--taste-surface); color: var(--taste-ink); font-family: var(--taste-body); }
+        .wrap { padding: 28px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+        .card { position: relative; width: 250px; padding: 20px; border-radius: 16px; background: var(--taste-ground); border: 0; color: var(--taste-ink); text-align: left; cursor: pointer; overflow: hidden;
+                filter: drop-shadow(0 8px 12px rgba(0,0,0,.35)); transition: transform 280ms var(--taste-ease); }
+        .card::after { content: ''; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px;
+                       background: linear-gradient(315deg, var(--taste-surface) 50%, var(--taste-ink) 50%); transition: width 280ms var(--taste-ease), height 280ms var(--taste-ease); }
+        .card:hover, .card.peeled { transform: translateY(-4px) rotate(-1.2deg); }
+        .card:hover::after, .card.peeled::after { width: 42px; height: 42px; }
+        .card:focus-visible, .pause:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+        .tag { display: inline-block; background: var(--taste-accent); color: var(--taste-ground); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
+        .t { margin-top: 10px; font: 700 18px/1.2 var(--taste-sans); }
+        .sub { margin-top: 6px; font-size: 13px; color: var(--taste-ink-soft); }
+        .ctrl { display: grid; gap: 10px; justify-items: end; }
+        .pause { background: transparent; color: var(--taste-ink); border: 1px solid var(--taste-line); border-radius: 999px; padding: 6px 14px; font: 500 12px/1 var(--taste-body); cursor: pointer; }
+        @media (prefers-reduced-motion: reduce) { .card, .card::after { transition: none; } }
+      </style>
+      <div class="wrap">
+        <button class="card" type="button">
+          <span class="tag">Special</span>
+          <div class="t">Behind the Curtain</div>
+          <div class="sub">Hover or click to peel corner</div>
+        </button>
+        <div class="ctrl">
+          <span style="font-size:12px;color:var(--taste-ink-soft)">280ms peel fold</span>
+          <button class="pause" type="button">Pause</button>
+        </div>
+      </div>
+</template>
+<script>
+  taste.setup('interaction', (root) => {
+      const card = root.querySelector('.card'), pause = root.querySelector('.pause');
+      let peeled = false, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.addEventListener('click', () => { peeled = !peeled; card.classList.toggle('peeled', peeled); });
+      if (paused) { card.classList.add('peeled'); pause.hidden = true; return; }
+      const id = setInterval(() => { if (!paused) { peeled = !peeled; card.classList.toggle('peeled', peeled); } }, 1900);
+      pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? 'Play' : 'Pause'; });
+      return () => clearInterval(id);
+    });
+</script>
+
+<template id="application" data-name="Application · independent podcast card in this taste" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-body); }
+        .card { padding: 28px 32px; display: grid; gap: 16px; }
+        .pill { justify-self: start; background: var(--taste-accent); color: var(--taste-ground); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; }
+        h3 { margin: 0; font: 700 28px/1.1 var(--taste-sans); letter-spacing: -0.02em; }
+        p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--taste-ink-soft); }
+        .row { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; }
+        .btn { background: var(--taste-ink); color: var(--taste-ground); border: 0; border-radius: 60px; padding: 10px 20px; font: 700 13px/1 var(--taste-body); cursor: pointer; }
+        .btn:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+      </style>
+      <div class="card">
+        <span class="pill">On Air · Live Q&amp;A</span>
+        <h3>Reserve a front-row seat for Friday’s taping</h3>
+        <p>Includes full audio archive, backstage notes, and chapter markers right after the show wraps.</p>
+        <div class="row"><span style="font-size:13px;color:var(--taste-accent)">14 seats left</span><button class="btn" type="button">Claim Seat</button></div>
+      </div>
+</template>
+</body>
+</html>

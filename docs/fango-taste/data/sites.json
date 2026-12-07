@@ -357,7 +357,7 @@
         "name": "3D Spatial Orbit HUD & Sharp Inversion Index",
         "nameZh": "空间 HUD 遥测栏 + 锐利反色目录行",
         "trigger": "Drag/scroll 3D object, press [Tab] for Orbit / [Space] for Rewind, or hover project index rows",
-        "stateChange": "Telemetry counters increment in real time; project row smoothly shifts right by 10px while revealing `// Branding // Design // FE Dev` metadata and crisp thumbnail preview",
+        "stateChange": "Pointer coordinates damp PerspectiveCamera zoom/orbit in real time while monochrome HUD readouts stay locked inside the 0px hairline grid",
         "feedback": "Instant 200ms ease-in-out fill inversion on sharp rectangular CTAs; zero bounce or rubbery overshoot",
         "timing": "UI state 200ms ease-in-out; spatial panel shift 500ms ease-in-out",
         "mobileAndReducedMotion": "Mobile simplifies the 3D scene to a clean vertical concrete poster with a full-width #333 View Works button; prefers-reduced-motion disables auto-rotation and row slides.",

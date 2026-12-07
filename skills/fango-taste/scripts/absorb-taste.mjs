@@ -211,6 +211,93 @@ async function waitForCdpTarget(port, timeoutMs = 15000) {
   return null;
 }
 
+function parseConnectAuthority(authority) {
+  if (!authority) return null;
+  if (authority.startsWith('[')) {
+    const m = authority.match(/^\[([^\]]+)\]:(\d+)$/);
+    if (!m) return null;
+    return { host: m[1], port: Number(m[2]) };
+  }
+  const idx = authority.lastIndexOf(':');
+  if (idx <= 0) return null;
+  const port = Number(authority.slice(idx + 1));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return { host: authority.slice(0, idx), port };
+}
+
+async function startValidatingHttpsProxy(allowedPorts = [443]) {
+  const portSet = new Set(allowedPorts.filter((p) => Number.isInteger(p) && p >= 1 && p <= 65535));
+  if (!portSet.size) portSet.add(443);
+  const sockets = new Set();
+
+  const server = http.createServer((_req, res) => {
+    // Reject all plaintext HTTP proxy requests; only validated HTTPS CONNECT tunnels are permitted.
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Blocked: only public HTTPS tunnels are allowed');
+  });
+
+  server.on('connect', async (req, clientSocket, head) => {
+    sockets.add(clientSocket);
+    clientSocket.on('close', () => sockets.delete(clientSocket));
+    clientSocket.on('error', () => clientSocket.destroy());
+
+    const parsed = parseConnectAuthority(req.url || '');
+    if (!parsed || !portSet.has(parsed.port)) {
+      clientSocket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+
+    try {
+      const hostBracketed = net.isIPv6(parsed.host) ? `[${parsed.host}]` : parsed.host;
+      const resolved = await resolvePublicHttpsUrl(`https://${hostBracketed}:${parsed.port}/`);
+      // Connect directly to the validated public IP so Chromium cannot DNS-rebind any host/redirect/subresource.
+      const upstream = net.connect({
+        host: resolved.address,
+        port: parsed.port,
+        family: resolved.family
+      });
+      sockets.add(upstream);
+      upstream.on('close', () => sockets.delete(upstream));
+      upstream.on('error', () => {
+        if (!clientSocket.destroyed) clientSocket.destroy();
+      });
+      upstream.once('connect', () => {
+        if (clientSocket.destroyed) {
+          upstream.destroy();
+          return;
+        }
+        clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+        if (head && head.length) upstream.write(head);
+        upstream.pipe(clientSocket);
+        clientSocket.pipe(upstream);
+      });
+    } catch {
+      if (!clientSocket.destroyed) {
+        clientSocket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      }
+    }
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = server.address();
+  return {
+    port,
+    close: () =>
+      new Promise((resolve) => {
+        for (const s of sockets) {
+          try {
+            s.destroy();
+          } catch {}
+        }
+        sockets.clear();
+        server.close(() => resolve());
+      })
+  };
+}
+
 class GuardedCdpSession {
   constructor(wsUrl) {
     this.ws = new WebSocket(wsUrl);
@@ -228,31 +315,58 @@ class GuardedCdpSession {
         if (msg.error) reject(new Error(msg.error.message));
         else resolve(msg.result);
       } else if (msg.method === 'Fetch.requestPaused') {
-        this.handlePausedRequest(msg.params).catch(() => {});
+        this.handlePausedRequest(msg.params, msg.sessionId).catch(() => {});
+      } else if (msg.method === 'Target.attachedToTarget') {
+        this.handleChildTarget(msg.params).catch(() => {});
       }
     });
   }
 
-  async handlePausedRequest(params) {
-    const reqUrl = params.request?.url || '';
+  async handleChildTarget(params) {
+    const childSessionId = params?.sessionId;
+    if (!childSessionId) return;
     try {
-      if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
-        await this.send('Fetch.continueRequest', { requestId: params.requestId });
-        return;
-      }
-      await assertPublicHttpsUrl(reqUrl);
-      await this.send('Fetch.continueRequest', { requestId: params.requestId });
-    } catch {
-      await this.send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'BlockedByClient' });
+      await this.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, childSessionId);
+    } catch {}
+    try {
+      await this.send(
+        'Target.setAutoAttach',
+        { autoAttach: true, waitForDebuggerOnStart: true, flatten: true },
+        childSessionId
+      );
+    } catch {}
+    if (params.waitingForDebugger) {
+      try {
+        await this.send('Runtime.runIfWaitingForDebugger', {}, childSessionId);
+      } catch {}
     }
   }
 
-  async send(method, params = {}) {
+  async handlePausedRequest(params, sessionId) {
+    const reqUrl = params.request?.url || '';
+    try {
+      if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
+        await this.send('Fetch.continueRequest', { requestId: params.requestId }, sessionId);
+        return;
+      }
+      await assertPublicHttpsUrl(reqUrl);
+      await this.send('Fetch.continueRequest', { requestId: params.requestId }, sessionId);
+    } catch {
+      await this.send(
+        'Fetch.failRequest',
+        { requestId: params.requestId, errorReason: 'BlockedByClient' },
+        sessionId
+      );
+    }
+  }
+
+  async send(method, params = {}, sessionId) {
     await this.ready;
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
+      this.ws.send(JSON.stringify(payload));
     });
   }
 
@@ -318,6 +432,7 @@ async function probeWithRea(resolved) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fango-taste-rea-'));
   let child = null;
   let cdp = null;
+  let proxy = null;
 
   const reaEvidence = {
     inspected: false,
@@ -332,8 +447,11 @@ async function probeWithRea(resolved) {
     const userDataDir = path.join(tmpDir, 'chrome-profile');
     const port = await getFreePort();
     const endpoint = `http://127.0.0.1:${port}`;
+    const initialPort = urlObj.port ? Number(urlObj.port) : 443;
+    proxy = await startValidatingHttpsProxy([443, initialPort]);
 
-    // Launch Chrome on about:blank first so CDP Fetch guard is active BEFORE any network traffic
+    // Route ALL Chromium traffic (redirects, subresources, iframes, workers, child targets)
+    // through the local validating IP-pinned HTTPS proxy; disable direct external DNS and loopback bypass.
     child = spawn(
       chromeBin,
       [
@@ -344,7 +462,9 @@ async function probeWithRea(resolved) {
         '--no-default-browser-check',
         '--disable-gpu',
         '--window-size=1440,900',
-        `--host-resolver-rules=MAP ${urlObj.hostname} ${resolved.address}`,
+        `--proxy-server=http://127.0.0.1:${proxy.port}`,
+        '--proxy-bypass-list=<-loopback>',
+        '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
         'about:blank'
       ],
       { stdio: 'ignore' }
@@ -360,7 +480,7 @@ async function probeWithRea(resolved) {
 
     cdp = new GuardedCdpSession(target.webSocketDebuggerUrl);
     await cdp.send('Page.enable');
-    await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+    await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await cdp.send('Page.navigate', { url: urlObj.toString() });
     await new Promise((r) => setTimeout(r, 4000));
@@ -385,9 +505,12 @@ async function probeWithRea(resolved) {
     try {
       const inspectJson = JSON.parse(inspectRaw);
       const nr = inspectJson?.normalized_result || inspectJson || {};
+      const networkRequests = Array.isArray(nr.network?.requests)
+        ? nr.network.requests
+        : (Array.isArray(nr.network_requests) ? nr.network_requests : []);
       const resourceUrls = [
         ...(Array.isArray(nr.resources) ? nr.resources.map((r) => r?.url || r?.name) : []),
-        ...(Array.isArray(nr.network_requests) ? nr.network_requests.map((r) => r?.url) : [])
+        ...networkRequests.map((r) => r?.url || r?.request_url)
       ].filter((u) => typeof u === 'string' && /^https:\/\//i.test(u));
       const mediaRe = /\.(?:webp|avif|glb|gltf|riv|wasm|mp4|webm|mp3|ogg|svg)(?:$|\?)/i;
       reaEvidence.notableAssets = [...new Set(resourceUrls.filter((u) => mediaRe.test(u)).map((u) => u.split('?')[0]))].slice(0, 16);
@@ -423,6 +546,7 @@ async function probeWithRea(resolved) {
   } finally {
     if (cdp) cdp.close();
     await stopChildProcess(child);
+    if (proxy) await proxy.close();
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch {}

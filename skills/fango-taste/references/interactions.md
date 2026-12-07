@@ -41,7 +41,7 @@ Every entry below pairs surface interaction choreography with **REA (Reverse Eng
 - **Motion Engine**: Three.js (R3F) + rAF Camera Damping + CSS 200ms
 - **Signature Interaction**: 3D Spatial Orbit HUD & Sharp Inversion Index
   - **Trigger**: Drag/scroll 3D object, press [Tab] for Orbit / [Space] for Rewind, or hover project index rows
-  - **State Change**: Telemetry counters increment in real time; project row smoothly shifts right by 10px while revealing `// Branding // Design // FE Dev` metadata and crisp thumbnail preview
+  - **State Change**: Pointer coordinates damp PerspectiveCamera zoom/orbit in real time while monochrome HUD readouts stay locked inside the 0px hairline grid
   - **Feedback & Timing**: Instant 200ms ease-in-out fill inversion on sharp rectangular CTAs; zero bounce or rubbery overshoot (`UI state 200ms ease-in-out; spatial panel shift 500ms ease-in-out`)
   - **Mobile & Reduced Motion**: Mobile simplifies the 3D scene to a clean vertical concrete poster with a full-width #333 View Works button; prefers-reduced-motion disables auto-rotation and row slides.
 - **Visual Layers & Asset Craft**: Matte concrete #cbcbcb canvas bounded by 0px-radius 1px solid #000 hairlines, framing an interactive Three.js canvas masked through cutout.svg and paired with Sandbox.webm plus monospace corner HUD telemetry.

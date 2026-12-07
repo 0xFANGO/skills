@@ -303,7 +303,8 @@ const CRAFT_PATTERNS = [
   { id: 'Reduced Motion Guard', re: /prefers-reduced-motion/g }
 ];
 
-async function probeWithRea(urlObj) {
+async function probeWithRea(resolved) {
+  const urlObj = resolved.url;
   if (!hasReaCli()) {
     console.warn('REA CLI not found. Install upstream tool first: npm install -g rea-agents (https://github.com/morluto/rea)');
     return null;
@@ -343,6 +344,7 @@ async function probeWithRea(urlObj) {
         '--no-default-browser-check',
         '--disable-gpu',
         '--window-size=1440,900',
+        `--host-resolver-rules=MAP ${urlObj.hostname} ${resolved.address}`,
         'about:blank'
       ],
       { stdio: 'ignore' }
@@ -358,6 +360,7 @@ async function probeWithRea(urlObj) {
 
     cdp = new GuardedCdpSession(target.webSocketDebuggerUrl);
     await cdp.send('Page.enable');
+    await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await cdp.send('Page.navigate', { url: urlObj.toString() });
     await new Promise((r) => setTimeout(r, 4000));
@@ -379,13 +382,16 @@ async function probeWithRea(urlObj) {
     fs.writeFileSync(inspectPath, inspectRaw);
     reaEvidence.inspected = true;
 
-    const assetMatches = [
-      ...new Set(
-        [...inspectRaw.matchAll(/https:\/\/[^"'\s\\)]+\.(?:webp|avif|glb|gltf|riv|wasm|mp4|webm|mp3|ogg|svg)(?:\?[^"'\s\\)]*)?/gi)]
-          .map((m) => m[0].split('?')[0])
-      )
-    ].slice(0, 16);
-    reaEvidence.notableAssets = assetMatches;
+    try {
+      const inspectJson = JSON.parse(inspectRaw);
+      const nr = inspectJson?.normalized_result || inspectJson || {};
+      const resourceUrls = [
+        ...(Array.isArray(nr.resources) ? nr.resources.map((r) => r?.url || r?.name) : []),
+        ...(Array.isArray(nr.network_requests) ? nr.network_requests.map((r) => r?.url) : [])
+      ].filter((u) => typeof u === 'string' && /^https:\/\//i.test(u));
+      const mediaRe = /\.(?:webp|avif|glb|gltf|riv|wasm|mp4|webm|mp3|ogg|svg)(?:$|\?)/i;
+      reaEvidence.notableAssets = [...new Set(resourceUrls.filter((u) => mediaRe.test(u)).map((u) => u.split('?')[0]))].slice(0, 16);
+    } catch {}
 
     // Export retained scripts via REA CLI (outputDirectory must be absent)
     execFileSync('rea', ['export-web-scripts', inspectPath, scriptsOut, '--format', 'json'], {
@@ -422,7 +428,7 @@ async function probeWithRea(urlObj) {
     } catch {}
   }
 
-  return reaEvidence.inspected || reaEvidence.scriptsExported > 0 ? reaEvidence : null;
+  return reaEvidence.scriptsExported > 0 ? reaEvidence : null;
 }
 
 async function probeWithBrowser(urlObj) {
@@ -643,8 +649,8 @@ async function cmdProbe(args) {
 
   let reaEvidence = null;
   if (flags.rea) {
-    reaEvidence = await probeWithRea(urlObj);
-    if (reaEvidence && (reaEvidence.scriptsExported > 0 || reaEvidence.notableAssets.length > 0)) {
+    reaEvidence = await probeWithRea(resolved);
+    if (reaEvidence && reaEvidence.scriptsExported > 0) {
       method += '+rea';
       for (const [lib, hits] of Object.entries(reaEvidence.engineHits)) {
         if (!measured.signals.some((s) => s.item.toLowerCase() === lib.toLowerCase())) {

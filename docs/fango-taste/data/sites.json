@@ -226,7 +226,7 @@
         {
           "item": "SVG #cp-blur Filter + Cutout Sticker Cards",
           "status": "confirmed",
-          "evidence": "DOM filter: url(#cp-blur) + Mask group*.webp cutout assets + 22px->38px corner fold"
+          "evidence": "DOM filter: url(#cp-blur) + Mask group*.webp cutout assets"
         }
       ],
       "interaction": {
@@ -382,8 +382,8 @@
         "summaryZh": "0px 清水混凝土 1px 网格 + 跟随指针阻尼的 Three.js 舞台与 cutout.svg 遮罩",
         "visualLayers": "Matte concrete #cbcbcb canvas bounded by 0px-radius 1px solid #000 hairlines, framing an interactive Three.js canvas masked through cutout.svg and paired with Sandbox.webm plus monospace corner HUD telemetry.",
         "visualLayersZh": "通体 #cbcbcb 混凝土灰底与 0px 直角 1px 黑线建筑网格，中央嵌套 Three.js 实时舞台并叠加 cutout.svg 矢量窗口遮罩与 Sandbox.webm 动态素材，四角固定等宽字体遥测 HUD。",
-        "stateMachine": "Pointer coordinates damp PerspectiveCamera zoom/orbit via requestAnimationFrame (zoomToCursor in exported Three.js bundle); DOM index rows shift +10px right in 200ms ease-in-out while keeping 1px grid rules sharp.",
-        "stateMachineZh": "指针位置经 rAF 阻尼驱动 PerspectiveCamera 焦距与视角微调（导出脚本中确认 zoomToCursor）；目录行悬停时平滑右移 10px 并叠加 5% 灰底（200ms ease-in-out），全程保持 1px 网格线锐利。",
+        "stateMachine": "Pointer coordinates damp PerspectiveCamera zoom/orbit via requestAnimationFrame (zoomToCursor confirmed in exported Three.js bundle) paired with crisp 200ms ease-in-out UI state inversions while keeping 1px grid rules sharp.",
+        "stateMachineZh": "指针位置经 rAF 阻尼驱动 PerspectiveCamera 焦距与视角微调（导出脚本中确认 zoomToCursor），搭配 200ms ease-in-out 锐利反色状态切换，全程保持 1px 网格线清晰。",
         "recreationRecipe": "Use a strict 0px corner grammar with 1px solid #000 dividers on #cbcbcb ground, frame one focal visual using CSS clip-path/mask-image, and pair it with proposed .ft-row hover shift (+10px right) and a tabular-nums corner status bar.",
         "recreationRecipeZh": "全站锁定 0px 圆角与 1px solid #000 分割线，中央视觉区用 CSS clip-path 或 SVG mask 框出取景窗，列表复用原创 .ft-row（建议悬停右移 10px）配合 tabular-nums 角标读数即可保留建筑气质。",
         "evidence": "REA capture-browser-scenario & export-web-scripts on https://www.laxspace.co/ (16 scripts, 1.34 MB, cutout.svg, Sandbox.webm, 2026-12-08).",
@@ -1165,7 +1165,7 @@
         "motionEngineZh": "120ms 细线响应 + View Transitions + 键盘焦点漫游引擎",
         "summary": "Keyboard-first roving-focus command rows, 120ms zero-shift hairline illumination, and CSS mask-image horizon fades",
         "summaryZh": "键盘优先焦点漫游行 + 120ms 零位移细线高光 + CSS mask-image 视口渐隐",
-        "visualLayers": "Pure DOM + razor-sharp inline SVGs layered across obsidian #08090a and #0f1011 elevation steps separated solely by 1px translucent white hairlines (rgba(255,255,255,0.08)), paired with CSS mask-image gradient fades across 70 loaded stylesheets so tall UI panels dissolve smoothly into the dark ground.",
+        "visualLayers": "Pure DOM + razor-sharp inline SVGs layered across obsidian #08090a and #0f1011 elevation steps separated solely by 1px translucent white hairlines (rgba(255,255,255,0.08)), paired with CSS mask-image gradient fade utilities so tall UI panels dissolve smoothly into the dark ground.",
         "visualLayersZh": "纯 DOM + 219 枚精绘内联 SVG，黑曜石 #08090a 与 #0f1011 两级暗面仅靠 1px 8% 透明度白线区分层级，高纵深界面图通过 CSS mask-image 渐变自然溶入底色，零厚重阴影。",
         "stateMachine": "Custom keyboard focus manager (highlightedIndex, loopFocus, physical digit shortcut relay) + pointer hover illuminate rows (transparent -> rgba(255,255,255,0.04), border 8% -> 16%) in 120ms ease-out with zero scale bounce; reactive matchMedia(prefers-reduced-motion) store strips all animations globally.",
         "stateMachineZh": "自研键盘漫游引擎（highlightedIndex、loopFocus、数字快捷键分发）与悬停共享 120ms ease-out 行高光（底色 4%、边框 8% -> 16%），全程零缩放抖动与布局偏移；全局响应式 prefers-reduced-motion 存储统一关停动效。",

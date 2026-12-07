@@ -209,6 +209,17 @@ function readStandalonePresetsMeta(presetsDir) {
     const sourceMatch = css.match(/\* Source:\s*(.+)/);
     const archMatch = css.match(/\* Archetype:\s*(.+)/);
     const fontsMatch = css.match(/\* Fonts:\s*(.+)/);
+    const rawFonts = fontsMatch ? fontsMatch[1].trim() : '';
+    let googleFontsHref = '';
+    let fontNames = rawFonts || 'Open-license Google Fonts';
+    try {
+      const fu = new URL(rawFonts);
+      if (fu.origin === 'https://fonts.googleapis.com') {
+        googleFontsHref = fu.toString();
+        const fams = fu.searchParams.getAll('family').map((x) => x.split(':')[0].replace(/\+/g, ' '));
+        if (fams.length) fontNames = fams.join(' + ');
+      }
+    } catch {}
     const rules = [...css.matchAll(/\*   - (.+)/g)].map((m) => m[1].trim());
     const url = sourceMatch ? sourceMatch[1].trim() : '';
     let displayUrl = slug;
@@ -221,7 +232,8 @@ function readStandalonePresetsMeta(presetsDir) {
       archetype: archMatch ? archMatch[1].trim() : 'Standalone Preset',
       url,
       displayUrl,
-      fonts: fontsMatch ? fontsMatch[1].trim() : 'Open-license Google Fonts',
+      fonts: fontNames,
+      googleFontsHref,
       rules
     };
   });
@@ -443,8 +455,10 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
   }
   fs.writeFileSync(tokensPath, tokensCss);
 
-  // 2. Build combined Google Fonts URL covering all curated + absorbed sites
-  const googleFontsUrl = buildCombinedGoogleFontsUrl(sites);
+  // 2. Collect preset metadata (works in both repo mode and standalone skill mode)
+  const standaloneMeta = hasAtlas ? [] : readStandalonePresetsMeta(presetsDir);
+  const fontSources = hasAtlas ? sites : standaloneMeta.map((m) => ({ fonts: { googleFontsHref: m.googleFontsHref } }));
+  const googleFontsUrl = buildCombinedGoogleFontsUrl(fontSources);
 
   // 3. Rebuild docs/fango-taste/index.html if repo Atlas exists (callback substitution avoids $& corruption)
   if (hasAtlas) {
@@ -468,7 +482,7 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
         fonts: [s.fonts?.display, s.fonts?.serif, s.fonts?.sans, s.fonts?.mono].filter(Boolean).join(' + '),
         rules: s.rules || []
       }))
-    : readStandalonePresetsMeta(presetsDir);
+    : standaloneMeta.map(({ googleFontsHref, ...rest }) => rest);
 
   const presetMeta = [
     {

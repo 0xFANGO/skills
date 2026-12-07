@@ -7,7 +7,7 @@
   <meta name="description" content="Curated museum-grade visual gallery of 10 measured website aesthetic systems—with live interactive miniature previews, direct links, pan/zoom extract-taste canvases, signature interactions, and reusable CSS tokens." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;800&family=Big+Shoulders+Display:wght@700;800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Cabin+Sketch:wght@400;700&family=Courier+Prime:wght@400;700&family=Cutive+Mono&family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=VT323&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;800&family=Big+Shoulders+Display:wght@700;800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Cabin+Sketch:wght@400;700&family=Courier+Prime:wght@400;700&family=Cutive+Mono&family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=VT323&family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,700;12..96,800&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@200;400;500;600&family=Inter:wght@400;600;700&family=Archivo:wght@400;700;800&family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
   <style>
 /* ============================================================================
  * Fango Taste Atlas · Architectural Viewing Room Chrome
@@ -1571,7 +1571,7 @@ button, input {
       <a class="brand" href="#top">
         <span class="brand-mark" aria-hidden="true">FT</span>
         <span>Fango Taste Atlas</span>
-        <span class="brand-sub">v1.0 · 10 MEASURED SITES</span>
+        <span class="brand-sub" id="brandSub">v1.1 · 10 MEASURED SITES</span>
       </a>
 
       <nav class="nav-tabs" role="tablist" aria-label="Atlas views">
@@ -1590,6 +1590,10 @@ button, input {
       </nav>
 
       <div class="topbar-right">
+        <button type="button" class="tool-btn" id="absorbOpenBtn">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span data-i18n="absorbBtn">吸收新站</span>
+        </button>
         <a class="tool-btn tool-btn-accent" href="example/podcast.html">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 3.5l8 4.5-8 4.5V3.5z" fill="currentColor"/></svg>
           <span data-i18n="podcastDemo">播客实测页</span>
@@ -1612,11 +1616,11 @@ button, input {
       </div>
       <div class="hero-stats">
         <div>
-          <div class="stat-num">10</div>
+          <div class="stat-num" id="statSitesNum">10</div>
           <div class="stat-label" data-i18n="statSites">实测审美站点</div>
         </div>
         <div>
-          <div class="stat-num">70</div>
+          <div class="stat-num" id="statPiecesNum">70</div>
           <div class="stat-label" data-i18n="statPieces">独立画布标本</div>
         </div>
         <div>
@@ -1724,6 +1728,49 @@ button, input {
     </aside>
   </div>
 
+
+  <!-- Absorb New Website Modal -->
+  <div class="drawer-backdrop" id="absorbBackdrop" aria-hidden="true">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="absorbTitle">
+      <div class="drawer-top">
+        <div>
+          <h2 class="drawer-title" id="absorbTitle" data-i18n="absorbModalTitle">吸收新网站为独立模板</h2>
+          <div style="font-size:13px;color:var(--ink-soft)" data-i18n="absorbModalSub">粘贴任意你想学习的网站 URL，一键生成给 Agent 的吸收指令，自动沉淀为独立 CSS 模板、1:1 画布与在线示例。</div>
+        </div>
+        <button type="button" class="drawer-close" id="absorbClose" aria-label="Close absorb modal">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="drawer-block">
+        <h3 class="drawer-label" data-i18n="absorbStep1">1. 输入目标网站</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <input id="absorbUrlInput" class="search-input" style="padding:0 14px;border-radius:10px;height:38px" type="url" placeholder="https://example.com" value="https://stripe.dev/" />
+          <input id="absorbSlugInput" class="search-input" style="padding:0 14px;border-radius:10px;height:38px" type="text" placeholder="slug (optional, e.g. stripe-dev)" value="stripe-dev" />
+        </div>
+      </div>
+      <div class="drawer-block">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <h3 class="drawer-label" style="margin:0" data-i18n="absorbStep2">2. 发给 Agent 的「吸收」指令</h3>
+          <button type="button" class="btn btn-primary" id="copyAbsorbPromptBtn" data-i18n="copyPrompt">复制提示词</button>
+        </div>
+        <pre class="code-snippet" id="absorbPromptOut" style="white-space:pre-wrap"></pre>
+      </div>
+      <div class="drawer-block">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <h3 class="drawer-label" style="margin:0" data-i18n="absorbStep3">3. 本地 CLI 流水线（自动产出 4 项资产）</h3>
+          <button type="button" class="btn" id="copyAbsorbCliBtn">Copy CLI</button>
+        </div>
+        <pre class="code-snippet" id="absorbCliOut" style="white-space:pre-wrap"></pre>
+        <ol class="rule-list" style="margin-top:14px">
+          <li><code>skills/fango-taste/templates/presets/&lt;slug&gt;.css</code> — 独立可复用 CSS 模板 + 同步写入 <code>tokens.css</code></li>
+          <li><code>docs/fango-taste/taste/&lt;slug&gt;/index.html</code> — 7 块可交互 1:1 自由缩放画布</li>
+          <li><code>docs/fango-taste/index.html</code> — 自动上新到本在线图谱（带实时 16:10 视觉舞台与原站链接）</li>
+          <li><code>docs/fango-taste/example/podcast.html</code> — 自动加入播客实测页顶部预设栏</li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1734,6 +1781,12 @@ button, input {
         tabGallery: '画廊',
         tabCompare: '并排对比',
         tabCuration: '我的筛选',
+        absorbBtn: '吸收新站',
+        absorbModalTitle: '吸收新网站为独立模板',
+        absorbModalSub: '粘贴任意你想学习的网站 URL，一键生成给 Agent 的吸收指令，自动沉淀为独立 CSS 模板、1:1 画布与在线示例。',
+        absorbStep1: '1. 输入目标网站',
+        absorbStep2: '2. 发给 Agent 的「吸收」指令',
+        absorbStep3: '3. 本地 CLI 流水线（自动产出 4 项资产）',
         podcastDemo: '播客实测页',
         heroTitle: '十个真实站点的审美标本与可复用系统',
         heroLead: '每个站点都在真实 Chromium 中实测色板、字阶、技术栈与签名交互。直接预览视觉呈现、跳转原站、打开 1:1 自由缩放画布，或一键复制 CSS Token 与 Agent 提示词复用至下一个项目。',
@@ -1782,13 +1835,20 @@ button, input {
           'owner-pick': '主理人点名',
           'video-case': '视频案例',
           'comment-bonus': '评论区推荐',
-          benchmark: '审美标杆'
+          benchmark: '审美标杆',
+          absorbed: '吸收沉淀'
         }
       },
       en: {
         tabGallery: 'Gallery',
         tabCompare: 'Compare',
         tabCuration: 'My Curation',
+        absorbBtn: 'Absorb Site',
+        absorbModalTitle: 'Absorb a Website into a Standalone Template',
+        absorbModalSub: 'Paste any inspiring URL to copy the $fango-taste absorb prompt—automatically creating a standalone CSS preset, 1:1 canvas, Atlas card, and live podcast preset.',
+        absorbStep1: '1. Target Website',
+        absorbStep2: '2. Copy Agent Absorb Prompt',
+        absorbStep3: '3. Local CLI Pipeline (Outputs 4 Artifacts)',
         podcastDemo: 'Podcast Demo',
         heroTitle: 'Ten Measured Aesthetic Systems, Ready to Reuse',
         heroLead: 'Every site was measured in live Chromium for palette shares, type scale, verified tech stack, and signature micro-interactions. Preview visually, jump to the original URL, open full pan/zoom canvases, or copy tokens and prompts straight into your next build.',
@@ -1837,7 +1897,8 @@ button, input {
           'owner-pick': 'Owner Pick',
           'video-case': 'Video Cases',
           'comment-bonus': 'Comment Bonus',
-          benchmark: 'Benchmarks'
+          benchmark: 'Benchmarks',
+          absorbed: 'Absorbed'
         }
       }
     };
@@ -2034,8 +2095,27 @@ button, input {
             '<div class="m-title">A calmer computer for deep thought.</div>' +
             '<div class="m-paper"><span>DC-1 · Paper Display</span><span class="m-amber">Preorder</span></div>' +
           '</div>';
-        default:
-          return '<div class="mini"></div>';
+        default: {
+          if (site.miniStageHtml) return site.miniStageHtml;
+          const tk = site.tokens || {};
+          const g = tk['--taste-ground'] || (site.palette[0] && site.palette[0].hex) || '#141416';
+          const sf = tk['--taste-surface'] || (site.palette[1] && site.palette[1].hex) || '#1f1f24';
+          const ink = tk['--taste-ink'] || '#f4f4f0';
+          const inkSurface = tk['--taste-ink-on-surface'] || ink;
+          const acc = tk['--taste-accent'] || (site.palette[site.palette.length - 1] && site.palette[site.palette.length - 1].hex) || '#fc4109';
+          const accInk = tk['--taste-accent-ink'] || '#111112';
+          const disp = tk['--taste-display'] || tk['--taste-sans'] || 'system-ui, sans-serif';
+          const mono = tk['--taste-mono'] || 'JetBrains Mono, monospace';
+          const rad = tk['--taste-radius'] || '10px';
+          const line = tk['--taste-line'] || 'rgba(127,127,127,0.22)';
+          return '<div class="mini" style="background:' + g + ';color:' + ink + ';padding:44px 18px 16px;display:flex;flex-direction:column;justify-content:space-between">' +
+            '<div style="font-family:' + disp + ';font-size:clamp(26px,3.4vw,38px);line-height:0.98;letter-spacing:-0.03em;font-weight:700">' + site.name + '</div>' +
+            '<div style="background:' + sf + ';color:' + inkSurface + ';border:1px solid ' + line + ';border-radius:' + rad + ';padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+              '<span style="font-family:' + mono + ';font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + site.archetype + '</span>' +
+              '<span style="background:' + acc + ';color:' + accInk + ';padding:4px 10px;border-radius:' + rad + ';font-size:10.5px;font-weight:700;flex-shrink:0">Template</span>' +
+            '</div>' +
+          '</div>';
+        }
       }
     }
 
@@ -2071,7 +2151,7 @@ button, input {
 
       const provWrap = document.getElementById('provFilters');
       provWrap.innerHTML = '';
-      Object.entries(I18N[state.lang].provs).forEach(([key, label]) => {
+      const hasAbsorbed = SITES.some((s) => s.provenance && s.provenance.category === 'absorbed'); Object.entries(I18N[state.lang].provs).filter(([key]) => key !== 'absorbed' || hasAbsorbed).forEach(([key, label]) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'chip';
@@ -2350,7 +2430,7 @@ button, input {
           '</table>' +
         '</div>' +
         '<div class="drawer-block">' +
-          '<h3 class="drawer-label">Reusable :root Tokens</h3>' +
+          '<h3 class="drawer-label">Standalone Template · templates/presets/' + site.slug + '.css</h3>' +
           '<pre class="code-snippet">' + buildCssBlock(site) + '</pre>' +
         '</div>';
 
@@ -2440,8 +2520,67 @@ button, input {
     document.getElementById('drawerBackdrop').addEventListener('click', (e) => {
       if (e.target.id === 'drawerBackdrop') closeDrawer();
     });
+
+    function slugifyUrl(raw) {
+      try {
+        const u = new URL(raw.trim());
+        return u.hostname.replace(/^www\./, '').replace(/\.[a-z]{2,}$/i, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'custom-site';
+      } catch {
+        return 'custom-site';
+      }
+    }
+
+    function updateAbsorbSnippets() {
+      const url = (document.getElementById('absorbUrlInput').value || 'https://example.com').trim();
+      const slug = (document.getElementById('absorbSlugInput').value || slugifyUrl(url)).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+      const promptZh = '用 $fango-taste 吸收 ' + url + '（slug: ' + slug + '）。\n' +
+        '1. 用 skills/fango-taste/scripts/absorb-taste.mjs probe 实测它的真实色板、字体、字阶、技术栈和签名交互（不保存原站截图与商业字体）；\n' +
+        '2. 提炼 5 条可执行审美规则与开源 Google Fonts 替换方案，沉淀为独立模板 templates/presets/' + slug + '.css；\n' +
+        '3. 运行 absorb-taste.mjs add 自动生成 1:1 画布、同步上新到在线图谱与播客实测页，并跑通 validate-taste.mjs。';
+      const promptEn = 'Use $fango-taste to absorb ' + url + ' (slug: ' + slug + ').\n' +
+        '1. Probe live palette, fonts, type scale, tech stack, and signature interaction with skills/fango-taste/scripts/absorb-taste.mjs probe (no scraped screenshots or proprietary fonts).\n' +
+        '2. Distill 5 executable rules and open-license Google Font swaps into a standalone preset at templates/presets/' + slug + '.css.\n' +
+        '3. Run absorb-taste.mjs add to generate the 1:1 canvas, update the online Taste Atlas & live Podcast Demo, and pass validate-taste.mjs.';
+      document.getElementById('absorbPromptOut').textContent = state.lang === 'zh' ? promptZh : promptEn;
+      document.getElementById('absorbCliOut').textContent =
+        'node skills/fango-taste/scripts/absorb-taste.mjs probe "' + url + '" --slug ' + slug + ' --out /tmp/' + slug + '.json\n' +
+        '# Review & curate /tmp/' + slug + '.json, then absorb into skill + website:\n' +
+        'node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/' + slug + '.json\n' +
+        'node skills/fango-taste/scripts/validate-taste.mjs';
+    }
+
+    function openAbsorbModal() {
+      updateAbsorbSnippets();
+      const b = document.getElementById('absorbBackdrop');
+      b.classList.add('open');
+      b.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAbsorbModal() {
+      const b = document.getElementById('absorbBackdrop');
+      b.classList.remove('open');
+      b.setAttribute('aria-hidden', 'true');
+    }
+
+    document.getElementById('absorbOpenBtn').addEventListener('click', openAbsorbModal);
+    document.getElementById('absorbClose').addEventListener('click', closeAbsorbModal);
+    document.getElementById('absorbBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'absorbBackdrop') closeAbsorbModal();
+    });
+    document.getElementById('absorbUrlInput').addEventListener('input', (e) => {
+      document.getElementById('absorbSlugInput').value = slugifyUrl(e.target.value);
+      updateAbsorbSnippets();
+    });
+    document.getElementById('absorbSlugInput').addEventListener('input', updateAbsorbSnippets);
+    document.getElementById('copyAbsorbPromptBtn').addEventListener('click', () => {
+      copyText(document.getElementById('absorbPromptOut').textContent, state.lang === 'zh' ? '已复制吸收指令' : 'Copied Absorb Prompt');
+    });
+    document.getElementById('copyAbsorbCliBtn').addEventListener('click', () => {
+      copyText(document.getElementById('absorbCliOut').textContent, 'Copied CLI Pipeline');
+    });
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeDrawer();
+      if (e.key === 'Escape') { closeDrawer(); closeAbsorbModal(); }
     });
 
     // Init

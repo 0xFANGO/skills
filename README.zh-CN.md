@@ -77,7 +77,7 @@ npx skills update
 
 [打开在线审美图谱 Fango Taste Atlas](https://0xfango.github.io/skills/) · [体验播客单集实测页](https://0xfango.github.io/skills/example/podcast.html)
 
-`fango-taste` 基于真实 Chromium 实测了 10 个不同风格的高审美网站（含 HUMAN.md、Trevor Noah、LAX SPACE、ITom、Felix Rieseberg、Lando Norris、Charles Leclerc、Rauno Freiberg、Linear、Daylight Computer），沉淀出可直接复用的 CSS Token（`templates/tokens.css`）、无障碍基础组件（`templates/components.css`）、签名微交互拆解，以及支持直接预览视觉效果、跳转原站、并排对比与筛选导出的在线图谱。
+`fango-taste` 基于真实 Chromium 实测了 10 个不同风格的高审美网站（含 HUMAN.md、Trevor Noah、LAX SPACE、ITom、Felix Rieseberg、Lando Norris、Charles Leclerc、Rauno Freiberg、Linear、Daylight Computer），沉淀出可直接复用的 CSS Token（`templates/tokens.css`）、无障碍基础组件（`templates/components.css`）、签名微交互拆解，支持直接预览视觉效果、跳转原站与并排对比的在线图谱，还内置「吸收」指令（`$fango-taste 吸收 <url>`），看到好网站可一键沉淀为独立模板（`templates/presets/<slug>.css`）并同步上新到在线图谱与实测示例页。
 
 - 完整使用说明、10 站速查表与 Agent 复用提示词：**[`docs/fango-taste.zh-CN.md`](docs/fango-taste.zh-CN.md)**（[English](docs/fango-taste.md)）
 

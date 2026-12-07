@@ -1,0 +1,33 @@
+/*
+ * fango-taste Standalone Preset · ITom (itom)
+ * Source: https://itomdev.com/
+ * Archetype: Hand-Drawn Paper Diorama
+ * Feels: monochrome graphite sketch world on #fafafa paper where colorful vinyl stickers and counter-rotating dashed rings act as the only interactive color signals
+ * Fonts: https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Inter:wght@400;600;700&display=swap
+ * Rules:
+ *   - Hold 86%+ of the viewport in monochrome paper #fafafa and graphite ink #0a0a0a so color stickers read as interactive hotspots
+ *   - Pair Cabin Sketch 700 headings with crisp Inter 400/700 16px body copy so instructions stay effortlessly legible
+ *   - Use concentric counter-rotating dashed rings (10s clockwise, 4s counter-clockwise) for loading and focus targets
+ *   - Frame status prompts in jagged torn-paper banners with a crisp 1px graphite outline and toggleable [ON/OFF] audio cue
+ * Avoid: applying sketch fonts to dense paragraphs, saturating the background paper, shipping WebGL scenes without a readable HTML fallback
+ */
+:root,
+[data-taste="itom"] {
+  --taste-ground: #fafafa;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f0f0ee;
+  --taste-ink: #0a0a0a;
+  --taste-ink-soft: #525252;
+  --taste-accent: #2563eb;
+  --taste-accent-ink: #fafafa;
+  --taste-accent-2: #facc15;
+  --taste-line: rgba(10, 10, 10, 0.24);
+  --taste-display: 'Cabin Sketch', cursive, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 4px;
+  --taste-btn-radius: 4px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 200ms;
+  --taste-shadow: 2px 3px 0 rgba(10, 10, 10, 0.16);
+}

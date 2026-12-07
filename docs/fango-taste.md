@@ -56,6 +56,30 @@ Toggle **Inspect Tokens & Rules** in the top bar to see which reusable layer pow
 5. **Newsletter Dispatch CTA (`.ft-btn-primary.ft-chamfer`)** — Charles Leclerc's 45° top-right chamfered `clip-path` action.
 6. **Live Theme Switching** — Changing `data-taste="<slug>"` on `<html>` swaps all colors, typography, radii, and easing curves across the entire page without touching markup.
 
+## Absorb Any New Website into a Standalone Template
+
+Spot a website with standout taste? Tell your agent to **absorb** it:
+
+```text
+Use $fango-taste to absorb https://example.com (slug: example-site).
+```
+
+Or run the bundled CLI directly:
+
+```sh
+node skills/fango-taste/scripts/absorb-taste.mjs probe "https://example.com" --slug example-site --out /tmp/example-site.json
+# Review & refine /tmp/example-site.json, then absorb:
+node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/example-site.json
+node skills/fango-taste/scripts/validate-taste.mjs
+```
+
+Each absorbed site automatically generates:
+- A standalone template at `skills/fango-taste/templates/presets/<slug>.css` (plus a synced `[data-taste]` block in `templates/tokens.css`)
+- A 7-specimen 1:1 pan/zoom canvas at `docs/fango-taste/taste/<slug>/index.html`
+- A live interactive card on the online **Fango Taste Atlas** and a live preset in the **Podcast Demo**
+
+You can also click **+ Absorb Site** in the top bar of the online Taste Atlas to generate a copy-ready command for any URL.
+
 ## Preview Locally
 
 ```sh

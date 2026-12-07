@@ -1,0 +1,34 @@
+/*
+ * fango-taste Standalone Preset · Rauno Freiberg (rauno)
+ * Source: https://rauno.me/
+ * Archetype: Swiss Kinetic Gallery
+ * Feels: quiet #ededed museum mat holding crisp white exhibition frames, one pure electric-yellow circle, cobalt crosshair calibration, and a tactile top tick-ruler scrubber
+ * Fonts: https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap
+ * Rules:
+ *   - Float pure #ffffff exhibition frames on #ededed gallery mat with 14px #6f6f6f top-left captions outside the frame
+ *   - Stagger 50-85px weight-400 neo-grotesque lines intentionally across a single flat primary shape (#ffff02 or Display-P3 orange)
+ *   - Use a single 1px #8f8f8f tick-ruler scrubber (active slide widens to a 24px rectangle) instead of dots or bulky nav bars
+ *   - Anchor geometric compositions with a tiny 12px cobalt #056ff7 + crosshair at optical center
+ *   - Keep hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount
+ * Avoid: drop shadows under gallery frames, bold 700+ weights on display copy, multi-color gradients, noisy chrome around the artwork
+ */
+:root,
+[data-taste="rauno"] {
+  --taste-ground: #ededed;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #e3e3e3;
+  --taste-ink: #171717;
+  --taste-ink-soft: #6f6f6f;
+  --taste-accent: #ffff02;
+  --taste-accent-ink: #171717;
+  --taste-accent-2: #056ff7;
+  --taste-line: rgba(23, 23, 23, 0.14);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 12px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}

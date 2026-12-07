@@ -20,6 +20,9 @@ const requiredSkillFiles = [
   'references/taste-rules.md',
   'references/interactions.md',
   'references/tokens-and-components.md',
+  'references/absorb-workflow.md',
+  'scripts/absorb-taste.mjs',
+  'scripts/render-site-artifacts.mjs',
   'templates/tokens.css',
   'templates/components.css',
   'templates/podcast-example.html'
@@ -66,6 +69,8 @@ if (fs.existsSync(sitesJsonPath)) {
     seenUrls.add(s.url);
 
     assert(tokensCss.includes(`[data-taste="${s.slug}"]`), `templates/tokens.css missing [data-taste="${s.slug}"]`);
+    const standalonePreset = path.join(skillRoot, 'templates/presets', `${s.slug}.css`);
+    assert(fs.existsSync(standalonePreset), `Missing standalone preset template: templates/presets/${s.slug}.css`);
 
     const paletteSum = (s.palette || []).reduce((acc, p) => acc + Number(p.share || 0), 0);
     assert(paletteSum === 100, `Palette shares for ${s.slug} sum to ${paletteSum}, expected 100`);

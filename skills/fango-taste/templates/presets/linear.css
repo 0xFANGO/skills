@@ -1,0 +1,34 @@
+/*
+ * fango-taste Standalone Preset · Linear (linear)
+ * Source: https://linear.app/
+ * Archetype: Obsidian Precision Instrument
+ * Feels: near-black #08090a obsidian void, #0f1011 stepped panels bound by 8% white hairlines, weight-510 tight headings, and micro-motion you barely notice
+ * Fonts: https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap
+ * Rules:
+ *   - Layer #08090a ground, #0f1011 panels and 2-5% white hovers bound by 1px rgba(255,255,255,0.08) hairlines
+ *   - Set headings in Inter 500-510 at 48px/1.00 (-0.022em) and body at 15px/1.60 (-0.011em) using #f7f8f8 → #d0d6e0 → #8a8f98
+ *   - Keep UI controls crisp: 8px radius on action buttons, 12px on panels, 9999px only on status pills and top CTA
+ *   - Confine saturated hues (#27a644 green, #f34e52 red, #5e6ad2 indigo) to 7-10% tinted status badges and 6px status dots
+ *   - Limit hover feedback to 120-160ms ease-out color/border shifts; nothing moves more than 2px
+ * Avoid: pure #ffffff walls of text, heavy drop shadows on dark panels, font weights above 600, rainbow decorative gradients
+ */
+:root,
+[data-taste="linear"] {
+  --taste-ground: #08090a;
+  --taste-surface: #0f1011;
+  --taste-surface-alt: #16171a;
+  --taste-ink: #f7f8f8;
+  --taste-ink-soft: #8a8f98;
+  --taste-accent: #f7f8f8;
+  --taste-accent-ink: #08090a;
+  --taste-accent-2: #5e6ad2;
+  --taste-line: rgba(255, 255, 255, 0.08);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 9999px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
+}

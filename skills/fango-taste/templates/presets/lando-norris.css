@@ -1,0 +1,34 @@
+/*
+ * fango-taste Standalone Preset · Lando Norris (lando-norris)
+ * Source: https://landonorris.com/
+ * Archetype: Tactical Acid-Lime Telemetry
+ * Feels: dual-polarity world flipping between topographic alabaster daylight and tactical dark olive, electrified by a single #d2ff00 acid-lime signal and compressed motorsport display type
+ * Fonts: https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;600;700;800&display=swap
+ * Rules:
+ *   - Pair tactical olive #282c20 and obsidian #111112 against warm alabaster #f4f4ed, bridged by a single #d2ff00 acid-lime accent
+ *   - Compress uppercase display statements to 0.83-0.89 line-height and -0.025em tracking for poster-like velocity
+ *   - Contrast massive 60-110px headlines with 9-12px uppercase telemetry badges (NEXT RACE, SEASON 2025)
+ *   - Use crisp 7-10px corners on action blocks and 1px #d2ff00 wireframe borders on dark olive panels
+ *   - Reserve full-bleed #d2ff00 strictly for brief brand accents and primary CTA buttons, never long-form reading backgrounds
+ * Avoid: mixing multiple neon colors, putting light grey text on #d2ff00 (always use #111112 ink on lime), soft pastel gradients
+ */
+:root,
+[data-taste="lando-norris"] {
+  --taste-ground: #282c20;
+  --taste-surface: #111112;
+  --taste-surface-alt: #333829;
+  --taste-ink: #f4f4ed;
+  --taste-ink-soft: #b4b8a5;
+  --taste-accent: #d2ff00;
+  --taste-accent-ink: #111112;
+  --taste-accent-2: #f4f4ed;
+  --taste-line: rgba(210, 255, 0, 0.36);
+  --taste-display: 'Anton', Impact, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 8px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 240ms;
+  --taste-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}

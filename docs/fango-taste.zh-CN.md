@@ -63,6 +63,31 @@ npx skills add 0xFANGO/skills --skill fango-taste
 - **订阅按钮（`.ft-btn-primary.ft-chamfer`）**：复用 Charles Leclerc 的右上角 45° 切角按钮。
 - **零改动换肤**：只改 `<html data-taste="...">` 一个属性，整页 11 套审美体系即时切换。
 
+## 吸收新网站为独立模板（Absorb 指令）
+
+以后在网上刷到喜欢的站点，直接发给 Agent 一句话即可沉淀进 `fango-taste`：
+
+```text
+用 $fango-taste 吸收 https://example.com（slug: example-site）。
+```
+
+也可以直接运行内置 CLI：
+
+```sh
+node skills/fango-taste/scripts/absorb-taste.mjs probe "https://example.com" --slug example-site --out /tmp/example-site.json
+# 核对并微调 /tmp/example-site.json 后执行吸收：
+node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/example-site.json
+node skills/fango-taste/scripts/validate-taste.mjs
+```
+
+执行完成后会自动生成 4 项资产：
+- 独立可复用 CSS 模板 `skills/fango-taste/templates/presets/<slug>.css`，同时同步到 `templates/tokens.css`
+- 7 块可交互标本的 1:1 自由缩放画布 `docs/fango-taste/taste/<slug>/index.html`
+- 在线图谱 **Fango Taste Atlas** 上的新卡片（带实时 16:10 预览与原站链接）
+- 播客实测页顶部可直接切换的新预设
+
+在在线图谱右上角点击 **+ 吸收新站**，也能粘贴任意网址直接复制对应指令。
+
 ## 本地预览
 
 ```sh

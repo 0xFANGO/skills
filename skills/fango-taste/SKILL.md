@@ -51,6 +51,18 @@ When combining elements across presets:
 - **Safe to mix**: borrow a structural interaction (e.g., `rauno` tick-ruler or `human-md` sticky `##` chapter nav) into another preset's palette and typography.
 - **Avoid mixing**: never combine `itom` sketch display fonts with `linear` dense dark dashboards, or place `trevor-noah` `60px` pills inside `lax-space` `0px` concrete grids.
 
+## Absorb a New Website (吸收新站点)
+
+When the user shares a URL and asks to **absorb** it (e.g., `用 $fango-taste 吸收 https://...`, `absorb <url>`, or `把它沉淀成独立模板`):
+
+1. **Probe the live URL** (no scraped screenshots or proprietary fonts):
+   `node skills/fango-taste/scripts/absorb-taste.mjs probe "<url>" --slug <slug> --out /tmp/<slug>.json`
+2. **Curate the measured spec** following [`references/absorb-workflow.md`](references/absorb-workflow.md): verify palette shares sum to `100`, swap any proprietary font to an open-license Google Font, distill 4–5 concrete rules, and dissect one signature interaction.
+3. **Absorb into skill + website in one command**:
+   `node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/<slug>.json`
+   This automatically creates a standalone template at `templates/presets/<slug>.css`, updates `templates/tokens.css`, generates a 7-specimen 1:1 canvas at `docs/fango-taste/taste/<slug>/index.html`, and republishes the online Taste Atlas and live Podcast Demo.
+4. **Validate**: run `node skills/fango-taste/scripts/validate-taste.mjs` and inspect the rendered Atlas card and live demo in a browser.
+
 ## Quick Verification Before Finishing
 
 Check your generated page in a real browser (desktop `1440px` and mobile `390px`) for:
@@ -66,6 +78,9 @@ Check your generated page in a real browser (desktop `1440px` and mobile `390px`
 | [`references/taste-rules.md`](references/taste-rules.md) | Deduplicated cross-site rules, Keep/Weaken/Drop decisions, provenance list, and verified tech stack matrix |
 | [`references/interactions.md`](references/interactions.md) | Dissected signature interactions with triggers, measured timings, mobile/reduced-motion notes, and minimal CSS/JS recipes |
 | [`references/tokens-and-components.md`](references/tokens-and-components.md) | Token reference, component classes, and common failure modes |
-| [`templates/tokens.css`](templates/tokens.css) | Copy-ready CSS custom property themes for all 10 presets + `fango-default` |
+| [`references/absorb-workflow.md`](references/absorb-workflow.md) | Step-by-step workflow to absorb any new website URL into a standalone preset template, canvas, and online Atlas card |
+| [`scripts/absorb-taste.mjs`](scripts/absorb-taste.mjs) | CLI (`probe`, `add`, `sync`, `list`) that turns a measured URL into a standalone preset + live website showcase |
+| [`templates/presets/`](templates/presets/) | Standalone single-site CSS templates (`<slug>.css`) for every curated and absorbed site |
+| [`templates/tokens.css`](templates/tokens.css) | Copy-ready combined CSS custom property themes for all presets + `fango-default` |
 | [`templates/components.css`](templates/components.css) | Token-driven accessible UI primitives and signature interaction CSS |
 | [`templates/podcast-example.html`](templates/podcast-example.html) | Standalone original podcast episode page demonstrating live preset switching and X-Ray token/rule annotations |

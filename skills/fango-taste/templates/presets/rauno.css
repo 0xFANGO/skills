@@ -4,13 +4,14 @@
  * Archetype: Swiss Kinetic Gallery
  * Feels: quiet #ededed museum mat holding crisp white exhibition frames, one pure electric-yellow circle, cobalt crosshair calibration, and a tactile top tick-ruler scrubber
  * Fonts: https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap
+ * Motion: Framer Motion Springs (damping: 30, stiffness: 400) + Web Audio
  * Rules:
  *   - Float pure #ffffff exhibition frames on #ededed gallery mat with 14px #6f6f6f top-left captions outside the frame
  *   - Stagger 50-85px weight-400 neo-grotesque lines intentionally across a single flat primary shape (#ffff02 or Display-P3 orange)
  *   - Use a single 1px #8f8f8f tick-ruler scrubber (active slide widens to a 24px rectangle) instead of dots or bulky nav bars
  *   - Anchor geometric compositions with a tiny 12px cobalt #056ff7 + crosshair at optical center
- *   - Keep hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount
- * Avoid: drop shadows under gallery frames, bold 700+ weights on display copy, multi-color gradients, noisy chrome around the artwork
+ *   - Hold hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount
+ * Avoid: cast shadows under gallery frames, bold 700+ weights on display copy, multi-color gradients, noisy chrome around the artwork
  */
 :root,
 [data-taste="rauno"] {

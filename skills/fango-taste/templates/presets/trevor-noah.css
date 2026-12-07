@@ -4,11 +4,12 @@
  * Archetype: Cutout Editorial Stage
  * Feels: midnight navy theatre ground with full-bleed coral-pink display type, torn-paper sticker cutouts, and pill buttons with peeling-corner media thumbnails
  * Fonts: https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Grotesk:wght@500;700&display=swap
+ * Motion: GSAP 3.14.2 + ScrollTrigger + SplitText + Three.js
  * Rules:
  *   - Stage midnight navy #1d2440 above matte charcoal #2b2b2b with warm bone ink #f9fcf4, never cold grey
  *   - Set hero wordmark edge-to-edge in bold coral-pink #ff9bb4 at 0.95 line-height, letting foreground cutouts overlap it
  *   - Frame editorial copy at 19px/1.40 with italic 23px/1.60 attributions and coral #ff9bb4 emphasis spans
- *   - Keep primary buttons high-contrast #f9fcf4 pills (radius 60px) paired with a circular = menu button
+ *   - Style primary buttons as high-contrast #f9fcf4 pills (radius 60px) paired with a circular = menu button
  *   - Float tactile cutouts and peeling-corner cards with drop-shadow(0 8px 12px rgba(0,0,0,0.35))
  * Avoid: flat rectangular banners without depth overlap, harsh neon magenta instead of warm #ff9bb4 coral, boxy 4px buttons
  */

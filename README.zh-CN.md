@@ -75,12 +75,12 @@ npx skills update
 
 ### 认识 `fango-taste`
 
-[打开在线审美图谱 Fango Taste Atlas](https://0xfango.github.io/skills/) · [体验播客单集实测页](https://0xfango.github.io/skills/example/podcast.html)
+[打开在线画廊 Fango Taste Atlas](https://0xfango.github.io/skills/) · [打开在线 Demo](https://0xfango.github.io/skills/example/podcast.html)
 
-`fango-taste` 基于真实 Chromium 实测了 10 个不同风格的高审美网站（含 HUMAN.md、Trevor Noah、LAX SPACE、ITom、Felix Rieseberg、Lando Norris、Charles Leclerc、Rauno Freiberg、Linear、Daylight Computer），沉淀出可直接复用的 CSS Token（`templates/tokens.css`）、无障碍基础组件（`templates/components.css`）、签名微交互拆解，支持直接预览视觉效果、跳转原站与并排对比的在线图谱，还内置「吸收」指令（`$fango-taste 吸收 <url>`），看到好网站可一键沉淀为独立模板（`templates/presets/<slug>.css`）并同步上新到在线图谱与实测示例页。
+`fango-taste` 基于真实 Chromium 实测与 **REA** 运行时逆向拆解，沉淀了 10 个高审美站点（HUMAN.md、Trevor Noah、LAX SPACE、ITom、Felix Rieseberg、Lando Norris、Charles Leclerc、Rauno Freiberg、Linear、Daylight Computer）的独立 CSS 预设（`templates/presets/<slug>.css`、`templates/tokens.css`）、无障碍组件（`templates/components.css`）、动效与视觉分层复刻配方，并提供在线视觉画廊、1:1 缩放画布与内置「吸收」命令（`$fango-taste 吸收 <url>`）。
 
-- 完整使用说明、10 站速查表与 Agent 复用提示词：**[`docs/fango-taste.zh-CN.md`](docs/fango-taste.zh-CN.md)**（[English](docs/fango-taste.md)）
-
+- 上游工具依赖：[morluto/rea](https://github.com/morluto/rea)（`rea-agents` / `reverse-engineer-anything`，MIT，负责脚本与资源深挖）与 [ibelick/skills](https://github.com/ibelick/skills)（`extract-taste`，MIT，提供 1:1 自由缩放画布格式）。
+- 完整指南、10 站 REA 工艺表与上游工具安装说明：**[`docs/fango-taste.zh-CN.md`](docs/fango-taste.zh-CN.md)**（[English](docs/fango-taste.md)）
 ---
 
 ## 商业合作与定制

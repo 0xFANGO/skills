@@ -4,13 +4,14 @@
  * Archetype: Architectural Raw Concrete
  * Feels: raw #cbcbcb matte concrete studio floor, 1px pure-black structural rules, ultra-light oversized index numerals, and a full-width DESIGN—CODE horizon bar
  * Fonts: https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;400;500;600&family=Space+Mono:wght@400;700&display=swap
+ * Motion: Three.js (R3F) + rAF Camera Damping + CSS 200ms
  * Rules:
  *   - Set the entire studio on matte concrete #cbcbcb with pure #000000 ink and 50% black secondary copy
  *   - Use razor-sharp 0px corners on buttons and panels (only embedded video frames carry 8px radius) with 1px #000 rules
  *   - Pair ultra-light display numerals (weight 200, -0.06em tracking) with 10px tracked 0.10em // role tags
  *   - Anchor viewport edges with micro-telemetry (Points, FPS, [Tab], [Space]) and a thick 6px DESIGN—CODE bar
- *   - Keep UI hover transitions crisp at 200ms ease-in-out and spatial transforms at 500ms ease-in-out
- * Avoid: rounded pill buttons, colored gradients, soft drop shadows on UI chrome, heavy bold body copy
+ *   - Hold UI hover transitions crisp at 200ms ease-in-out and spatial transforms at 500ms ease-in-out
+ * Avoid: rounded pill buttons, colored gradients, soft cast shadows on UI chrome, heavy bold body copy
  */
 :root,
 [data-taste="lax-space"] {

@@ -1,4 +1,4 @@
 interface:
   display_name: "Fango Taste"
-  short_description: "Apply measured frontend aesthetic presets, CSS tokens, signature interactions, and taste rules extracted from curated live websites"
-  default_prompt: "Use $fango-taste to pick the right visual preset for this page, copy its :root tokens and component patterns, and build a complete responsive UI with reduced-motion and focus safeguards."
+  short_description: "Apply measured frontend aesthetic presets, CSS tokens, and REA-verified motion and visual-layer craft extracted from 10 live websites"
+  default_prompt: "Use $fango-taste to select one preset, load its CSS tokens and open fonts, apply its REA-verified motion/layer craft with original assets only, and verify 1440px and 390px layout, focus, and reduced-motion behavior."

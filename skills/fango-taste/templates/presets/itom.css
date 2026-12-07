@@ -4,6 +4,7 @@
  * Archetype: Hand-Drawn Paper Diorama
  * Feels: monochrome graphite sketch world on #fafafa paper where colorful vinyl stickers and counter-rotating dashed rings act as the only interactive color signals
  * Fonts: https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Inter:wght@400;600;700&display=swap
+ * Motion: Three.js ShaderMaterial + GSAP + Web Audio Foley
  * Rules:
  *   - Hold 86%+ of the viewport in monochrome paper #fafafa and graphite ink #0a0a0a so color stickers read as interactive hotspots
  *   - Pair Cabin Sketch 700 headings with crisp Inter 400/700 16px body copy so instructions stay effortlessly legible

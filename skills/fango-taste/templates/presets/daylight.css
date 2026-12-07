@@ -4,6 +4,7 @@
  * Archetype: Warm Daylight Editorial Hardware
  * Feels: rounded inset viewport framing organic moss-dark surfaces, warm paper #e8ded8, bookish tight-tracked serif headlines, and glowing #ff9d00 sunlight amber controls
  * Fonts: https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap
+ * Motion: GSAP + ScrollTrigger + Canvas 2D WebP Frame Scrubber
  * Rules:
  *   - Set dark surfaces in moss #18190f / #272819 with cream #faf5f2 and paper #e8ded8, never cold blue-grey
  *   - Set editorial headlines in high-contrast serif at 60-65px/0.97 with tight -0.04em tracking for poetic calm

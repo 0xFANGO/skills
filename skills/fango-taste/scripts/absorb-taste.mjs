@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 /**
- * fango-taste Absorb CLI ("吸收" 引擎)
+ * fango-taste Absorb CLI
  *
  * Turn any public HTTPS website URL into a standalone reusable template inside
  * fango-taste AND publish it automatically to the online Fango Taste Atlas,
- * its own 1:1 pan/zoom canvas, and the live Podcast Demo.
+ * its own 1:1 pan/zoom canvas, and the live Demo.
  *
  * Commands:
  *   node skills/fango-taste/scripts/absorb-taste.mjs list
  *   node skills/fango-taste/scripts/absorb-taste.mjs sync
- *   node skills/fango-taste/scripts/absorb-taste.mjs probe <https://url> [--slug <slug>] [--out <file>]
+ *   node skills/fango-taste/scripts/absorb-taste.mjs probe <https://url> [--rea] [--slug <slug>] [--out <file>]
  *   node skills/fango-taste/scripts/absorb-taste.mjs add <spec.json> [--update] [--force-canvas]
  */
+import { execFileSync, spawn } from 'node:child_process';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +63,7 @@ function isPrivateIp(ip) {
   return true;
 }
 
-async function assertPublicHttpsUrl(rawUrl) {
+async function resolvePublicHttpsUrl(rawUrl) {
   let u;
   try {
     u = new URL(rawUrl);
@@ -74,13 +78,18 @@ async function assertPublicHttpsUrl(rawUrl) {
   }
   if (net.isIP(host)) {
     if (isPrivateIp(host)) throw new Error(`Private IP blocked: ${host}`);
-  } else {
-    const records = await dns.lookup(host, { all: true });
-    if (!records.length || records.some((r) => isPrivateIp(r.address))) {
-      throw new Error(`Hostname resolved to a private or non-routable IP: ${host}`);
-    }
+    return { url: u, address: host, family: net.isIP(host) };
   }
-  return u;
+  const records = await dns.lookup(host, { all: true });
+  if (!records.length || records.some((r) => isPrivateIp(r.address))) {
+    throw new Error(`Hostname resolved to a private or non-routable IP: ${host}`);
+  }
+  return { url: u, address: records[0].address, family: records[0].family };
+}
+
+async function assertPublicHttpsUrl(rawUrl) {
+  const { url } = await resolvePublicHttpsUrl(rawUrl);
+  return url;
 }
 
 function canonicalPublicUrl(u) {
@@ -147,6 +156,275 @@ function detectChromeBinary() {
   return candidates.find((p) => fs.existsSync(p));
 }
 
+function hasReaCli() {
+  try {
+    execFileSync('rea', ['--help'], { stdio: 'ignore', timeout: 5000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      srv.close(() => resolve(addr.port));
+    });
+  });
+}
+
+function httpGetJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { timeout: 2500 }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(body));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('HTTP timeout'));
+    });
+  });
+}
+
+async function waitForCdpTarget(port, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const list = await httpGetJson(`http://127.0.0.1:${port}/json/list`);
+      const page = Array.isArray(list) ? list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) : null;
+      if (page) return page;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return null;
+}
+
+class GuardedCdpSession {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 0;
+    this.pending = new Map();
+    this.ready = new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve);
+      this.ws.addEventListener('error', reject);
+    });
+    this.ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method === 'Fetch.requestPaused') {
+        this.handlePausedRequest(msg.params).catch(() => {});
+      }
+    });
+  }
+
+  async handlePausedRequest(params) {
+    const reqUrl = params.request?.url || '';
+    try {
+      if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
+        await this.send('Fetch.continueRequest', { requestId: params.requestId });
+        return;
+      }
+      await assertPublicHttpsUrl(reqUrl);
+      await this.send('Fetch.continueRequest', { requestId: params.requestId });
+    } catch {
+      await this.send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'BlockedByClient' });
+    }
+  }
+
+  async send(method, params = {}) {
+    await this.ready;
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
+}
+
+function stopChildProcess(child) {
+  return new Promise((resolve) => {
+    if (!child || child.exitCode !== null || child.killed) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {}
+      resolve();
+    }, 3000);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
+
+const CRAFT_PATTERNS = [
+  { id: 'GSAP', re: /\bgsap\b|GreenSock/g },
+  { id: 'ScrollTrigger', re: /ScrollTrigger/g },
+  { id: 'SplitText', re: /SplitText/g },
+  { id: 'Lenis', re: /\bLenis\b|lenis-smooth/g },
+  { id: 'Three.js', re: /THREE\.|WebGLRenderer|ShaderMaterial|GLTFLoader/g },
+  { id: 'Matter.js', re: /Matter\.|matter-js/g },
+  { id: 'Framer Motion', re: /framer-motion|useSpring|useScroll/g },
+  { id: 'Rive WASM', re: /rive\.wasm|@rive-app|stateMachines/g },
+  { id: 'Lottie', re: /lottie-web|bodymovin/g },
+  { id: 'View Transitions', re: /startViewTransition/g },
+  { id: 'Canvas 2D', re: /getContext\(["']2d["']\)|drawImage/g },
+  { id: 'Reduced Motion Guard', re: /prefers-reduced-motion/g }
+];
+
+async function probeWithRea(urlObj) {
+  if (!hasReaCli()) {
+    console.warn('REA CLI not found. Install upstream tool first: npm install -g rea-agents (https://github.com/morluto/rea)');
+    return null;
+  }
+  const chromeBin = detectChromeBinary();
+  if (!chromeBin) {
+    console.warn('Chrome/Chromium binary not found for guarded REA CDP inspection.');
+    return null;
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fango-taste-rea-'));
+  let child = null;
+  let cdp = null;
+
+  const reaEvidence = {
+    inspected: false,
+    scriptsExported: 0,
+    engineHits: {},
+    notableAssets: []
+  };
+
+  try {
+    const inspectPath = path.join(tmpDir, 'inspect.json');
+    const scriptsOut = path.join(tmpDir, 'scripts');
+    const userDataDir = path.join(tmpDir, 'chrome-profile');
+    const port = await getFreePort();
+    const endpoint = `http://127.0.0.1:${port}`;
+
+    // Launch Chrome on about:blank first so CDP Fetch guard is active BEFORE any network traffic
+    child = spawn(
+      chromeBin,
+      [
+        '--headless=new',
+        `--remote-debugging-port=${port}`,
+        `--user-data-dir=${userDataDir}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-gpu',
+        '--window-size=1440,900',
+        'about:blank'
+      ],
+      { stdio: 'ignore' }
+    );
+    let spawnErr = null;
+    child.on('error', (err) => {
+      spawnErr = err;
+    });
+
+    const target = await waitForCdpTarget(port, 12000);
+    if (spawnErr) throw spawnErr;
+    if (!target) throw new Error('Timed out waiting for CDP target');
+
+    cdp = new GuardedCdpSession(target.webSocketDebuggerUrl);
+    await cdp.send('Page.enable');
+    await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+    await cdp.send('Page.navigate', { url: urlObj.toString() });
+    await new Promise((r) => setTimeout(r, 4000));
+
+    // Installed REA 6.9.0 CLI contract: positional <endpoint> and <targetId>
+    const targetsRaw = execFileSync('rea', ['list-browser-targets', endpoint, '--format', 'json'], {
+      encoding: 'utf8',
+      timeout: 15000
+    });
+    const targetsJson = JSON.parse(targetsRaw);
+    const targets = targetsJson?.normalized_result?.targets || targetsJson?.targets || [];
+    const pageTarget = targets.find((t) => t.type === 'page' && t.id) || { id: target.id };
+
+    const inspectRaw = execFileSync(
+      'rea',
+      ['inspect-web-page', endpoint, String(pageTarget.id), '--include-script-sources', '--format', 'json'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 45000 }
+    );
+    fs.writeFileSync(inspectPath, inspectRaw);
+    reaEvidence.inspected = true;
+
+    const assetMatches = [
+      ...new Set(
+        [...inspectRaw.matchAll(/https:\/\/[^"'\s\\)]+\.(?:webp|avif|glb|gltf|riv|wasm|mp4|webm|mp3|ogg|svg)(?:\?[^"'\s\\)]*)?/gi)]
+          .map((m) => m[0].split('?')[0])
+      )
+    ].slice(0, 16);
+    reaEvidence.notableAssets = assetMatches;
+
+    // Export retained scripts via REA CLI (outputDirectory must be absent)
+    execFileSync('rea', ['export-web-scripts', inspectPath, scriptsOut, '--format', 'json'], {
+      stdio: 'pipe',
+      timeout: 30000
+    });
+
+    const manifestPath = path.join(scriptsOut, 'manifest.json');
+    if (fs.existsSync(manifestPath)) {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      const scripts = Array.isArray(manifest.scripts) ? manifest.scripts : [];
+      for (const entry of scripts) {
+        if (entry?.content?.state !== 'exported' || !entry.content.relative_path) continue;
+        const underFiles = path.join(scriptsOut, 'files', entry.content.relative_path);
+        const scriptFile = fs.existsSync(underFiles) ? underFiles : path.join(scriptsOut, entry.content.relative_path);
+        if (!fs.existsSync(scriptFile)) continue;
+        reaEvidence.scriptsExported++;
+        const code = fs.readFileSync(scriptFile, 'utf8');
+        for (const pat of CRAFT_PATTERNS) {
+          const count = (code.match(pat.re) || []).length;
+          if (count > 0) {
+            reaEvidence.engineHits[pat.id] = (reaEvidence.engineHits[pat.id] || 0) + count;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('REA inspection skipped:', err.message);
+  } finally {
+    if (cdp) cdp.close();
+    await stopChildProcess(child);
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  }
+
+  return reaEvidence.inspected || reaEvidence.scriptsExported > 0 ? reaEvidence : null;
+}
+
 async function probeWithBrowser(urlObj) {
   const pw = tryLoadPlaywright();
   if (!pw) return null;
@@ -188,9 +466,19 @@ async function probeWithBrowser(urlObj) {
         .map((l) => l.href)
         .filter((h) => h && h.startsWith('https://fonts.googleapis.com/'));
       const signals = [];
-      if (document.querySelector('#__next') || window.__NEXT_DATA__) signals.push({ item: 'Next.js', status: 'confirmed', evidence: 'window.__NEXT_DATA__ or #__next detected in DOM' });
-      if (document.documentElement.classList.contains('lenis')) signals.push({ item: 'Lenis Smooth Scroll', status: 'confirmed', evidence: 'html.lenis class detected in live DOM' });
-      if (document.querySelectorAll('canvas').length > 0) signals.push({ item: 'Canvas / WebGL Layer', status: 'confirmed', evidence: `${document.querySelectorAll('canvas').length} <canvas> element(s) measured in Chromium` });
+      if (document.querySelector('#__next') || window.__NEXT_DATA__) {
+        signals.push({ item: 'Next.js', status: 'confirmed', evidence: 'window.__NEXT_DATA__ or #__next detected in DOM' });
+      }
+      if (document.documentElement.classList.contains('lenis')) {
+        signals.push({ item: 'Lenis Smooth Scroll', status: 'confirmed', evidence: 'html.lenis class detected in live DOM' });
+      }
+      if (document.querySelectorAll('canvas').length > 0) {
+        signals.push({
+          item: 'Canvas / WebGL Layer',
+          status: 'confirmed',
+          evidence: `${document.querySelectorAll('canvas').length} <canvas> element(s) measured in Chromium`
+        });
+      }
       if (document.querySelector('meta[name="generator"][content*="Webflow"]') || document.documentElement.dataset.wfSite) {
         signals.push({ item: 'Webflow', status: 'confirmed', evidence: 'Webflow runtime attributes detected in DOM' });
       }
@@ -217,57 +505,101 @@ async function probeWithBrowser(urlObj) {
   }
 }
 
-async function fetchPublicTextCapped(startUrlObj) {
-  let current = startUrlObj;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const res = await fetch(current.toString(), {
-      headers: { 'user-agent': 'Mozilla/5.0 fango-taste-probe' },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+function pinnedHttpsGet(urlObj, pinnedAddress, pinnedFamily) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        protocol: 'https:',
+        hostname: urlObj.hostname,
+        port: urlObj.port || 443,
+        path: urlObj.pathname + urlObj.search,
+        method: 'GET',
+        servername: urlObj.hostname,
+        headers: { 'user-agent': 'Mozilla/5.0 fango-taste-probe', host: urlObj.host },
+        lookup: (_hostname, opts, cb) => {
+          const callback = typeof opts === 'function' ? opts : cb;
+          if (opts && opts.all) {
+            callback(null, [{ address: pinnedAddress, family: pinnedFamily }]);
+          } else {
+            callback(null, pinnedAddress, pinnedFamily);
+          }
+        },
+        timeout: FETCH_TIMEOUT_MS
+      },
+      (res) => {
+        const chunks = [];
+        let total = 0;
+        res.on('data', (chunk) => {
+          total += chunk.byteLength;
+          if (total > MAX_FETCH_BYTES) {
+            const keep = chunk.subarray(0, Math.max(0, chunk.byteLength - (total - MAX_FETCH_BYTES)));
+            if (keep.byteLength) chunks.push(keep);
+            res.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode || 0,
+            headers: res.headers,
+            html: Buffer.concat(chunks).toString('utf8')
+          });
+        });
+        res.on('close', () => {
+          if (total > MAX_FETCH_BYTES) {
+            resolve({
+              status: res.statusCode || 0,
+              headers: res.headers,
+              html: Buffer.concat(chunks).toString('utf8')
+            });
+          }
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error('HTTP fetch timeout'));
     });
-    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-      const nextUrl = new URL(res.headers.get('location'), current);
-      current = await assertPublicHttpsUrl(nextUrl.toString());
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function fetchPublicTextCapped(startResolved) {
+  let current = startResolved;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await pinnedHttpsGet(current.url, current.address, current.family);
+    if (res.status >= 300 && res.status < 400 && res.headers.location) {
+      const nextUrl = new URL(res.headers.location, current.url);
+      current = await resolvePublicHttpsUrl(nextUrl.toString());
       continue;
     }
-    if (!res.body) return { html: '', headers: res.headers, finalUrl: current };
-    const reader = res.body.getReader();
-    const chunks = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_FETCH_BYTES) {
-        chunks.push(value.subarray(0, Math.max(0, value.byteLength - (total - MAX_FETCH_BYTES))));
-        await reader.cancel();
-        break;
-      }
-      chunks.push(value);
-    }
-    const html = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
-    return { html, headers: res.headers, finalUrl: current };
+    return { html: res.html, headers: res.headers, finalUrl: current.url };
   }
   throw new Error('Too many redirects while probing URL');
 }
 
-async function probeWithFetch(urlObj) {
-  const { html, headers } = await fetchPublicTextCapped(urlObj);
+async function probeWithFetch(resolved) {
+  const { html, headers } = await fetchPublicTextCapped(resolved);
   const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
   const gfMatches = [...html.matchAll(/https:\/\/fonts\.googleapis\.com\/css2\?[^"'<>]+/g)].map((m) => m[0]);
   const hexMatches = [...new Set([...html.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase()))].slice(0, 6);
   const signals = [];
-  if (headers.get('x-vercel-id') || /vercel/i.test(headers.get('server') || '')) {
+  if (headers['x-vercel-id'] || /vercel/i.test(String(headers.server || ''))) {
     signals.push({ item: 'Vercel Hosting', status: 'confirmed', evidence: 'Vercel response header detected' });
   }
   if (html.includes('__NEXT_DATA__') || html.includes('/_next/')) {
     signals.push({ item: 'Next.js', status: 'confirmed', evidence: '/_next/ assets detected in HTML' });
   }
   if (!signals.length) {
-    signals.push({ item: 'Static / Custom Web App', status: 'inferred', evidence: 'Measured via bounded HTTP HTML fetch (run with Playwright Chromium for computed-style probe)' });
+    signals.push({
+      item: 'Static / Custom Web App',
+      status: 'inferred',
+      evidence: 'Measured via bounded pinned-IP HTTPS fetch (run with Playwright Chromium and --rea for deep runtime inspection)'
+    });
   }
   return {
-    title: titleMatch ? titleMatch[1].trim() : urlObj.hostname,
+    title: titleMatch ? titleMatch[1].trim() : resolved.url.hostname,
     ground: hexMatches[0] || '#141416',
     ink: hexMatches[1] || '#f4f4f0',
     bodyFont: 'Plus Jakarta Sans',
@@ -284,12 +616,17 @@ async function cmdProbe(args) {
   const flags = parseFlags(args);
   const rawUrl = flags._[0];
   if (!rawUrl) {
-    console.error('Usage: absorb-taste.mjs probe https://example.com [--slug <slug>] [--out <file>]');
+    console.error('Usage: absorb-taste.mjs probe https://example.com [--rea] [--slug <slug>] [--out <file>]');
     process.exit(1);
   }
-  const urlObj = await assertPublicHttpsUrl(rawUrl);
+  const resolved = await resolvePublicHttpsUrl(rawUrl);
+  const urlObj = resolved.url;
   const cleanUrl = canonicalPublicUrl(urlObj);
-  const slug = (flags.slug || slugifyUrl(cleanUrl)).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'custom-site';
+  const slug =
+    (flags.slug || slugifyUrl(cleanUrl))
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'custom-site';
   const displayUrl = urlObj.hostname.replace(/^www\./, '');
 
   let measured = null;
@@ -301,20 +638,50 @@ async function cmdProbe(args) {
   }
   if (!measured) {
     method = 'http-fetch';
-    measured = await probeWithFetch(urlObj);
+    measured = await probeWithFetch(resolved);
+  }
+
+  let reaEvidence = null;
+  if (flags.rea) {
+    reaEvidence = await probeWithRea(urlObj);
+    if (reaEvidence && (reaEvidence.scriptsExported > 0 || reaEvidence.notableAssets.length > 0)) {
+      method += '+rea';
+      for (const [lib, hits] of Object.entries(reaEvidence.engineHits)) {
+        if (!measured.signals.some((s) => s.item.toLowerCase() === lib.toLowerCase())) {
+          measured.signals.push({
+            item: lib,
+            status: 'inferred',
+            evidence: `${hits} keyword signal(s) across ${reaEvidence.scriptsExported} REA-exported script(s); verify active call sites before promoting to confirmed`
+          });
+        }
+      }
+    }
   }
 
   const groundHex = sanitizeHex(rgbToHex(measured.ground) || measured.ground, '#141416');
   const inkHex = sanitizeHex(rgbToHex(measured.ink) || measured.ink, '#f4f4f0');
-  const hexPool = [...new Set([
-    groundHex,
-    ...measured.topColors.map((c) => rgbToHex(c) || c).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c)),
-    inkHex
-  ])];
+  const hexPool = [
+    ...new Set([
+      groundHex,
+      ...measured.topColors.map((c) => rgbToHex(c) || c).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c)),
+      inkHex
+    ])
+  ];
   const surfaceHex = hexPool.find((c) => c !== groundHex && c !== inkHex) || '#222226';
   const accentHex = hexPool.find((c) => c !== groundHex && c !== surfaceHex && c !== inkHex) || '#0b41c2';
 
-  const cleanTitle = String(measured.title || displayUrl).replace(/[<>]/g, '').split(/[|\-–—]/)[0].trim().slice(0, 36) || displayUrl;
+  const detectedEngines = reaEvidence ? Object.keys(reaEvidence.engineHits) : [];
+  const motionEngine = detectedEngines.length
+    ? detectedEngines.join(' + ')
+    : 'CSS Transitions (Refine after REA script inspection)';
+
+  const cleanTitle =
+    String(measured.title || displayUrl)
+      .replace(/[<>]/g, '')
+      .split(/[|\-–—]/)[0]
+      .trim()
+      .slice(0, 36) || displayUrl;
+
   const draft = {
     slug,
     name: cleanTitle,
@@ -333,7 +700,6 @@ async function cmdProbe(args) {
     archetypeZh: '待润色审美原型',
     feels: 'Distill 1-sentence atmosphere after reviewing live palette, typography, and motion.',
     feelsZh: '结合实测色板、字阶与交互，提炼一句中文氛围总结。',
-    defaultDecision: 'keep',
     palette: [
       { hex: groundHex, share: 52, role: 'ground', where: 'primary page canvas' },
       { hex: surfaceHex, share: 22, role: 'surface', where: 'secondary cards & containers' },
@@ -344,19 +710,21 @@ async function cmdProbe(args) {
       display: 'Instrument Serif',
       sans: 'Plus Jakarta Sans',
       mono: 'JetBrains Mono',
-      googleFontsHref: measured.googleFonts[0] || 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+      googleFontsHref:
+        measured.googleFonts[0] ||
+        'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
       swaps: `Measured display "${String(measured.h1Font || '').replace(/[<>]/g, '')}" / body "${String(measured.bodyFont || '').replace(/[<>]/g, '')}" -> replace any commercial face with open-license Google Fonts.`
     },
     rules: [
-      `Anchor ≥70% of the viewport in ${groundHex} ground and ${surfaceHex} surfaces with ${inkHex} primary ink`,
-      `Reserve ${accentHex} strictly for high-intent interactive accents (≤8% visual area)`,
+      `Anchor >=70% of the viewport in ${groundHex} ground and ${surfaceHex} surfaces with ${inkHex} primary ink`,
+      `Reserve ${accentHex} strictly for high-intent interactive accents (<=8% visual area)`,
       'Maintain a single consistent corner radius and clear display-to-body contrast ratio',
       'Provide visible :focus-visible rings and prefers-reduced-motion degradation on every control'
     ],
     avoid: 'mixing unrelated accent colors, copying source brand logos or screenshots, shipping unlicensed fonts',
-    techStack: measured.signals.length ? measured.signals : [
-      { item: 'Web Runtime', status: 'inferred', evidence: `Measured via ${method}` }
-    ],
+    techStack: measured.signals.length
+      ? measured.signals
+      : [{ item: 'Web Runtime', status: 'inferred', evidence: `Measured via ${method}` }],
     interaction: {
       name: 'Signature Micro-Interaction (Refine After Inspection)',
       nameZh: '待补充签名微交互',
@@ -364,8 +732,29 @@ async function cmdProbe(args) {
       stateChange: 'Subtle elevation and hairline border emphasis with zero layout shift',
       feedback: 'Fast 180ms cubic-bezier(0.16, 1, 0.3, 1) transform and border color transition',
       timing: '180ms cubic-bezier(0.16, 1, 0.3, 1)',
-      mobileAndReducedMotion: 'Touch targets ≥44px on mobile; prefers-reduced-motion removes transforms.',
+      mobileAndReducedMotion: 'Touch targets >=44px on mobile; prefers-reduced-motion removes transforms.',
       reuseRecipe: 'Bind transform and border-color transitions to --taste-dur and --taste-ease tokens.'
+    },
+    craft: {
+      motionEngine,
+      summary: 'Distill 1-sentence motion and rendering architecture summary after REA bundle inspection.',
+      summaryZh: '完成 REA 脚本与资源解构后，补全一句动效与视觉渲染机制总结。',
+      visualLayers: reaEvidence?.notableAssets?.length
+        ? `REA observed ${reaEvidence.notableAssets.length} media/asset URL(s): ${reaEvidence.notableAssets
+            .slice(0, 4)
+            .map((u) => path.basename(u))
+            .join(', ')}. Refine layer composition notes.`
+        : 'Document visual layering craft (cutouts, shadow plates, masks, shaders, or Canvas/WebGL layers).',
+      visualLayersZh: '补充视觉层次与素材工艺（如分层阴影、遮罩、Canvas/WebGL 合成或序列帧机制）。',
+      stateMachine: 'Document trigger -> transition -> settle state machine after inspecting live scripts.',
+      stateMachineZh: '结合实测脚本补充触发条件 -> 过渡状态 -> 落位反馈的交互状态机。',
+      recreationRecipe: 'Write an original zero-copyrighted-asset recreation recipe using CSS tokens, open fonts, and standard web APIs.',
+      recreationRecipeZh: '写出不复用原站版权素材的原创复刻配方（CSS token + 开源字体 + 标准 Web 能力）。',
+      evidence: reaEvidence
+        ? `REA probe (${method}): exported ${reaEvidence.scriptsExported} script(s); keyword signals: ${detectedEngines.join(', ') || 'none'}.`
+        : `Surface probe (${method}); run probe with --rea to capture live scripts and network assets.`,
+      boundaries: 'Confirmed: live DOM/script signals only. Unconfirmed: source-side build graphs or private authoring projects not visible in minified bundles.',
+      boundariesZh: '已确认：实时 DOM 与导出脚本信号。未确认：压缩构建中不可见的源码工程与外部制作工具。'
     },
     tokens: {
       '--taste-ground': groundHex,
@@ -431,6 +820,19 @@ function validateSpec(site) {
   if (!site.interaction || !site.interaction.trigger || !site.interaction.timing || !site.interaction.reuseRecipe) {
     errs.push('Incomplete interaction object (requires trigger, timing, reuseRecipe)');
   }
+  if (
+    !site.craft ||
+    !site.craft.motionEngine ||
+    typeof site.craft.visualLayers !== 'string' ||
+    site.craft.visualLayers.length < 10 ||
+    !site.craft.stateMachine ||
+    !site.craft.recreationRecipe ||
+    !site.craft.evidence ||
+    typeof site.craft.boundaries !== 'string' ||
+    site.craft.boundaries.length < 10
+  ) {
+    errs.push('Incomplete craft object (requires motionEngine, visualLayers, stateMachine, recreationRecipe, evidence, boundaries)');
+  }
   if (errs.length) {
     console.error('Invalid site spec:\n  - ' + errs.join('\n  - '));
     process.exit(1);
@@ -490,7 +892,7 @@ function cmdAdd(args) {
     console.log(`Generated 1:1 canvas: docs/fango-taste/taste/${site.slug}/index.html`);
   }
 
-  // Rebuild standalone preset CSS, tokens.css, online Taste Atlas, and Podcast Demo
+  // Rebuild standalone preset CSS, tokens.css, online Taste Atlas, and Demo
   const res = buildAllArtifacts({ repoRoot, skillRoot, updatedSlug: flags.update ? site.slug : null });
   console.log(`Absorbed "${site.name}" (${site.slug}):`);
   console.log(`  - Standalone template: skills/fango-taste/templates/presets/${site.slug}.css`);
@@ -502,9 +904,9 @@ function cmdAdd(args) {
 function cmdSync() {
   const res = buildAllArtifacts({ repoRoot, skillRoot });
   if (res.hasAtlas) {
-    console.log(`Synced ${res.siteCount} sites -> standalone presets, tokens.css, Taste Atlas, and Podcast Demo.`);
+    console.log(`Synced ${res.siteCount} sites -> standalone presets, tokens.css, Taste Atlas, and Demo.`);
   } else {
-    console.log('Standalone skill mode: rebuilt templates/podcast-example.html from templates/tokens.css.');
+    console.log(`Standalone skill mode: rebuilt templates/podcast-example.html (${res.siteCount} presets).`);
   }
 }
 
@@ -541,6 +943,6 @@ if (cmd === 'probe') {
 Usage:
   node skills/fango-taste/scripts/absorb-taste.mjs list
   node skills/fango-taste/scripts/absorb-taste.mjs sync
-  node skills/fango-taste/scripts/absorb-taste.mjs probe <https://url> [--slug <slug>] [--out <file>]
+  node skills/fango-taste/scripts/absorb-taste.mjs probe <https://url> [--rea] [--slug <slug>] [--out <file>]
   node skills/fango-taste/scripts/absorb-taste.mjs add <spec.json> [--update] [--force-canvas]`);
 }

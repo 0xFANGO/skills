@@ -12,7 +12,8 @@
  *   node skills/fango-taste/scripts/absorb-taste.mjs probe <https://url> [--rea] [--slug <slug>] [--out <file>]
  *   node skills/fango-taste/scripts/absorb-taste.mjs add <spec.json> [--update] [--force-canvas]
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -31,6 +32,7 @@ import {
   upsertSiteInTokensCss
 } from './render-site-artifacts.mjs';
 
+const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const skillRoot = path.resolve(__dirname, '..');
@@ -327,7 +329,15 @@ class GuardedCdpSession {
     if (!childSessionId) return;
     try {
       await this.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, childSessionId);
-    } catch {}
+    } catch {
+      // Never resume a paused child target if the Fetch guard could not be enabled.
+      if (params?.targetInfo?.targetId) {
+        try {
+          await this.send('Target.closeTarget', { targetId: params.targetInfo.targetId });
+        } catch {}
+      }
+      return;
+    }
     try {
       await this.send(
         'Target.setAutoAttach',
@@ -486,7 +496,8 @@ async function probeWithRea(resolved) {
     await new Promise((r) => setTimeout(r, 4000));
 
     // Installed REA 6.9.0 CLI contract: positional <endpoint> and <targetId>
-    const targetsRaw = execFileSync('rea', ['list-browser-targets', endpoint, '--format', 'json'], {
+    // Run REA asynchronously so the local HTTPS CONNECT proxy and CDP Fetch callbacks stay responsive.
+    const { stdout: targetsRaw } = await execFileAsync('rea', ['list-browser-targets', endpoint, '--format', 'json'], {
       encoding: 'utf8',
       timeout: 15000
     });
@@ -494,7 +505,7 @@ async function probeWithRea(resolved) {
     const targets = targetsJson?.normalized_result?.targets || targetsJson?.targets || [];
     const pageTarget = targets.find((t) => t.type === 'page' && t.id) || { id: target.id };
 
-    const inspectRaw = execFileSync(
+    const { stdout: inspectRaw } = await execFileAsync(
       'rea',
       ['inspect-web-page', endpoint, String(pageTarget.id), '--include-script-sources', '--format', 'json'],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 45000 }
@@ -517,8 +528,9 @@ async function probeWithRea(resolved) {
     } catch {}
 
     // Export retained scripts via REA CLI (outputDirectory must be absent)
-    execFileSync('rea', ['export-web-scripts', inspectPath, scriptsOut, '--format', 'json'], {
-      stdio: 'pipe',
+    await execFileAsync('rea', ['export-web-scripts', inspectPath, scriptsOut, '--format', 'json'], {
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
       timeout: 30000
     });
 

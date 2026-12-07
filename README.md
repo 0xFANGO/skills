@@ -24,6 +24,7 @@ npx skills add 0xFANGO/skills
 
 # Or install a single skill
 npx skills add 0xFANGO/skills --skill fango-cut
+npx skills add 0xFANGO/skills --skill fango-taste
 npx skills add 0xFANGO/skills --skill open-source-polish
 ```
 
@@ -32,6 +33,7 @@ npx skills add 0xFANGO/skills --skill open-source-polish
 ```text
 /plugin marketplace add 0xFANGO/skills
 /plugin install fango-cut@0xFANGO-skills
+/plugin install fango-taste@0xFANGO-skills
 /plugin install open-source-polish@0xFANGO-skills
 ```
 
@@ -56,6 +58,7 @@ npx skills update
 | What you want to do | Skill | Install | Docs |
 |---|---|---|---|
 | Edit 9:16 talking-head or 16:9 screencast videos end-to-end (ASR, mouth-noise cleanup, `framed-ip` chassis, UI spotlighting, smart subtitles, audio mix, MP4/SRT render) | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [Guide & Showcase](docs/fango-cut.md) · [中文](docs/fango-cut.zh-CN.md) |
+| Build high-taste web pages with 10 measured website presets, reusable CSS tokens, signature micro-interactions, and an online visual Taste Atlas | [`fango-taste`](skills/fango-taste/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-taste` | [Taste Atlas](https://0xfango.github.io/skills/) · [Guide](docs/fango-taste.md) · [中文](docs/fango-taste.zh-CN.md) |
 | Audit and polish an open-source repository as a first-time visitor (README, API, CI, releases, community files, slop check) | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [README](skills/open-source-polish/README.md) · [Checklist](skills/open-source-polish/references/checklist.md) |
 
 ### About `fango-cut`
@@ -67,6 +70,16 @@ npx skills update
 - Full capability breakdown, **portrait & landscape before/after comparisons**, and setup guide: **[`docs/fango-cut.md`](docs/fango-cut.md)** ([简体中文](docs/fango-cut.zh-CN.md))
 
 > Showcase media (`assets/`) and long-form guides (`docs/`) live outside `skills/` so installing `fango-cut` only downloads lightweight runtime files without the preview media.
+
+---
+
+### About `fango-taste`
+
+[Browse the online Fango Taste Atlas](https://0xfango.github.io/skills/) · [Try the live Podcast Demo](https://0xfango.github.io/skills/example/podcast.html)
+
+`fango-taste` distills 10 live Chromium-measured aesthetic websites—including HUMAN.md, Trevor Noah, LAX SPACE, ITom, Felix Rieseberg, Lando Norris, Charles Leclerc, Rauno Freiberg, Linear, and Daylight Computer—into reusable CSS custom properties (`templates/tokens.css`), accessible UI primitives (`templates/components.css`), signature interaction recipes, and an interactive visual gallery with direct links and 1:1 pan/zoom canvases.
+
+- Full guide, site matrix, and copyable Agent prompt: **[`docs/fango-taste.md`](docs/fango-taste.md)** ([简体中文](docs/fango-taste.zh-CN.md))
 
 ---
 

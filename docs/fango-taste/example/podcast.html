@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en" data-taste="fango-default">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fieldnotes FM — Ep. 042 · Restraint as a Design System (fango-taste Showcase)</title>
+  <meta name="description" content="Standalone independent podcast episode page demonstrating live fango-taste token presets, reusable components, and signature micro-interactions." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;800&family=Big+Shoulders+Display:wght@700;800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Cabin+Sketch:wght@400;700&family=Courier+Prime:wght@400;700&family=Cutive+Mono&family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=VT323&display=swap" />
+  <style>
+/* ============================================================================
+ * 1. Embedded fango-taste/templates/tokens.css
+ * ============================================================================ */
+/* fango-taste · Measured CSS Custom Property Presets
+ * Reuse by setting `data-taste="<slug>"` on <html> or any container,
+ * or copy a single block into :root. All font families are open-license Google Fonts.
+ */
+
+:root,
+[data-taste="fango-default"] {
+  --taste-ground: #f5f3ee;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #ebe7df;
+  --taste-ink: #121210;
+  --taste-ink-soft: #57544d;
+  --taste-accent: #0b41c2;
+  --taste-accent-ink: #f4efe8;
+  --taste-accent-2: #fc4109;
+  --taste-line: rgba(18, 18, 16, 0.12);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 999px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 220ms;
+  --taste-shadow: 0 12px 32px rgba(18, 18, 16, 0.08);
+}
+
+[data-taste="human-md"] {
+  --taste-ground: #0b41c2;
+  --taste-surface: #d1c2af;
+  --taste-surface-alt: #201e1f;
+  --taste-ink: #f4efe8;
+  --taste-ink-on-surface: #201e1f;
+  --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
+  --taste-line-on-surface: rgba(32, 30, 31, 0.18);
+  --taste-ink-soft: rgba(244, 239, 232, 0.78);
+  --taste-accent: #fc4109;
+  --taste-accent-ink: #f4efe8;
+  --taste-accent-2: #ffabc8;
+  --taste-accent-on-ground: #ffabc8;
+  --taste-line: rgba(244, 239, 232, 0.22);
+  --taste-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --taste-serif: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --taste-mono: 'Cutive Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 999px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 500ms;
+  --taste-shadow: 0 18px 40px rgba(7, 25, 82, 0.32);
+}
+
+[data-taste="trevor-noah"] {
+  --taste-ground: #1d2440;
+  --taste-surface: #2b2b2b;
+  --taste-surface-alt: #242c4d;
+  --taste-ink: #f9fcf4;
+  --taste-ink-soft: #9aa5cf;
+  --taste-accent: #ff9bb4;
+  --taste-accent-ink: #1d2440;
+  --taste-accent-2: #f9fcf4;
+  --taste-line: rgba(249, 252, 244, 0.14);
+  --taste-display: 'Space Grotesk', system-ui, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 16px;
+  --taste-btn-radius: 60px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 280ms;
+  --taste-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+}
+
+[data-taste="lax-space"] {
+  --taste-ground: #cbcbcb;
+  --taste-surface: #d9d9d9;
+  --taste-surface-alt: #ffffff;
+  --taste-ink: #000000;
+  --taste-ink-soft: rgba(0, 0, 0, 0.54);
+  --taste-accent: #333333;
+  --taste-accent-ink: #ffffff;
+  --taste-accent-2: #000000;
+  --taste-line: #000000;
+  --taste-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'Space Mono', ui-monospace, monospace;
+  --taste-radius: 0px;
+  --taste-btn-radius: 0px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}
+
+[data-taste="itom"] {
+  --taste-ground: #fafafa;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f0f0ee;
+  --taste-ink: #0a0a0a;
+  --taste-ink-soft: #525252;
+  --taste-accent: #2563eb;
+  --taste-accent-ink: #fafafa;
+  --taste-accent-2: #facc15;
+  --taste-line: rgba(10, 10, 10, 0.24);
+  --taste-display: 'Cabin Sketch', cursive, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 4px;
+  --taste-btn-radius: 4px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 200ms;
+  --taste-shadow: 2px 3px 0 rgba(10, 10, 10, 0.16);
+}
+
+[data-taste="felix-rieseberg"] {
+  --taste-ground: #07080d;
+  --taste-surface: #141218;
+  --taste-surface-alt: #1b1e2e;
+  --taste-ink: #efe9dc;
+  --taste-ink-soft: #a29fae;
+  --taste-accent: #4c6ac9;
+  --taste-accent-ink: #f4f5ff;
+  --taste-accent-2: #d97757;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Archivo', system-ui, sans-serif;
+  --taste-sans: 'Courier Prime', ui-monospace, monospace;
+  --taste-mono: 'VT323', ui-monospace, monospace;
+  --taste-radius: 6px;
+  --taste-btn-radius: 999px;
+  --taste-ease: ease;
+  --taste-dur: 220ms;
+  --taste-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+[data-taste="lando-norris"] {
+  --taste-ground: #282c20;
+  --taste-surface: #111112;
+  --taste-surface-alt: #333829;
+  --taste-ink: #f4f4ed;
+  --taste-ink-soft: #b4b8a5;
+  --taste-accent: #d2ff00;
+  --taste-accent-ink: #111112;
+  --taste-accent-2: #f4f4ed;
+  --taste-line: rgba(210, 255, 0, 0.36);
+  --taste-display: 'Anton', Impact, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 8px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 240ms;
+  --taste-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+[data-taste="charles-leclerc"] {
+  --taste-ground: #000016;
+  --taste-surface: #1a1a26;
+  --taste-surface-alt: #f1f1f1;
+  --taste-ink: #f1f1f1;
+  --taste-ink-soft: #9797a5;
+  --taste-accent: #e4032e;
+  --taste-accent-ink: #f1f1f1;
+  --taste-accent-2: #8ec0ef;
+  --taste-line: rgba(241, 241, 241, 0.18);
+  --taste-display: 'Big Shoulders Display', Impact, sans-serif;
+  --taste-sans: 'Manrope', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 5px;
+  --taste-btn-radius: 5px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 180ms;
+  --taste-shadow: 0 12px 28px rgba(0, 0, 22, 0.45);
+}
+
+[data-taste="rauno"] {
+  --taste-ground: #ededed;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #e3e3e3;
+  --taste-ink: #171717;
+  --taste-ink-soft: #6f6f6f;
+  --taste-accent: #ffff02;
+  --taste-accent-ink: #171717;
+  --taste-accent-2: #056ff7;
+  --taste-line: rgba(23, 23, 23, 0.14);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 12px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}
+
+[data-taste="linear"] {
+  --taste-ground: #08090a;
+  --taste-surface: #0f1011;
+  --taste-surface-alt: #16171a;
+  --taste-ink: #f7f8f8;
+  --taste-ink-soft: #8a8f98;
+  --taste-accent: #f7f8f8;
+  --taste-accent-ink: #08090a;
+  --taste-accent-2: #5e6ad2;
+  --taste-line: rgba(255, 255, 255, 0.08);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 9999px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
+}
+
+[data-taste="daylight"] {
+  --taste-ground: #18190f;
+  --taste-surface: #272819;
+  --taste-surface-alt: #e8ded8;
+  --taste-ink: #faf5f2;
+  --taste-ink-soft: rgba(250, 245, 242, 0.72);
+  --taste-accent: #ff9d00;
+  --taste-accent-ink: #18190f;
+  --taste-accent-2: #e8ded8;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 10px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 220ms;
+  --taste-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+}
+
+
+/* ============================================================================
+ * 2. Embedded fango-taste/templates/components.css
+ * ============================================================================ */
+/* fango-taste · Reusable Token-Driven UI Primitives
+ * Pair with tokens.css. Every primitive adapts automatically to [data-taste="<slug>"].
+ */
+
+.ft-surface {
+  background: var(--taste-ground);
+  color: var(--taste-ink);
+  font-family: var(--taste-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ft-surface ::selection {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+}
+
+.ft-card {
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  border-radius: var(--taste-radius);
+  box-shadow: var(--taste-shadow);
+  padding: 24px;
+  transition: border-color var(--taste-dur) var(--taste-ease), transform var(--taste-dur) var(--taste-ease);
+}
+
+.ft-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--taste-sans);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  padding: 11px 20px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform var(--taste-dur) var(--taste-ease), background-color var(--taste-dur) var(--taste-ease), border-color var(--taste-dur) var(--taste-ease), opacity var(--taste-dur) var(--taste-ease);
+}
+
+.ft-btn-primary {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+}
+
+.ft-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.ft-btn-ghost {
+  background: transparent;
+  color: var(--taste-ink);
+  border-color: var(--taste-line);
+}
+
+.ft-btn-ghost:hover {
+  border-color: var(--taste-ink);
+}
+
+.ft-btn:active {
+  transform: scale(0.975);
+}
+
+.ft-btn:focus-visible,
+.ft-row:focus-visible,
+.ft-tick:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 3px;
+}
+
+/* Signature Pattern: Slot-Roll Vertical Label Swap (from Lando Norris) */
+.ft-slot-label {
+  display: inline-block;
+  height: 1.1em;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.ft-slot-track {
+  display: grid;
+  transition: transform 240ms var(--taste-ease);
+}
+
+.ft-btn:hover .ft-slot-track,
+.ft-btn:focus-visible .ft-slot-track {
+  transform: translateY(-50%);
+}
+
+/* Signature Pattern: Peeling Sticker Corner (from Trevor Noah) */
+.ft-peel {
+  position: relative;
+  overflow: hidden;
+}
+
+.ft-peel::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(315deg, var(--taste-ground) 50%, var(--taste-ink) 50%);
+  transition: width 280ms var(--taste-ease), height 280ms var(--taste-ease);
+}
+
+.ft-peel:hover::after {
+  width: 36px;
+  height: 36px;
+}
+
+/* Signature Pattern: 45-deg Chamfered Motorsport Action (from Charles Leclerc) */
+.ft-chamfer {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  border-radius: 0;
+}
+
+/* Signature Pattern: Hairline Chapter Row (from Linear & LAX SPACE) */
+.ft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-top: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  padding: 14px 12px;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--taste-dur) var(--taste-ease), padding-left var(--taste-dur) var(--taste-ease);
+}
+
+.ft-row:hover,
+.ft-row[aria-current="true"] {
+  background: rgba(127, 127, 127, 0.08);
+  padding-left: 18px;
+}
+
+/* Signature Pattern: Optical Tick-Ruler Scrubber (from Rauno Freiberg) */
+.ft-ruler {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ft-tick {
+  width: 9px;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: width 200ms ease-in-out;
+}
+
+.ft-tick::before {
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: var(--taste-ink-soft);
+  transition: width 200ms ease-in-out, border-color 200ms ease-in-out;
+}
+
+.ft-tick[aria-current="true"] {
+  width: 26px;
+}
+
+.ft-tick[aria-current="true"]::before {
+  width: 22px;
+  height: 14px;
+  background: transparent;
+  border: 1px solid var(--taste-ink);
+}
+
+.ft-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid var(--taste-line);
+  color: var(--taste-ink-soft);
+}
+
+.ft-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--taste-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-card,
+  .ft-btn,
+  .ft-slot-track,
+  .ft-peel::after,
+  .ft-row,
+  .ft-tick,
+  .ft-tick::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* ============================================================================
+ * 3. Independent Podcast Episode Layout & X-Ray Inspector
+ * ============================================================================ */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--taste-ground);
+  color: var(--taste-ink);
+  font-family: var(--taste-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  transition: background-color 280ms var(--taste-ease), color 280ms var(--taste-ease);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--taste-line);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Top Taste Switcher Bar */
+.taste-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--taste-ground) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--taste-line);
+}
+
+.taste-bar-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.taste-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.atlas-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink);
+  text-decoration: none;
+  padding: 6px 10px;
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-btn-radius);
+  transition: border-color var(--taste-dur) var(--taste-ease), background-color var(--taste-dur) var(--taste-ease);
+}
+
+.atlas-back:hover {
+  border-color: var(--taste-ink);
+}
+
+.preset-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 680px;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+.preset-strip::-webkit-scrollbar { display: none; }
+
+.preset-pill {
+  flex: 0 0 auto;
+  font-family: var(--taste-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  padding: 6px 11px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid var(--taste-line);
+  background: transparent;
+  color: var(--taste-ink-soft);
+  cursor: pointer;
+  transition: all var(--taste-dur) var(--taste-ease);
+  white-space: nowrap;
+}
+
+.preset-pill:hover {
+  color: var(--taste-ink);
+  border-color: var(--taste-ink);
+}
+
+.preset-pill[aria-pressed="true"] {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+  border-color: var(--taste-accent);
+}
+
+.xray-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--taste-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  padding: 6px 12px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid var(--taste-line);
+  background: transparent;
+  color: var(--taste-ink);
+  cursor: pointer;
+  transition: all var(--taste-dur) var(--taste-ease);
+}
+
+.xray-toggle[aria-pressed="true"] {
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  border-color: var(--taste-ink);
+}
+
+/* Main Page Shell */
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 24px 88px;
+}
+
+/* Editorial Header */
+.show-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--taste-line);
+  margin-bottom: 36px;
+}
+
+.show-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--taste-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.show-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--taste-accent);
+  display: inline-block;
+}
+
+.show-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Asymmetric Two-Column Layout */
+.episode-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 36px;
+  align-items: start;
+}
+
+/* Episode Headline */
+.hero-block {
+  margin-bottom: 28px;
+  position: relative;
+}
+
+.episode-title {
+  margin: 0 0 16px;
+  font-family: var(--taste-display);
+  font-size: clamp(2.4rem, 5.2vw, 4.35rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+[data-taste="fango-default"] .episode-title,
+[data-taste="daylight"] .episode-title {
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+[data-taste="lando-norris"] .episode-title,
+[data-taste="charles-leclerc"] .episode-title {
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.episode-lead {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 17px;
+  line-height: 1.62;
+  color: var(--taste-ink-soft);
+}
+
+/* Audio Player Stage */
+.player-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.cover-art {
+  width: 152px;
+  height: 152px;
+  border-radius: calc(var(--taste-radius) * 0.75);
+  overflow: hidden;
+  border: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  background: var(--taste-ground);
+  flex-shrink: 0;
+}
+
+.cover-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.player-controls {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.player-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.player-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.speed-btn {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 9px 12px;
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border-color: var(--taste-line-on-surface, var(--taste-line));
+}
+
+.time-readout {
+  font-family: var(--taste-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.time-readout strong {
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  font-weight: 600;
+}
+
+.scrubber-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ruler-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.ft-card .ft-tick::before {
+  background: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.ft-card .ft-tick[aria-current="true"]::before {
+  background: transparent;
+  border-color: var(--taste-ink-on-surface, var(--taste-ink));
+}
+
+.active-chapter-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+/* Chapter List */
+.section-block {
+  position: relative;
+  margin-bottom: 36px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  font-family: var(--taste-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.section-count {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+  font-weight: 400;
+}
+
+.chapter-list {
+  border-bottom: 1px solid var(--taste-line);
+}
+
+.chapter-list .ft-row {
+  border-top-color: var(--taste-line);
+  padding: 15px 10px;
+}
+
+.chapter-left {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+}
+
+.chapter-num {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+  flex-shrink: 0;
+}
+
+.chapter-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--taste-ink);
+}
+
+.chapter-row-time {
+  font-family: var(--taste-mono);
+  font-size: 12.5px;
+  color: var(--taste-ink-soft);
+  flex-shrink: 0;
+}
+
+.ft-row[aria-current="true"] .chapter-num,
+.ft-row[aria-current="true"] .chapter-row-time {
+  color: var(--taste-accent-on-ground, var(--taste-accent));
+}
+
+/* Editorial Show Notes & Pull Quote */
+.notes-body p {
+  margin: 0 0 18px;
+  max-width: 62ch;
+  color: var(--taste-ink-soft);
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+
+.pull-quote {
+  margin: 28px 0;
+  padding: 4px 0 4px 22px;
+  border-left: 2px solid var(--taste-accent);
+  font-family: var(--taste-serif, var(--taste-display));
+  font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+  line-height: 1.32;
+  font-style: italic;
+  color: var(--taste-ink);
+}
+
+.pull-quote footer {
+  margin-top: 10px;
+  font-family: var(--taste-mono);
+  font-style: normal;
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+}
+
+/* Right Sidebar Cards */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.guest-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.guest-monogram {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--taste-btn-radius);
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+  display: grid;
+  place-items: center;
+  font-family: var(--taste-display);
+  font-weight: 700;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.guest-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.guest-role {
+  margin: 2px 0 0;
+  font-family: var(--taste-mono);
+  font-size: 11.5px;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.guest-bio {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.link-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--taste-line-on-surface, var(--taste-line));
+}
+
+.link-list li {
+  border-bottom: 1px solid var(--taste-line-on-surface, var(--taste-line));
+}
+
+.link-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: opacity var(--taste-dur) var(--taste-ease);
+}
+
+.link-list a:hover {
+  opacity: 0.72;
+}
+
+/* Dispatch Card */
+.card-title {
+  margin: 0 0 8px;
+  font-family: var(--taste-display);
+  font-size: 21px;
+  line-height: 1.15;
+  font-weight: 600;
+}
+
+.card-copy {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.dispatch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dispatch-input {
+  width: 100%;
+  padding: 11px 13px;
+  font-family: var(--taste-sans);
+  font-size: 14px;
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  background: transparent;
+  border: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  border-radius: calc(var(--taste-radius) * 0.6);
+}
+
+.dispatch-input::placeholder {
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.dispatch-input:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 2px;
+}
+
+.dispatch-status {
+  margin: 0;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  min-height: 1.2em;
+}
+
+/* Active Taste Spec Panel */
+.spec-card {
+  font-size: 13px;
+}
+
+.spec-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--taste-line-on-surface, var(--taste-line));
+}
+
+.spec-label {
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  flex-shrink: 0;
+}
+
+.spec-value {
+  text-align: right;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.spec-value a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.spec-rules {
+  margin: 12px 0 0;
+  padding: 12px 0 0 16px;
+  border-top: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+}
+
+.spec-rules li {
+  margin-bottom: 6px;
+}
+
+/* ============================================================================
+ * 4. X-Ray Token & Rule Inspector Overlays
+ * ============================================================================ */
+.xray-tag {
+  display: none;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #111112;
+  color: #f4f4ed;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+}
+
+.xray-tag strong {
+  color: #d2ff00;
+  font-weight: 500;
+}
+
+body.xray-on .xray-tag {
+  display: block;
+}
+
+body.xray-on [data-xray-zone] {
+  outline: 1.5px dashed var(--taste-accent);
+  outline-offset: 6px;
+}
+
+/* Responsive */
+@media (max-width: 880px) {
+  .episode-grid {
+    grid-template-columns: 1fr;
+  }
+  .player-card {
+    grid-template-columns: 1fr;
+  }
+  .cover-art {
+    width: 116px;
+    height: 116px;
+  }
+  .taste-bar-inner {
+    padding: 10px 16px;
+  }
+  .page {
+    padding: 28px 16px 72px;
+  }
+  .show-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+  </style>
+</head>
+<body class="ft-surface">
+  <!-- Sticky Taste Switcher & X-Ray Utility Bar -->
+  <nav class="taste-bar" aria-label="Taste preset switcher">
+    <div class="taste-bar-inner">
+      <div class="taste-bar-left">
+        <a class="atlas-back" href="../index.html">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.5 3.5L6 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Taste Atlas
+        </a>
+        <div class="preset-strip" id="presetStrip" role="group" aria-label="Choose taste preset"></div>
+      </div>
+      <button type="button" class="xray-toggle" id="xrayToggle" aria-pressed="false">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>
+        Inspect Tokens &amp; Rules
+      </button>
+    </div>
+  </nav>
+
+  <main class="page">
+    <header class="show-header">
+      <div class="show-wordmark">
+        <span class="show-dot" aria-hidden="true"></span>
+        <span>Fieldnotes FM</span>
+      </div>
+      <div class="show-meta">
+        <span>EP. 042</span>
+        <span>44:18</span>
+        <span>RECORDED IN COPENHAGEN</span>
+      </div>
+    </header>
+
+    <div class="episode-grid">
+      <div>
+        <!-- Hero Lockup -->
+        <section class="hero-block" data-xray-zone="hero">
+          <div class="xray-tag">
+            <strong>Tokens:</strong> --taste-ground, --taste-display, --taste-ink · <strong>Rule:</strong> ≥90% disciplined ground, tight negative tracking on display headline, zero decorative eyebrow kicker
+          </div>
+          <h1 class="episode-title">Restraint as a Design System</h1>
+          <p class="episode-lead">
+            Maren Lindqvist joins us to dissect why the most memorable web products hold back—choosing two typefaces, one surgical accent, and one honest interaction over ten competing effects.
+          </p>
+        </section>
+
+        <!-- Tactile Episode Player -->
+        <section class="ft-card player-card" data-xray-zone="player" aria-label="Episode audio player">
+          <div class="cover-art" aria-hidden="true">
+            <svg viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="160" height="160" fill="var(--taste-ground)"/>
+              <circle cx="80" cy="80" r="52" stroke="var(--taste-line)" stroke-width="1.2" stroke-dasharray="4 4"/>
+              <circle cx="80" cy="80" r="32" fill="var(--taste-accent)"/>
+              <circle cx="80" cy="80" r="8" fill="var(--taste-accent-ink)"/>
+              <line x1="16" y1="136" x2="144" y2="136" stroke="var(--taste-ink)" stroke-width="1.5"/>
+              <text x="16" y="26" fill="var(--taste-ink)" font-family="var(--taste-mono)" font-size="10" letter-spacing="1.4">FN—042</text>
+              <text x="116" y="26" fill="var(--taste-ink-soft)" font-family="var(--taste-mono)" font-size="10">STEREO</text>
+            </svg>
+          </div>
+
+          <div class="player-controls">
+            <div class="xray-tag">
+              <strong>Components:</strong> .ft-card + .ft-btn-primary (.ft-slot-label from Lando Norris) + .ft-ruler/.ft-tick (from Rauno Freiberg)
+            </div>
+            <div class="player-top">
+              <div class="player-actions">
+                <button type="button" class="ft-btn ft-btn-primary" id="playBtn" aria-pressed="false">
+                  <svg id="playIcon" width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 2.2v9.6L11.5 7 3 2.2z"/></svg>
+                  <span class="ft-slot-label">
+                    <span class="ft-slot-track" id="playLabelTrack">
+                      <span>Listen Episode</span>
+                      <span>Play · 44:18</span>
+                    </span>
+                  </span>
+                </button>
+                <button type="button" class="ft-btn ft-btn-ghost speed-btn" id="speedBtn" aria-label="Change playback speed">1.0×</button>
+              </div>
+              <div class="time-readout">
+                <strong id="elapsedTime">08:42</strong> / 44:18
+              </div>
+            </div>
+
+            <div class="scrubber-wrap">
+              <div class="ruler-row ft-ruler" id="tickRuler" role="group" aria-label="Timeline scrubber"></div>
+              <div class="active-chapter-caption">
+                <span id="activeChapterText">02 · Measuring Craft Before Writing CSS</span>
+                <span id="progressPct">20%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Chapter Index -->
+        <section class="section-block" data-xray-zone="chapters" aria-labelledby="chaptersHeading">
+          <div class="xray-tag">
+            <strong>Component:</strong> .ft-row (Linear + LAX SPACE hairline row, tabular-nums timestamps, 6px horizontal hover nudge)
+          </div>
+          <h2 class="section-heading" id="chaptersHeading">
+            <span>Chapters</span>
+            <span class="section-count">05 SEGMENTS</span>
+          </h2>
+          <div class="chapter-list" id="chapterList"></div>
+        </section>
+
+        <!-- Show Notes -->
+        <section class="section-block notes-body" data-xray-zone="notes" aria-labelledby="notesHeading">
+          <div class="xray-tag">
+            <strong>Tokens:</strong> --taste-sans (62ch reading measure), --taste-serif/--taste-display pull quote with 2px --taste-accent rule
+          </div>
+          <h2 class="section-heading" id="notesHeading">
+            <span>Show Notes</span>
+            <span class="section-count">TRANSCRIPT EXCERPT</span>
+          </h2>
+          <p>
+            Most interfaces fail long before a single animation curve is tuned. They fail when a page borrows a headline font from one reference, a dark card border from a second, and a loud neon gradient from a third—leaving no coherent ground for the content to rest on.
+          </p>
+          <blockquote class="pull-quote">
+            “Good taste is rarely adding one more visual trick. It is deciding which four things you refuse to put on the screen so the fifth thing can carry real weight.”
+            <footer>— Maren Lindqvist, at 19:14</footer>
+          </blockquote>
+          <p>
+            In this conversation we walk through extracting real CSS custom properties from live sites, swapping commercial fonts cleanly to open-license Google Fonts equivalents, and expressing a single signature interaction so it degrades effortlessly under <code>prefers-reduced-motion</code>.
+          </p>
+        </section>
+      </div>
+
+      <!-- Right Sidebar -->
+      <aside class="sidebar">
+        <!-- Guest Card with Peeling Sticker Corner -->
+        <section class="ft-card ft-peel" data-xray-zone="guest">
+          <div class="xray-tag">
+            <strong>Component:</strong> .ft-card.ft-peel (Trevor Noah 22px→36px peeling sticker corner on hover)
+          </div>
+          <div class="guest-header">
+            <div class="guest-monogram" aria-hidden="true">ML</div>
+            <div>
+              <h2 class="guest-name">Maren Lindqvist</h2>
+              <p class="guest-role">Principal Design Engineer · Studio Nord</p>
+            </div>
+          </div>
+          <p class="guest-bio">
+            Designs tactile web tools, optical type systems, and low-latency audio interfaces. Author of <em>Quiet Interfaces</em>.
+          </p>
+          <ul class="link-list">
+            <li><a href="#chaptersHeading"><span>Measured Token Checklist</span><span>↓</span></a></li>
+            <li><a href="#notesHeading"><span>Typography Pairing Notes</span><span>↓</span></a></li>
+            <li><a href="#dispatchHeading"><span>Monthly Fieldnotes Dispatch</span><span>↓</span></a></li>
+          </ul>
+        </section>
+
+        <!-- Dispatch Card with Chamfered CTA -->
+        <section class="ft-card" data-xray-zone="dispatch">
+          <div class="xray-tag">
+            <strong>Component:</strong> .ft-btn-primary.ft-chamfer (Charles Leclerc 45° top-right clip-path chamfer)
+          </div>
+          <h2 class="card-title" id="dispatchHeading">Weekly Fieldnotes</h2>
+          <p class="card-copy">
+            One measured interface teardown and one reusable CSS token recipe every Friday morning.
+          </p>
+          <form class="dispatch-form" id="dispatchForm">
+            <label for="dispatchEmail" class="spec-label">Email address</label>
+            <input id="dispatchEmail" class="dispatch-input" type="email" required placeholder="you@studio.example" autocomplete="email" />
+            <button type="submit" class="ft-btn ft-btn-primary ft-chamfer">Subscribe to Dispatch</button>
+            <p class="dispatch-status" id="dispatchStatus" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <!-- Live Active Preset Spec Card -->
+        <section class="ft-card spec-card" data-xray-zone="spec" aria-label="Active taste tokens summary">
+          <div class="xray-tag">
+            <strong>Live Mapping:</strong> Bound to [data-taste] on &lt;html&gt; · switches all CSS variables without rewriting markup
+          </div>
+          <h2 class="card-title">Active Taste Spec</h2>
+          <div class="spec-row">
+            <span class="spec-label">Preset</span>
+            <span class="spec-value" id="specName">Fango Default</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-label">Archetype</span>
+            <span class="spec-value" id="specArchetype">Warm Editorial Reference</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-label">Source</span>
+            <span class="spec-value" id="specSource">fango-taste baseline</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-label">Fonts</span>
+            <span class="spec-value" id="specFonts">Instrument Serif + Plus Jakarta Sans + JetBrains Mono</span>
+          </div>
+          <ol class="spec-rules" id="specRules"></ol>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const PRESETS = [{"slug":"fango-default","name":"Fango Default","archetype":"Warm Editorial Reference","url":"","displayUrl":"fango-taste baseline","fonts":"Instrument Serif + Plus Jakarta Sans + JetBrains Mono","rules":["Warm paper ground #f5f3ee with obsidian #121210 ink and cobalt #0b41c2 focus accent","Editorial serif display paired with restrained geometric sans body and mono timestamps"]},{"slug":"human-md","name":"HUMAN.md","archetype":"Klein Blue Markdown Manifesto","url":"https://www.human-md.ai/","displayUrl":"human-md.ai","fonts":"Bricolage Grotesque + Instrument Serif + Cutive Mono","rules":["Pair saturated Klein blue #0b41c2 (48% area) with warm stone #d1c2af and bone ink #f4efe8, never cool #ffffff","Mix Bricolage Grotesque 800 (-0.045em) with Instrument Serif 400 (-0.01em) inside the same hero title lockup","Use Cutive Mono 12-15px (0.04-0.12em tracking) with literal ## and > markdown tokens as structural metadata","Reserve vermilion #fc4109 for tiny punctuation dots (≤4% area) and bubblegum #ffabc8 strictly for the index pill","Drive scroll and hover shifts with 500ms cubic-bezier(0.16, 1, 0.3, 1); keep film grain stepped at 0.9s steps(6)"]},{"slug":"trevor-noah","name":"Trevor Noah","archetype":"Cutout Editorial Stage","url":"https://www.trevornoah.com/","displayUrl":"trevornoah.com","fonts":"Space Grotesk","rules":["Stage midnight navy #1d2440 above matte charcoal #2b2b2b with warm bone ink #f9fcf4, never cold grey","Set hero wordmark edge-to-edge in bold coral-pink #ff9bb4 at 0.95 line-height, letting foreground cutouts overlap it","Frame editorial copy at 19px/1.40 with italic 23px/1.60 attributions and coral #ff9bb4 emphasis spans","Keep primary buttons high-contrast #f9fcf4 pills (radius 60px) paired with a circular = menu button","Float tactile cutouts and peeling-corner cards with drop-shadow(0 8px 12px rgba(0,0,0,0.35))"]},{"slug":"lax-space","name":"LAX SPACE","archetype":"Architectural Raw Concrete","url":"https://www.laxspace.co/","displayUrl":"laxspace.co","fonts":"Plus Jakarta Sans + Space Mono","rules":["Set the entire studio on matte concrete #cbcbcb with pure #000000 ink and 50% black secondary copy","Use razor-sharp 0px corners on buttons and panels (only embedded video frames carry 8px radius) with 1px #000 rules","Pair ultra-light display numerals (weight 200, -0.06em tracking) with 10px tracked 0.10em // role tags","Anchor viewport edges with micro-telemetry (Points, FPS, [Tab], [Space]) and a thick 6px DESIGN—CODE bar","Keep UI hover transitions crisp at 200ms ease-in-out and spatial transforms at 500ms ease-in-out"]},{"slug":"itom","name":"ITom","archetype":"Hand-Drawn Paper Diorama","url":"https://itomdev.com/","displayUrl":"itomdev.com","fonts":"Cabin Sketch","rules":["Hold 86%+ of the viewport in monochrome paper #fafafa and graphite ink #0a0a0a so color stickers read as interactive hotspots","Pair Cabin Sketch 700 headings with crisp Inter 400/700 16px body copy so instructions stay effortlessly legible","Use concentric counter-rotating dashed rings (10s clockwise, 4s counter-clockwise) for loading and focus targets","Frame status prompts in jagged torn-paper banners with a crisp 1px graphite outline and toggleable [ON/OFF] audio cue"]},{"slug":"felix-rieseberg","name":"Felix Rieseberg","archetype":"Nocturnal CRT Desk & VHS Tape","url":"https://felixrieseberg.com/","displayUrl":"felixrieseberg.com","fonts":"Archivo + VT323","rules":["Set the night room on #07080d with warm cream #efe9dc text and muted lavender-grey #a29fae nav links","Pair bold Archivo 800 uppercase (0.03em tracking) for identity with VT323 19-31px (0.06-0.07em) for CRT OSD controls","Render CRT depth via radial phosphor gradient (#5d7ddb → #3a55b3), 1px/3px scanlines, and inset 12px dark vignette","Always provide an accessible LO-FI toggle pill (radius 999px, #141218@55%, 1px white@14%, backdrop-blur 8px) to drop 3D overhead","Keep CRT flicker subtle (3.3s steps(1)) and opacity transitions restrained at 200-450ms ease"]},{"slug":"lando-norris","name":"Lando Norris","archetype":"Tactical Acid-Lime Telemetry","url":"https://landonorris.com/","displayUrl":"landonorris.com","fonts":"Anton","rules":["Pair tactical olive #282c20 and obsidian #111112 against warm alabaster #f4f4ed, bridged by a single #d2ff00 acid-lime accent","Compress uppercase display statements to 0.83-0.89 line-height and -0.025em tracking for poster-like velocity","Contrast massive 60-110px headlines with 9-12px uppercase telemetry badges (NEXT RACE, SEASON 2025)","Use crisp 7-10px corners on action blocks and 1px #d2ff00 wireframe borders on dark olive panels","Reserve full-bleed #d2ff00 strictly for brief brand accents and primary CTA buttons, never long-form reading backgrounds"]},{"slug":"charles-leclerc","name":"Charles Leclerc","archetype":"Notched Motorsport Editorial","url":"https://charlesleclerc.com/en/","displayUrl":"charlesleclerc.com/en","fonts":"Big Shoulders Display","rules":["Frame hero media inside a light #f1f1f1 bezel with diagonal 45deg notched corner tabs for brand mark and primary CTA","Set poster headlines in ultra-condensed uppercase (0.74-0.84 line-height) over a subtle -6deg slanted telemetry grid","Pair towering condensed display with Manrope 500 body at 15px/1.20 (-0.01em) and 10-12px uppercase 0.04em chapter labels","Separate editorial chapters with a full-width 1px solid #000016 rule and a 6px leading dot before uppercase section names","Apply 5-8px radii on media cards and reserve Scuderia crimson #e4032e for active toggles and high-priority signals"]},{"slug":"rauno","name":"Rauno Freiberg","archetype":"Swiss Kinetic Gallery","url":"https://rauno.me/","displayUrl":"rauno.me","fonts":"Inter + JetBrains Mono","rules":["Float pure #ffffff exhibition frames on #ededed gallery mat with 14px #6f6f6f top-left captions outside the frame","Stagger 50-85px weight-400 neo-grotesque lines intentionally across a single flat primary shape (#ffff02 or Display-P3 orange)","Use a single 1px #8f8f8f tick-ruler scrubber (active slide widens to a 24px rectangle) instead of dots or bulky nav bars","Anchor geometric compositions with a tiny 12px cobalt #056ff7 + crosshair at optical center","Keep hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount"]},{"slug":"linear","name":"Linear","archetype":"Obsidian Precision Instrument","url":"https://linear.app/","displayUrl":"linear.app","fonts":"Inter + JetBrains Mono","rules":["Layer #08090a ground, #0f1011 panels and 2-5% white hovers bound by 1px rgba(255,255,255,0.08) hairlines","Set headings in Inter 500-510 at 48px/1.00 (-0.022em) and body at 15px/1.60 (-0.011em) using #f7f8f8 → #d0d6e0 → #8a8f98","Keep UI controls crisp: 8px radius on action buttons, 12px on panels, 9999px only on status pills and top CTA","Confine saturated hues (#27a644 green, #f34e52 red, #5e6ad2 indigo) to 7-10% tinted status badges and 6px status dots","Limit hover feedback to 120-160ms ease-out color/border shifts; nothing moves more than 2px"]},{"slug":"daylight","name":"Daylight Computer","archetype":"Warm Daylight Editorial Hardware","url":"https://daylightcomputer.com/","displayUrl":"daylightcomputer.com","fonts":"Instrument Serif","rules":["Set dark surfaces in moss #18190f / #272819 with cream #faf5f2 and paper #e8ded8, never cold blue-grey","Set editorial headlines in high-contrast serif at 60-65px/0.97 with tight -0.04em tracking for poetic calm","Pair serif headlines with clean sans 18-21px/1.25 body and 12-14px uppercase availability status badges","Use warm amber #ff9d00 for the single primary ORDER button (#18190f ink) and 1.5-2px highlighted card frames","Inset hero scenes inside a 14px rounded frame with translucent #18190f@80% floating cards and 10% white hairlines"]}];
+
+    const CHAPTERS = [
+      { num: '01', title: 'Why Most Interfaces Feel Generic', sec: 0, label: '00:00' },
+      { num: '02', title: 'Measuring Craft Before Writing CSS', sec: 522, label: '08:42' },
+      { num: '03', title: 'One Surgical Accent & 90% Restrained Ground', sec: 1154, label: '19:14' },
+      { num: '04', title: 'Swapping Commercial Type to Open Fonts', sec: 1740, label: '29:00' },
+      { num: '05', title: 'Encoding Micro-Interactions That Degrade Cleanly', sec: 2215, label: '36:55' }
+    ];
+    const TOTAL_SEC = 2658; // 44:18
+    const TICKS = 24;
+
+    let currentSec = 522;
+    let isPlaying = false;
+    let speedIndex = 0;
+    const speeds = [1, 1.25, 1.5];
+    let timer = null;
+
+    const htmlEl = document.documentElement;
+    const presetStrip = document.getElementById('presetStrip');
+    const xrayToggle = document.getElementById('xrayToggle');
+    const playBtn = document.getElementById('playBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playLabelTrack = document.getElementById('playLabelTrack');
+    const speedBtn = document.getElementById('speedBtn');
+    const elapsedEl = document.getElementById('elapsedTime');
+    const progressPctEl = document.getElementById('progressPct');
+    const activeChapterText = document.getElementById('activeChapterText');
+    const tickRuler = document.getElementById('tickRuler');
+    const chapterList = document.getElementById('chapterList');
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function applyTaste(slug, syncUrl = true) {
+      const found = PRESETS.find((p) => p.slug === slug) || PRESETS[0];
+      htmlEl.setAttribute('data-taste', found.slug);
+      presetStrip.querySelectorAll('.preset-pill').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.slug === found.slug));
+      });
+
+      document.getElementById('specName').textContent = found.name;
+      document.getElementById('specArchetype').textContent = found.archetype;
+      document.getElementById('specFonts').textContent = found.fonts;
+      const srcEl = document.getElementById('specSource');
+      if (found.url) {
+        srcEl.innerHTML = '';
+        const a = document.createElement('a');
+        a.href = found.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = found.displayUrl + ' ↗';
+        srcEl.appendChild(a);
+      } else {
+        srcEl.textContent = found.displayUrl;
+      }
+
+      const rulesEl = document.getElementById('specRules');
+      rulesEl.innerHTML = '';
+      found.rules.slice(0, 3).forEach((r) => {
+        const li = document.createElement('li');
+        li.textContent = r;
+        rulesEl.appendChild(li);
+      });
+
+      if (syncUrl && window.history && window.history.replaceState) {
+        const url = new URL(window.location.href);
+        if (found.slug === 'fango-default') {
+          url.searchParams.delete('taste');
+        } else {
+          url.searchParams.set('taste', found.slug);
+        }
+        window.history.replaceState(null, '', url.toString());
+      }
+    }
+
+    function renderPresets() {
+      PRESETS.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-pill';
+        btn.dataset.slug = p.slug;
+        btn.textContent = p.name;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', () => applyTaste(p.slug));
+        presetStrip.appendChild(btn);
+      });
+    }
+
+    function renderTicks() {
+      for (let i = 0; i < TICKS; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ft-tick';
+        btn.setAttribute('aria-label', 'Jump to ' + Math.round((i / (TICKS - 1)) * 100) + '%');
+        btn.addEventListener('click', () => {
+          currentSec = Math.round((i / (TICKS - 1)) * TOTAL_SEC);
+          syncPlayerUI();
+        });
+        tickRuler.appendChild(btn);
+      }
+    }
+
+    function renderChapters() {
+      CHAPTERS.forEach((ch, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'ft-row';
+        row.dataset.index = String(idx);
+        row.innerHTML =
+          '<span class="chapter-left">' +
+            '<span class="chapter-num">' + ch.num + '</span>' +
+            '<span class="chapter-name">' + ch.title + '</span>' +
+          '</span>' +
+          '<span class="chapter-row-time">' + ch.label + '</span>';
+        row.addEventListener('click', () => {
+          currentSec = ch.sec;
+          syncPlayerUI();
+        });
+        chapterList.appendChild(row);
+      });
+    }
+
+    function syncPlayerUI() {
+      const pct = Math.min(1, Math.max(0, currentSec / TOTAL_SEC));
+      const activeTick = Math.round(pct * (TICKS - 1));
+      elapsedEl.textContent = formatTime(currentSec);
+      progressPctEl.textContent = Math.round(pct * 100) + '%';
+
+      tickRuler.querySelectorAll('.ft-tick').forEach((t, i) => {
+        t.setAttribute('aria-current', i === activeTick ? 'true' : 'false');
+      });
+
+      let activeChIdx = 0;
+      for (let i = 0; i < CHAPTERS.length; i++) {
+        if (currentSec >= CHAPTERS[i].sec) activeChIdx = i;
+      }
+      const ch = CHAPTERS[activeChIdx];
+      activeChapterText.textContent = ch.num + ' · ' + ch.title;
+
+      chapterList.querySelectorAll('.ft-row').forEach((r, i) => {
+        r.setAttribute('aria-current', i === activeChIdx ? 'true' : 'false');
+      });
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      playBtn.setAttribute('aria-pressed', String(isPlaying));
+      if (isPlaying) {
+        playIcon.innerHTML = '<rect x="3" y="2.2" width="3" height="9.6" rx="0.6"/><rect x="8.2" y="2.2" width="3" height="9.6" rx="0.6"/>';
+        playLabelTrack.innerHTML = '<span>Pause Episode</span><span>Playing · ' + speeds[speedIndex] + '×</span>';
+        timer = window.setInterval(() => {
+          currentSec += speeds[speedIndex];
+          if (currentSec >= TOTAL_SEC) {
+            currentSec = 0;
+            togglePlay();
+          }
+          syncPlayerUI();
+        }, 1000);
+      } else {
+        playIcon.innerHTML = '<path d="M3 2.2v9.6L11.5 7 3 2.2z"/>';
+        playLabelTrack.innerHTML = '<span>Listen Episode</span><span>Play · 44:18</span>';
+        if (timer) window.clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    playBtn.addEventListener('click', togglePlay);
+    speedBtn.addEventListener('click', () => {
+      speedIndex = (speedIndex + 1) % speeds.length;
+      speedBtn.textContent = speeds[speedIndex].toFixed(speeds[speedIndex] === 1 ? 1 : 2).replace(/0$/, '') + '×';
+      if (isPlaying) {
+        playLabelTrack.innerHTML = '<span>Pause Episode</span><span>Playing · ' + speeds[speedIndex] + '×</span>';
+      }
+    });
+
+    xrayToggle.addEventListener('click', () => {
+      const next = !document.body.classList.contains('xray-on');
+      document.body.classList.toggle('xray-on', next);
+      xrayToggle.setAttribute('aria-pressed', String(next));
+    });
+
+    document.getElementById('dispatchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('dispatchEmail');
+      const status = document.getElementById('dispatchStatus');
+      status.textContent = 'Confirmed — ' + input.value.trim() + ' added to Friday Fieldnotes (demo).';
+      input.value = '';
+    });
+
+    renderPresets();
+    renderTicks();
+    renderChapters();
+    syncPlayerUI();
+
+    const params = new URLSearchParams(window.location.search);
+    const initialTaste = params.get('taste') || 'fango-default';
+    applyTaste(initialTaste, false);
+    if (params.get('xray') === '1') {
+      document.body.classList.add('xray-on');
+      xrayToggle.setAttribute('aria-pressed', 'true');
+    }
+  </script>
+</body>
+</html>

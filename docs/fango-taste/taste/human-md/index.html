@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · HUMAN.md</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,700;12..96,800&family=Cutive+Mono&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+  :root { --canvas: #141416; --canvas-ink: #94949c; --canvas-ink-strong: #f0f0f2; --canvas-panel: rgba(28,28,32,.92); --canvas-line: rgba(255,255,255,.12); }
+  :root {
+    --taste-ground: #0b41c2;
+    --taste-surface: #d1c2af;
+    --taste-ink: #f4efe8;
+    --taste-ink-dark: #201e1f;
+    --taste-ink-soft: rgba(244, 239, 232, 0.78);
+    --taste-accent: #fc4109;
+    --taste-accent-soft: #ffabc8;
+    --taste-line: rgba(244, 239, 232, 0.22);
+    --taste-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+    --taste-serif: 'Instrument Serif', Georgia, serif;
+    --taste-mono: 'Cutive Mono', ui-monospace, monospace;
+    --taste-radius: 999px;
+    --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+</style>
+<script src="../canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · HUMAN.md
+Source:   https://www.human-md.ai/ · captured 2026-12-08
+Feels:    vivid Klein-blue pigment wall over warm travertine, oversized mixed sans-serif display, raw markdown syntax used as live navigation chrome
+Rules:
+          - Pair saturated Klein blue #0b41c2 (48% area) with warm stone #d1c2af and bone ink #f4efe8, never cool #ffffff
+          - Mix Bricolage Grotesque 800 (-0.045em) with Instrument Serif 400 (-0.01em) inside the same hero title lockup
+          - Use Cutive Mono 12-15px (0.04-0.12em tracking) with literal ## and > markdown tokens as structural metadata
+          - Reserve vermilion #fc4109 for tiny punctuation dots (≤4% area) and bubblegum #ffabc8 strictly for the index pill
+          - Drive scroll and hover shifts with 500ms cubic-bezier(0.16, 1, 0.3, 1); keep film grain stepped at 0.9s steps(6)
+Swaps:    none (Bricolage Grotesque, Instrument Serif, and Cutive Mono are all open-license Google Fonts used natively)
+Avoid:    generic dark SaaS cards, pure #fff text on cobalt blue, dropping the warm travertine anchor, turning markdown syntax into decorative code blocks
+-->
+
+<template id="palette" data-name="Palette · measured colour shares and roles" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px 'Bricolage Grotesque', system-ui, sans-serif; }
+    .wrap { padding: 28px 30px; }
+    .strip { display: flex; height: 112px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:48;background:#0b41c2"></div><div style="flex:18;background:#d1c2af"></div><div style="flex:16;background:#201e1f"></div><div style="flex:11;background:#f4efe8"></div><div style="flex:4;background:#fc4109"></div><div style="flex:3;background:#ffabc8"></div></div>
+    <div class="keys">
+      <div><i style="background:#0b41c2"></i><span class="hex">#0b41c2</span><div class="role">ground · 48%<br>main pigment blue wall</div></div>
+      <div><i style="background:#d1c2af"></i><span class="hex">#d1c2af</span><div class="role">surface · 18%<br>warm travertine floor band</div></div>
+      <div><i style="background:#201e1f"></i><span class="hex">#201e1f</span><div class="role">ink-dark · 16%<br>obsidian base & dark contrast bands</div></div>
+      <div><i style="background:#f4efe8"></i><span class="hex">#f4efe8</span><div class="role">ink-light · 11%<br>warm bone display & body copy</div></div>
+      <div><i style="background:#fc4109"></i><span class="hex">#fc4109</span><div class="role">accent · 4%<br>punctuation dot, blockquote markers</div></div>
+      <div><i style="background:#ffabc8"></i><span class="hex">#ffabc8</span><div class="role">accent-soft · 3%<br>index pill button</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Bricolage Grotesque specimens and swaps" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
+    .card { padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-family: 'Instrument Serif', Georgia, serif; font-size: 108px; line-height: 0.84; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font: 400 12px/1.3 'Bricolage Grotesque', system-ui, sans-serif; color: var(--taste-ink-soft); text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 1.45; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:800;font-family:var(--taste-sans)">Built by hand<span>800 · hero wordmark</span></div>
+      <div style="font-weight:700;font-family:var(--taste-sans)">## chapter index<span>700 · markdown headings & pills</span></div>
+      <div style="font-weight:300;font-family:var(--taste-sans)">Plain words outlast trends<span>300 · manifesto display statements</span></div>
+      <div style="font-weight:400;font-family:var(--taste-serif)">editorial.md<span>400 · Instrument Serif contrast</span></div>
+      <div style="font-weight:400;font-family:var(--taste-mono)">> field note · apr 2026<span>400 · Cutive Mono metadata</span></div>
+    </div>
+    <div class="name">Swaps: none (Bricolage Grotesque, Instrument Serif, and Cutive Mono are all open-license Google Fonts used natively)</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to metadata" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Bricolage Grotesque', system-ui, sans-serif; }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 16px 30px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  </style>
+  <div class="row"><span style="font: 800 56px/56px var(--taste-sans); letter-spacing: -0.045em;">NOTES.md</span><span class="label">display · 800 · 56/56 · -0.045em</span></div>
+  <div class="row"><span style="font: 300 38px/42px var(--taste-sans); letter-spacing: -0.03em;">A reminder, in plain text,</span><span class="label">statement · 300 · 38/42 · -0.03em</span></div>
+  <div class="row"><span style="font: 700 22px/28px var(--taste-sans); letter-spacing: -0.01em;">## what this manifesto holds</span><span class="label">heading · 700 · 22/28 · -0.01em</span></div>
+  <div class="row"><span style="font: 400 14px/20px var(--taste-mono); letter-spacing: 0.04em; color: var(--taste-ink-soft);">> edited at the kitchen table, morning coffee #2.</span><span class="label">mono · 400 · 14/20 · +0.04em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · Klein blue pigment wall, mixed wordmark and travertine floor" data-w="920">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .stage { position: relative; min-height: 440px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+                 background: radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.10), transparent 60%), var(--taste-ground); }
+        .nav { display: flex; justify-content: space-between; align-items: center; padding: 24px 36px; font-size: 14px; font-weight: 700; }
+        .brand { display: inline-flex; align-items: center; gap: 8px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--taste-accent); display: inline-block; }
+        .nav-r { display: inline-flex; align-items: center; gap: 18px; }
+        .pill { background: var(--taste-accent-soft); color: var(--taste-ink-dark); padding: 8px 18px; border-radius: 999px; font-weight: 700; font-size: 13px; letter-spacing: -0.01em; }
+        .lockup { padding: 12px 36px 24px; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+        .lockup .sans { font: 800 112px/0.92 var(--taste-sans); letter-spacing: -0.045em; color: var(--taste-ink); }
+        .lockup .vdot { width: 22px; height: 22px; border-radius: 50%; background: var(--taste-accent); display: inline-block; margin: 0 4px; transform: translateY(-4px); }
+        .lockup .serif { font: 400 108px/0.92 var(--taste-serif); letter-spacing: -0.01em; color: var(--taste-ink); }
+        .floor { background: linear-gradient(180deg, #c9b9a4 0%, var(--taste-surface) 100%); color: var(--taste-ink-dark); padding: 24px 36px 26px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+        .quotes { font: 400 13px/1.65 var(--taste-mono); letter-spacing: 0.04em; }
+        .quotes b { color: var(--taste-accent); font-weight: 700; margin-right: 8px; }
+        .meta { font: 400 11px/1.4 var(--taste-mono); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.72; text-align: right; }
+        .lamp { position: absolute; right: 44px; top: 88px; width: 92px; height: 240px; pointer-events: none; }
+      </style>
+      <div class="stage">
+        <div class="nav">
+          <div class="brand">CRAFT.md <i class="dot"></i></div>
+          <div class="nav-r"><span>read</span><span class="pill">index =</span></div>
+        </div>
+        <div class="lockup">
+          <span class="sans">CRAFT</span><i class="vdot"></i><span class="serif">md</span>
+        </div>
+        <svg class="lamp" viewBox="0 0 92 240" aria-hidden="true">
+          <path d="M58 18 L58 220" stroke="#fc4109" stroke-width="5" stroke-linecap="round"/>
+          <ellipse cx="58" cy="222" rx="28" ry="8" fill="#fc4109"/>
+          <path d="M58 20 Q42 8 24 22 L8 52 L48 64 L54 32 Z" fill="#fc4109"/>
+          <ellipse cx="28" cy="58" rx="18" ry="6" fill="#f4efe8" opacity=".88"/>
+        </svg>
+        <div class="floor">
+          <div class="quotes">
+            <div><b>&gt;</b>a working manifesto. field notes, mostly.</div>
+            <div><b>&gt;</b>not a pitch deck. not a growth funnel.</div>
+            <div><b>&gt;</b>edited on a rainy morning with black coffee.</div>
+          </div>
+          <div class="meta">EDITION 04<br>DEC 08, 2026</div>
+        </div>
+      </div>
+</template>
+
+<template id="primary-button" data-name="Button · primary and secondary states" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 18px; padding: 28px 32px; align-items: center; }
+        .lbl { font: 400 11px/1 var(--taste-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--taste-ink-soft); }
+        button { font: 700 14px/1 var(--taste-sans); letter-spacing: -0.01em; border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer;
+                 transition: transform 280ms var(--taste-ease), background-color 240ms var(--taste-ease), color 240ms; }
+        .primary { background: var(--taste-accent-soft); color: var(--taste-ink-dark); }
+        .primary:hover, .primary.is-hover { background: var(--taste-ink); transform: translateY(-2px); }
+        .ghost { background: transparent; color: var(--taste-ink); box-shadow: inset 0 0 0 1px var(--taste-line); }
+        .ghost:hover, .ghost.is-hover { background: rgba(244,239,232,.12); }
+        button:active, button.is-press { transform: scale(0.96); }
+        button:focus-visible, button.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+      </style>
+      <div class="grid">
+        <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+        <button class="primary" type="button">index =</button><button class="primary is-hover" type="button">index =</button><button class="primary is-press" type="button">index =</button><button class="primary is-focus" type="button">index =</button>
+        <button class="ghost" type="button">skip to text</button><button class="ghost is-hover" type="button">skip to text</button><button class="ghost is-press" type="button">skip to text</button><button class="ghost is-focus" type="button">skip to text</button>
+      </div>
+</template>
+
+<template id="interaction" data-name="Interaction · markdown sticky chapter bar and scroll pulse" data-w="560">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .wrap { padding: 28px 32px; display: grid; gap: 20px; }
+        .bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-radius: 12px; background: rgba(32,30,31,.28); border: 1px solid var(--taste-line); }
+        .crumbs { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--taste-accent); }
+        .chap { color: var(--taste-ink-soft); transition: opacity 320ms var(--taste-ease), transform 320ms var(--taste-ease); }
+        .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+        .tab { font: 400 12px/1 var(--taste-mono); color: var(--taste-ink); background: transparent; border: 1px solid var(--taste-line); border-radius: 999px; padding: 7px 13px; cursor: pointer; transition: background-color 220ms, color 220ms; }
+        .tab[aria-pressed="true"] { background: var(--taste-accent-soft); color: var(--taste-ink-dark); border-color: transparent; }
+        .tab:focus-visible, .pause:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+        .cue-row { display: flex; align-items: center; justify-content: space-between; font: 400 12px/1 var(--taste-mono); color: var(--taste-ink-soft); }
+        .cue { display: inline-flex; align-items: center; gap: 10px; }
+        .line { width: 2px; height: 28px; background: var(--taste-accent); transform-origin: 50% 0; animation: hint 2.2s cubic-bezier(.65,0,.35,1) infinite; }
+        .paused .line { animation-play-state: paused; }
+        .pause { font: 400 12px/1 var(--taste-mono); background: none; border: 1px solid var(--taste-line); color: var(--taste-ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+        @keyframes hint { 0% { transform-origin: 50% 0; transform: scaleY(0); } 45% { transform-origin: 50% 0; transform: scaleY(1); } 55% { transform-origin: 50% 100%; transform: scaleY(1); } 100% { transform-origin: 50% 100%; transform: scaleY(0); } }
+        @media (prefers-reduced-motion: reduce) { .line { animation: none; transform: scaleY(1); } .chap, .tab { transition: none; } }
+      </style>
+      <div class="wrap">
+        <div class="bar">
+          <div class="crumbs"><span>CRAFT.md</span><i class="dot"></i><span class="chap">## 01 plain text</span></div>
+          <span style="font:400 11px/1 var(--taste-mono);opacity:.7">scroll synced</span>
+        </div>
+        <div class="tabs">
+          <button class="tab" type="button" aria-pressed="true" data-c="## 01 plain text">## 01 plain text</button>
+          <button class="tab" type="button" aria-pressed="false" data-c="## 02 break rules">## 02 break rules</button>
+          <button class="tab" type="button" aria-pressed="false" data-c="## 03 keep warmth">## 03 keep warmth</button>
+        </div>
+        <div class="cue-row">
+          <div class="cue"><span class="line"></span><span>scroll cue · 2200ms</span></div>
+          <button class="pause" type="button">Pause</button>
+        </div>
+      </div>
+</template>
+<script>
+  taste.setup('interaction', (root) => {
+      const chap = root.querySelector('.chap'), tabs = [...root.querySelectorAll('.tab')], wrap = root.querySelector('.wrap'), pause = root.querySelector('.pause');
+      let idx = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const set = (i) => { idx = i; tabs.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); chap.textContent = tabs[i].dataset.c; };
+      tabs.forEach((b, i) => b.addEventListener('click', () => set(i)));
+      if (paused) { wrap.classList.add('paused'); pause.hidden = true; return; }
+      const id = setInterval(() => { if (!paused) set((idx + 1) % tabs.length); }, 2200);
+      pause.addEventListener('click', () => { paused = !paused; wrap.classList.toggle('paused', paused); pause.textContent = paused ? 'Play' : 'Pause'; });
+      return () => clearInterval(id);
+    });
+</script>
+
+<template id="application" data-name="Application · independent podcast card in this taste" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .card { padding: 28px 32px; display: grid; gap: 18px; }
+        .top { display: flex; justify-content: space-between; align-items: center; font: 400 12px/1 var(--taste-mono); color: var(--taste-ink-soft); }
+        h3 { margin: 0; font: 300 32px/1.08 var(--taste-sans); letter-spacing: -0.03em; }
+        h3 em { font: italic 400 34px/1.08 var(--taste-serif); }
+        .strip { background: var(--taste-surface); color: var(--taste-ink-dark); border-radius: 14px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+        .strip span { font: 400 13px/1.4 var(--taste-mono); }
+        .strip b { color: var(--taste-accent); }
+        .btn { background: var(--taste-ink-dark); color: var(--taste-ink); border: 0; border-radius: 999px; padding: 9px 16px; font: 700 13px/1 var(--taste-sans); cursor: pointer; }
+        .btn:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+      </style>
+      <div class="card">
+        <div class="top"><span>## podcast · ep 42</span><span>38 min</span></div>
+        <h3>Writing interfaces that feel <em>unmistakably</em> alive</h3>
+        <div class="strip">
+          <span><b>&gt;</b> 04:12 — why blue pigment beats safe grey</span>
+          <button class="btn" type="button">Listen</button>
+        </div>
+      </div>
+</template>
+</body>
+</html>

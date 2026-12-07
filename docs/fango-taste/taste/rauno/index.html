@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Rauno Freiberg</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+  :root { --canvas: #e6e5e0; --canvas-ink: #5a5a5e; --canvas-ink-strong: #151517; --canvas-panel: rgba(255,255,255,.92); --canvas-line: rgba(0,0,0,.10); }
+  :root {
+    --taste-ground: #ededed;
+    --taste-surface: #ffffff;
+    --taste-ink: #171717;
+    --taste-ink-soft: #6f6f6f;
+    --taste-accent: #ffff02;
+    --taste-accent-blue: #056ff7;
+    --taste-line: #8f8f8f;
+    --taste-sans: 'Inter', system-ui, sans-serif;
+    --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --taste-radius: 12px;
+    --taste-ease: ease-in-out;
+  }
+</style>
+<script src="../canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Rauno Freiberg
+Source:   https://rauno.me/ · captured 2026-12-08
+Feels:    quiet #ededed museum mat holding crisp white exhibition frames, one pure electric-yellow circle, cobalt crosshair calibration, and a tactile top tick-ruler scrubber
+Rules:
+          - Float pure #ffffff exhibition frames on #ededed gallery mat with 14px #6f6f6f top-left captions outside the frame
+          - Stagger 50-85px weight-400 neo-grotesque lines intentionally across a single flat primary shape (#ffff02 or Display-P3 orange)
+          - Use a single 1px #8f8f8f tick-ruler scrubber (active slide widens to a 24px rectangle) instead of dots or bulky nav bars
+          - Anchor geometric compositions with a tiny 12px cobalt #056ff7 + crosshair at optical center
+          - Keep hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount
+Swaps:    Custom X (dd.woff2) → Inter 400/500: custom portfolio face; JetBrains Mono is native Google Font
+Avoid:    drop shadows under gallery frames, bold 700+ weights on display copy, multi-color gradients, noisy chrome around the artwork
+-->
+
+<template id="palette" data-name="Palette · measured colour shares and roles" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px 'Inter', system-ui, sans-serif; }
+    .wrap { padding: 28px 30px; }
+    .strip { display: flex; height: 112px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:44;background:#ededed"></div><div style="flex:34;background:#ffffff"></div><div style="flex:11;background:#ffff02"></div><div style="flex:7;background:#171717"></div><div style="flex:2;background:#056ff7"></div><div style="flex:2;background:#6f6f6f"></div></div>
+    <div class="keys">
+      <div><i style="background:#ededed"></i><span class="hex">#ededed</span><div class="role">ground · 44%<br>museum gallery mat backdrop</div></div>
+      <div><i style="background:#ffffff"></i><span class="hex">#ffffff</span><div class="role">surface · 34%<br>framed exhibition slide canvas</div></div>
+      <div><i style="background:#ffff02"></i><span class="hex">#ffff02</span><div class="role">accent-yellow · 11%<br>signature geometric sun disc</div></div>
+      <div><i style="background:#171717"></i><span class="hex">#171717</span><div class="role">ink · 7%<br>staggered neo-grotesque statements</div></div>
+      <div><i style="background:#056ff7"></i><span class="hex">#056ff7</span><div class="role">accent-blue · 2%<br>center + calibration crosshair</div></div>
+      <div><i style="background:#6f6f6f"></i><span class="hex">#6f6f6f</span><div class="role">ink-soft · 2%<br>14px slide captions & tick marks</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Inter specimens and swaps" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Inter', system-ui, sans-serif; }
+    .card { padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-family: 'Inter', system-ui, sans-serif; font-size: 108px; line-height: 0.84; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font: 400 12px/1.3 'Inter', system-ui, sans-serif; color: var(--taste-ink-soft); text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 1.45; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:400;font-family:var(--taste-sans)">Quiet precision<span>400 · exhibition statements & captions</span></div>
+      <div style="font-weight:500;font-family:var(--taste-sans)">Optical alignment<span>500 · subtle control labels</span></div>
+      <div style="font-weight:400;font-family:var(--taste-mono)">cubic-bezier(.2,.8,.2,1)<span>400 · JetBrains Mono specs</span></div>
+    </div>
+    <div class="name">Swaps: Custom X (dd.woff2) → Inter 400/500: custom portfolio face; JetBrains Mono is native Google Font</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to metadata" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Inter', system-ui, sans-serif; }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 16px 30px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  </style>
+  <div class="row"><span style="font: 400 56px/60px var(--taste-sans); letter-spacing: -0.02em;">Interaction Craft</span><span class="label">exhibition · 400 · 56/60 · -0.02em</span></div>
+  <div class="row"><span style="font: 400 34px/40px var(--taste-sans); letter-spacing: -0.015em;">Make it fast. Make it quiet.</span><span class="label">statement · 400 · 34/40 · -0.015em</span></div>
+  <div class="row"><span style="font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft);">Exhibition frame caption sitting outside the white canvas.</span><span class="label">caption · 400 · 14/20 · 0</span></div>
+  <div class="row"><span style="font: 400 12px/16px var(--taste-mono); color: var(--taste-ink-soft);">01 / 18 · display-p3(1 0.94 0.01)</span><span class="label">spec · 400 · 12/16 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · museum gallery mat, pure yellow sun disc, cobalt crosshair and tick ruler" data-w="920">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .mat { padding: 24px 0 32px 36px; display: grid; gap: 18px; overflow: hidden; }
+        .ruler { display: flex; justify-content: center; align-items: center; gap: 7px; padding-right: 36px; }
+        .t { width: 1px; height: 14px; background: #9b9b9b; }
+        .t.on { width: 22px; height: 14px; background: transparent; border: 1px solid #8f8f8f; }
+        .track { display: grid; grid-template-columns: 740px 140px; gap: 22px; align-items: start; }
+        .slide { position: relative; height: 340px; background: var(--taste-surface); padding: 34px 40px; overflow: hidden; border: 1px solid rgba(0,0,0,.04); }
+        .disc { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); width: 320px; height: 320px; border-radius: 50%; background: var(--taste-accent); }
+        .cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--taste-accent-blue); font: 400 18px/1 var(--taste-mono); }
+        .lines { position: relative; z-index: 1; font: 400 38px/1.18 var(--taste-sans); letter-spacing: -0.025em; }
+        .lines div:nth-child(2) { padding-left: 34px; }
+        .lines div:nth-child(4) { padding-left: 28px; }
+        .lines div:nth-child(6) { padding-left: 34px; }
+        .peek-wrap { display: grid; gap: 8px; }
+        .cap { font: 400 12px/1 var(--taste-sans); color: var(--taste-ink-soft); }
+        .peek { height: 320px; background: var(--taste-surface); border: 1px solid rgba(0,0,0,.04); display: grid; place-items: center; overflow: hidden; }
+        .peek span { font: 700 180px/1 var(--taste-sans); transform: translateX(26px); }
+      </style>
+      <div class="mat">
+        <div class="ruler" aria-hidden="true">
+          <i class="t on"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i>
+        </div>
+        <div class="track">
+          <div class="slide">
+            <div class="disc"></div>
+            <span class="cross">+</span>
+            <div class="lines">
+              <div>Quiet Craft</div>
+              <div>is an exercise in</div>
+              <div>optical</div>
+              <div>restraint</div>
+              <div>built for interfaces</div>
+              <div>that feel tactile</div>
+            </div>
+          </div>
+          <div class="peek-wrap">
+            <div class="cap">Details Archive</div>
+            <div class="peek"><svg width="110" height="160" viewBox="0 0 110 160" aria-hidden="true"><path d="M24 12 H76 C106 12 126 36 126 80 C126 124 106 148 76 148 H24 Z M48 34 V126 H72 C90 126 102 110 102 80 C102 50 90 34 72 34 Z" fill="#171717"/></svg></div>
+          </div>
+        </div>
+      </div>
+</template>
+
+<template id="primary-button" data-name="Button · primary and secondary states" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 18px; padding: 28px 32px; align-items: center; }
+        .lbl { font-size: 12px; color: var(--taste-ink-soft); }
+        button { font: 400 14px/1 var(--taste-sans); border-radius: 12px; padding: 10px 16px; cursor: pointer;
+                 transition: background-color 200ms ease-in-out, border-color 200ms ease-in-out, opacity 200ms ease-in-out; }
+        .primary { background: #171717; color: #ffffff; border: 1px solid #171717; }
+        .primary:hover, .primary.is-hover { opacity: 0.84; }
+        .ghost { background: #ffffff; color: #171717; border: 1px solid rgba(0,0,0,.14); }
+        .ghost:hover, .ghost.is-hover { border-color: #171717; }
+        button:active, button.is-press { opacity: 0.68; }
+        button:focus-visible, button.is-focus { outline: 2px solid var(--taste-accent-blue); outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+      </style>
+      <div class="grid">
+        <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+        <button class="primary" type="button">Inspect</button><button class="primary is-hover" type="button">Inspect</button><button class="primary is-press" type="button">Inspect</button><button class="primary is-focus" type="button">Inspect</button>
+        <button class="ghost" type="button">Details</button><button class="ghost is-hover" type="button">Details</button><button class="ghost is-press" type="button">Details</button><button class="ghost is-focus" type="button">Details</button>
+      </div>
+</template>
+
+<template id="interaction" data-name="Interaction · interactive tick-ruler exhibition scrubber" data-w="560">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .wrap { padding: 26px 32px; display: grid; gap: 18px; }
+        .ruler { display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .tick { width: 9px; height: 22px; background: transparent; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; transition: width 200ms ease-in-out; }
+        .tick::before { content: ''; width: 1px; height: 14px; background: #8f8f8f; transition: width 200ms ease-in-out, background-color 200ms; }
+        .tick[aria-current="true"] { width: 28px; }
+        .tick[aria-current="true"]::before { width: 24px; height: 14px; background: transparent; border: 1px solid #171717; }
+        .tick:focus-visible, .pause:focus-visible { outline: 2px solid var(--taste-accent-blue); outline-offset: 2px; }
+        .frame { background: #ffffff; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; }
+        .title { font: 400 22px/1.2 var(--taste-sans); letter-spacing: -0.02em; }
+        .idx { font: 400 12px/1 var(--taste-mono); color: var(--taste-ink-soft); }
+        .pause { justify-self: end; font: 400 12px/1 var(--taste-sans); background: #fff; border: 1px solid rgba(0,0,0,.15); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+        @media (prefers-reduced-motion: reduce) { .tick, .tick::before { transition: none; } }
+      </style>
+      <div class="wrap">
+        <div class="ruler">
+          <button class="tick" type="button" aria-label="Slide 1" aria-current="true" data-t="01 · Yellow Sun Frame" data-i="01 / 05"></button>
+          <button class="tick" type="button" aria-label="Slide 2" aria-current="false" data-t="02 · Spring Physics" data-i="02 / 05"></button>
+          <button class="tick" type="button" aria-label="Slide 3" aria-current="false" data-t="03 · Command Palette" data-i="03 / 05"></button>
+          <button class="tick" type="button" aria-label="Slide 4" aria-current="false" data-t="04 · Radial Sound" data-i="04 / 05"></button>
+          <button class="tick" type="button" aria-label="Slide 5" aria-current="false" data-t="05 · Tactile Dial" data-i="05 / 05"></button>
+        </div>
+        <div class="frame"><span class="title">01 · Yellow Sun Frame</span><span class="idx">01 / 05</span></div>
+        <button class="pause" type="button">Pause</button>
+      </div>
+</template>
+<script>
+  taste.setup('interaction', (root) => {
+      const ticks = [...root.querySelectorAll('.tick')], title = root.querySelector('.title'), idx = root.querySelector('.idx'), pause = root.querySelector('.pause');
+      let cur = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const set = (i) => { cur = i; ticks.forEach((t, k) => t.setAttribute('aria-current', String(k === i))); title.textContent = ticks[i].dataset.t; idx.textContent = ticks[i].dataset.i; };
+      ticks.forEach((t, i) => t.addEventListener('click', () => set(i)));
+      if (paused) { pause.hidden = true; return; }
+      const id = setInterval(() => { if (!paused) set((cur + 1) % ticks.length); }, 1800);
+      pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? 'Play' : 'Pause'; });
+      return () => clearInterval(id);
+    });
+</script>
+
+<template id="application" data-name="Application · independent podcast card in this taste" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .wrap { padding: 28px 32px; display: grid; gap: 10px; }
+        .cap { font-size: 13px; color: var(--taste-ink-soft); }
+        .card { background: #ffffff; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+        h3 { margin: 0 0 6px; font: 400 24px/1.15 var(--taste-sans); letter-spacing: -0.02em; }
+        p { margin: 0; font-size: 14px; color: var(--taste-ink-soft); }
+        .disc { width: 54px; height: 54px; border-radius: 50%; background: var(--taste-accent); display: grid; place-items: center; color: var(--taste-accent-blue); font: 400 16px/1 var(--taste-mono); flex: none; }
+      </style>
+      <div class="wrap">
+        <div class="cap">Exhibition Note · 04</div>
+        <div class="card">
+          <div><h3>Zero-Shadow Elevation</h3><p>Let pure white contrast on #ededed do the framing work.</p></div>
+          <div class="disc">+</div>
+        </div>
+      </div>
+</template>
+</body>
+</html>

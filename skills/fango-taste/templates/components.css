@@ -1,0 +1,215 @@
+/* fango-taste · Reusable Token-Driven UI Primitives
+ * Pair with tokens.css. Every primitive adapts automatically to [data-taste="<slug>"].
+ */
+
+.ft-surface {
+  background: var(--taste-ground);
+  color: var(--taste-ink);
+  font-family: var(--taste-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ft-surface ::selection {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+}
+
+.ft-card {
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  border-radius: var(--taste-radius);
+  box-shadow: var(--taste-shadow);
+  padding: 24px;
+  transition: border-color var(--taste-dur) var(--taste-ease), transform var(--taste-dur) var(--taste-ease);
+}
+
+.ft-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--taste-sans);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  padding: 11px 20px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform var(--taste-dur) var(--taste-ease), background-color var(--taste-dur) var(--taste-ease), border-color var(--taste-dur) var(--taste-ease), opacity var(--taste-dur) var(--taste-ease);
+}
+
+.ft-btn-primary {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+}
+
+.ft-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.ft-btn-ghost {
+  background: transparent;
+  color: var(--taste-ink);
+  border-color: var(--taste-line);
+}
+
+.ft-btn-ghost:hover {
+  border-color: var(--taste-ink);
+}
+
+.ft-btn:active {
+  transform: scale(0.975);
+}
+
+.ft-btn:focus-visible,
+.ft-row:focus-visible,
+.ft-tick:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 3px;
+}
+
+/* Signature Pattern: Slot-Roll Vertical Label Swap (from Lando Norris) */
+.ft-slot-label {
+  display: inline-block;
+  height: 1.1em;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.ft-slot-track {
+  display: grid;
+  transition: transform 240ms var(--taste-ease);
+}
+
+.ft-btn:hover .ft-slot-track,
+.ft-btn:focus-visible .ft-slot-track {
+  transform: translateY(-50%);
+}
+
+/* Signature Pattern: Peeling Sticker Corner (from Trevor Noah) */
+.ft-peel {
+  position: relative;
+  overflow: hidden;
+}
+
+.ft-peel::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(315deg, var(--taste-ground) 50%, var(--taste-ink) 50%);
+  transition: width 280ms var(--taste-ease), height 280ms var(--taste-ease);
+}
+
+.ft-peel:hover::after {
+  width: 36px;
+  height: 36px;
+}
+
+/* Signature Pattern: 45-deg Chamfered Motorsport Action (from Charles Leclerc) */
+.ft-chamfer {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  border-radius: 0;
+}
+
+/* Signature Pattern: Hairline Chapter Row (from Linear & LAX SPACE) */
+.ft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-top: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  padding: 14px 12px;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--taste-dur) var(--taste-ease), padding-left var(--taste-dur) var(--taste-ease);
+}
+
+.ft-row:hover,
+.ft-row[aria-current="true"] {
+  background: rgba(127, 127, 127, 0.08);
+  padding-left: 18px;
+}
+
+/* Signature Pattern: Optical Tick-Ruler Scrubber (from Rauno Freiberg) */
+.ft-ruler {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ft-tick {
+  width: 9px;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: width 200ms ease-in-out;
+}
+
+.ft-tick::before {
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: var(--taste-ink-soft);
+  transition: width 200ms ease-in-out, border-color 200ms ease-in-out;
+}
+
+.ft-tick[aria-current="true"] {
+  width: 26px;
+}
+
+.ft-tick[aria-current="true"]::before {
+  width: 22px;
+  height: 14px;
+  background: transparent;
+  border: 1px solid var(--taste-ink);
+}
+
+.ft-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid var(--taste-line);
+  color: var(--taste-ink-soft);
+}
+
+.ft-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--taste-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-card,
+  .ft-btn,
+  .ft-slot-track,
+  .ft-peel::after,
+  .ft-row,
+  .ft-tick,
+  .ft-tick::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}

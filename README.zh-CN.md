@@ -24,6 +24,7 @@ npx skills add 0xFANGO/skills
 
 # 或按需安装单个 skill
 npx skills add 0xFANGO/skills --skill fango-cut
+npx skills add 0xFANGO/skills --skill fango-taste
 npx skills add 0xFANGO/skills --skill open-source-polish
 ```
 
@@ -32,6 +33,7 @@ npx skills add 0xFANGO/skills --skill open-source-polish
 ```text
 /plugin marketplace add 0xFANGO/skills
 /plugin install fango-cut@0xFANGO-skills
+/plugin install fango-taste@0xFANGO-skills
 /plugin install open-source-polish@0xFANGO-skills
 ```
 
@@ -56,6 +58,7 @@ npx skills update
 | 你想做什么 | Skill | 安装命令 | 文档 |
 |---|---|---|---|
 | 竖版口播与横版 16:9 录屏全流程剪辑（Whisper 转写、去口腔杂音、`framed-ip` 画框底盘、录屏聚光、避让字幕、混音响度归一、导出 MP4/SRT） | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [完整说明与效果对比](docs/fango-cut.zh-CN.md) · [English](docs/fango-cut.md) |
+| 复用 10 个真实高审美站点的色彩、字阶、CSS Token、签名微交互与在线可视审美图谱 | [`fango-taste`](skills/fango-taste/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-taste` | [在线审美图谱](https://0xfango.github.io/skills/) · [使用指南](docs/fango-taste.zh-CN.md) · [English](docs/fango-taste.md) |
 | 以首次访客视角检查并打磨开源仓库（README、API、CI、发版、社区文件与质量自检） | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [说明](skills/open-source-polish/README.md) · [检查清单](skills/open-source-polish/references/checklist.md) |
 
 ### 认识 `fango-cut`
@@ -67,6 +70,16 @@ npx skills update
 - 完整能力说明、**横版与竖版前后对比动图**及快速上手：**[`docs/fango-cut.zh-CN.md`](docs/fango-cut.zh-CN.md)**（[English](docs/fango-cut.md)）
 
 > 展示动图（`assets/`）与长文档（`docs/`）均存放在 `skills/` 目录之外，安装 `fango-cut` 时只下载运行所需文件。
+
+---
+
+### 认识 `fango-taste`
+
+[打开在线审美图谱 Fango Taste Atlas](https://0xfango.github.io/skills/) · [体验播客单集实测页](https://0xfango.github.io/skills/example/podcast.html)
+
+`fango-taste` 基于真实 Chromium 实测了 10 个不同风格的高审美网站（含 HUMAN.md、Trevor Noah、LAX SPACE、ITom、Felix Rieseberg、Lando Norris、Charles Leclerc、Rauno Freiberg、Linear、Daylight Computer），沉淀出可直接复用的 CSS Token（`templates/tokens.css`）、无障碍基础组件（`templates/components.css`）、签名微交互拆解，以及支持直接预览视觉效果、跳转原站、并排对比与筛选导出的在线图谱。
+
+- 完整使用说明、10 站速查表与 Agent 复用提示词：**[`docs/fango-taste.zh-CN.md`](docs/fango-taste.zh-CN.md)**（[English](docs/fango-taste.md)）
 
 ---
 

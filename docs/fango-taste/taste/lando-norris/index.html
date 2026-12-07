@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Lando Norris</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;600;700;800&display=swap">
+<style>
+  :root { --canvas: #141416; --canvas-ink: #94949c; --canvas-ink-strong: #f0f0f2; --canvas-panel: rgba(28,28,32,.92); --canvas-line: rgba(255,255,255,.12); }
+  :root {
+    --taste-ground: #282c20;
+    --taste-surface: #111112;
+    --taste-ground-light: #f4f4ed;
+    --taste-ink: #f4f4ed;
+    --taste-ink-soft: #b4b8a5;
+    --taste-accent: #d2ff00;
+    --taste-accent-ink: #111112;
+    --taste-line: rgba(210, 255, 0, 0.45);
+    --taste-display: 'Anton', Impact, sans-serif;
+    --taste-sans: 'DM Sans', system-ui, sans-serif;
+    --taste-radius: 8px;
+    --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+</style>
+<script src="../canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Lando Norris
+Source:   https://landonorris.com/ · captured 2026-12-08
+Feels:    dual-polarity world flipping between topographic alabaster daylight and tactical dark olive, electrified by a single #d2ff00 acid-lime signal and compressed motorsport display type
+Rules:
+          - Pair tactical olive #282c20 and obsidian #111112 against warm alabaster #f4f4ed, bridged by a single #d2ff00 acid-lime accent
+          - Compress uppercase display statements to 0.83-0.89 line-height and -0.025em tracking for poster-like velocity
+          - Contrast massive 60-110px headlines with 9-12px uppercase telemetry badges (NEXT RACE, SEASON 2025)
+          - Use crisp 7-10px corners on action blocks and 1px #d2ff00 wireframe borders on dark olive panels
+          - Reserve full-bleed #d2ff00 strictly for brief brand accents and primary CTA buttons, never long-form reading backgrounds
+Swaps:    Brier → Anton (tight uppercase display); Mona Sans Variable → DM Sans (400-800): Brier is a custom commercial display face
+Avoid:    mixing multiple neon colors, putting light grey text on #d2ff00 (always use #111112 ink on lime), soft pastel gradients
+-->
+
+<template id="palette" data-name="Palette · measured colour shares and roles" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px 'DM Sans', system-ui, sans-serif; }
+    .wrap { padding: 28px 30px; }
+    .strip { display: flex; height: 112px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:34;background:#282c20"></div><div style="flex:26;background:#111112"></div><div style="flex:24;background:#f4f4ed"></div><div style="flex:9;background:#d2ff00"></div><div style="flex:7;background:#b4b8a5"></div></div>
+    <div class="keys">
+      <div><i style="background:#282c20"></i><span class="hex">#282c20</span><div class="role">ground-dark · 34%<br>tactical olive storytelling sections</div></div>
+      <div><i style="background:#111112"></i><span class="hex">#111112</span><div class="role">surface-dark · 26%<br>deep obsidian footer & media blocks</div></div>
+      <div><i style="background:#f4f4ed"></i><span class="hex">#f4f4ed</span><div class="role">ground-light · 24%<br>topographic warm alabaster hero</div></div>
+      <div><i style="background:#d2ff00"></i><span class="hex">#d2ff00</span><div class="role">accent · 9%<br>acid-lime STORE CTA, 1px frames, loader</div></div>
+      <div><i style="background:#b4b8a5"></i><span class="hex">#b4b8a5</span><div class="role">ink-soft · 7%<br>sage-grey secondary telemetry copy</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Anton specimens and swaps" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'DM Sans', system-ui, sans-serif; }
+    .card { padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-family: 'Anton', Impact, sans-serif; font-size: 108px; line-height: 0.84; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font: 400 12px/1.3 'DM Sans', system-ui, sans-serif; color: var(--taste-ink-soft); text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 1.45; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:400;font-family:var(--taste-display)">FULL THROTTLE<span>400 · Anton compressed uppercase display</span></div>
+      <div style="font-weight:800;font-family:var(--taste-sans)">STORE · HOME<span>800 · DM Sans uppercase buttons</span></div>
+      <div style="font-weight:400;font-family:var(--taste-sans)">Trackside season telemetry<span>400 · DM Sans readable notes</span></div>
+    </div>
+    <div class="name">Swaps: Brier → Anton (tight uppercase display); Mona Sans Variable → DM Sans (400-800): Brier is a custom commercial display face</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to metadata" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'DM Sans', system-ui, sans-serif; }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 16px 30px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  </style>
+  <div class="row"><span style="font: 400 64px/54px var(--taste-display); letter-spacing: -0.02em; text-transform: uppercase; color: var(--taste-accent);">REDEFINING PACE</span><span class="label">display · 400 · 64/54 · -0.02em</span></div>
+  <div class="row"><span style="font: 800 26px/30px var(--taste-sans); text-transform: uppercase;">2026 TRACK TELEMETRY</span><span class="label">heading · 800 · 26/30 · 0</span></div>
+  <div class="row"><span style="font: 400 16px/22px var(--taste-sans); letter-spacing: -0.01em; color: var(--taste-ink-soft);">Most recent lap splits, studio drops, and trackside notes.</span><span class="label">body · 400 · 16/22 · -0.01em</span></div>
+  <div class="row"><span style="font: 700 10px/12px var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--taste-accent);">NEXT RACE · SEASON 2026 · P1</span><span class="label">micro · 700 · 10/12 · 0.06em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · dual-polarity alabaster topographic header meets olive acid-lime telemetry" data-w="920">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .split { display: grid; grid-template-columns: 1fr 1.15fr; min-height: 410px; }
+        .light { background: var(--taste-ground-light); color: #111112; padding: 26px 28px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+        .topo { position: absolute; inset: 0; opacity: 0.16; pointer-events: none; }
+        .hdr { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+        .brand { font: 800 16px/0.95 var(--taste-sans); letter-spacing: -0.02em; }
+        .store { background: var(--taste-accent); color: #111112; padding: 8px 16px; border-radius: 7px; font: 800 12px/1 var(--taste-sans); letter-spacing: 0.04em; }
+        .tab-card { position: relative; z-index: 1; width: 156px; border: 1px solid #111112; border-radius: 6px; padding: 12px; background: rgba(244,244,237,.9); }
+        .tab-card small { display: block; font: 800 9px/1 var(--taste-sans); letter-spacing: 0.08em; margin-bottom: 6px; }
+        .tab-card b { font: 700 13px/1.2 var(--taste-sans); }
+        .dark { background: var(--taste-ground); padding: 28px 32px; display: flex; flex-direction: column; justify-content: space-between; }
+        .lime-tag { align-self: flex-start; border: 1px solid var(--taste-accent); color: var(--taste-accent); padding: 5px 10px; border-radius: 6px; font: 800 10px/1 var(--taste-sans); letter-spacing: 0.08em; text-transform: uppercase; }
+        .big { font: 400 76px/0.86 var(--taste-display); letter-spacing: -0.02em; text-transform: uppercase; color: var(--taste-ink); }
+        .big em { font-style: normal; color: var(--taste-accent); display: block; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border-top: 1px solid var(--taste-line); padding-top: 14px; }
+        .stats div small { display: block; font: 700 9px/1 var(--taste-sans); letter-spacing: 0.08em; color: var(--taste-ink-soft); }
+        .stats div b { font: 800 20px/1.3 var(--taste-sans); color: var(--taste-accent); font-variant-numeric: tabular-nums; }
+      </style>
+      <div class="split">
+        <div class="light">
+          <svg class="topo" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M-20 80 Q120 20 220 120 T420 90 M-20 190 Q110 130 240 230 T420 200 M-20 310 Q140 250 260 330 T420 290" fill="none" stroke="#111112" stroke-width="1.5"/>
+          </svg>
+          <div class="hdr"><div class="brand">APEX<br>FOUR</div><span class="store">STORE</span></div>
+          <div class="tab-card"><small>NEXT SESSION</small><b>SILVERSTONE · 04 JUL</b></div>
+        </div>
+        <div class="dark">
+          <span class="lime-tag">SEASON 2026 TELEMETRY</span>
+          <div class="big">PUSH THE<em>HORIZON</em></div>
+          <div class="stats">
+            <div><small>SECTOR 01</small><b>28.4s</b></div>
+            <div><small>LAP DELTA</small><b>-0.19s</b></div>
+            <div><small>TOP SPEED</small><b>334</b></div>
+          </div>
+        </div>
+      </div>
+</template>
+
+<template id="primary-button" data-name="Button · primary and secondary states" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 18px; padding: 28px 32px; align-items: center; }
+        .lbl { font-size: 11px; color: var(--taste-ink-soft); text-transform: uppercase; letter-spacing: 0.06em; }
+        button { font: 800 13px/1 var(--taste-sans); letter-spacing: 0.04em; text-transform: uppercase; border-radius: 8px; padding: 12px 20px; cursor: pointer;
+                 transition: transform 200ms var(--taste-ease), background-color 200ms, color 200ms; }
+        .primary { background: var(--taste-accent); color: #111112; border: 1px solid var(--taste-accent); }
+        .primary:hover, .primary.is-hover { background: #e6ff66; transform: translateY(-2px); }
+        .wire { background: transparent; color: var(--taste-accent); border: 1px solid var(--taste-accent); }
+        .wire:hover, .wire.is-hover { background: var(--taste-accent); color: #111112; }
+        button:active, button.is-press { transform: scale(.96); }
+        button:focus-visible, button.is-focus { outline: 2px solid var(--taste-ink); outline-offset: 3px; }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+      </style>
+      <div class="grid">
+        <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+        <button class="primary" type="button">Store</button><button class="primary is-hover" type="button">Store</button><button class="primary is-press" type="button">Store</button><button class="primary is-focus" type="button">Store</button>
+        <button class="wire" type="button">Schedule</button><button class="wire is-hover" type="button">Schedule</button><button class="wire is-press" type="button">Schedule</button><button class="wire is-focus" type="button">Schedule</button>
+      </div>
+</template>
+
+<template id="interaction" data-name="Interaction · vertical slot-roll label CTA button" data-w="560">
+
+      <style>
+        :host { display: block; background: var(--taste-surface); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .wrap { padding: 28px 32px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+        .roll-btn { background: var(--taste-accent); color: #111112; border: 0; border-radius: 8px; padding: 14px 26px; cursor: pointer; overflow: hidden; }
+        .roll-btn:focus-visible, .pause:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 3px; }
+        .slot { display: block; height: 16px; overflow: hidden; font: 800 14px/16px var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+        .track { display: grid; transition: transform 240ms var(--taste-ease); }
+        .roll-btn:hover .track, .roll-btn.rolled .track { transform: translateY(-16px); }
+        .pause { background: transparent; color: var(--taste-accent); border: 1px solid var(--taste-line); border-radius: 8px; padding: 7px 14px; font: 700 11px/1 var(--taste-sans); text-transform: uppercase; cursor: pointer; }
+        @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+      </style>
+      <div class="wrap">
+        <button class="roll-btn" type="button"><span class="slot"><span class="track"><span>DROP 04 · SHOP</span><span>OPEN STORE &rarr;</span></span></span></button>
+        <div style="display:grid;gap:8px;justify-items:end">
+          <span style="font-size:12px;color:var(--taste-ink-soft)">240ms slot roll</span>
+          <button class="pause" type="button">Pause</button>
+        </div>
+      </div>
+</template>
+<script>
+  taste.setup('interaction', (root) => {
+      const btn = root.querySelector('.roll-btn'), pause = root.querySelector('.pause');
+      let on = false, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      btn.addEventListener('click', () => { on = !on; btn.classList.toggle('rolled', on); });
+      if (paused) { pause.hidden = true; return; }
+      const id = setInterval(() => { if (!paused) { on = !on; btn.classList.toggle('rolled', on); } }, 1700);
+      pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? 'Play' : 'Pause'; });
+      return () => clearInterval(id);
+    });
+</script>
+
+<template id="application" data-name="Application · independent podcast card in this taste" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .card { padding: 28px 32px; display: grid; gap: 14px; }
+        .meta { display: flex; justify-content: space-between; font: 800 10px/1 var(--taste-sans); letter-spacing: 0.08em; color: var(--taste-accent); text-transform: uppercase; }
+        h3 { margin: 0; font: 400 40px/0.92 var(--taste-display); text-transform: uppercase; letter-spacing: -0.015em; }
+        p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--taste-ink-soft); }
+        .btn { justify-self: start; background: var(--taste-accent); color: #111112; border: 0; border-radius: 8px; padding: 11px 20px; font: 800 12px/1 var(--taste-sans); text-transform: uppercase; cursor: pointer; }
+        .btn:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+      </style>
+      <div class="card">
+        <div class="meta"><span>LIVE RELEASE · S04</span><span>00:38:14</span></div>
+        <h3>FAST FEEDBACK LOOPS</h3>
+        <p>How motorsport telemetry discipline translates into crisp developer dashboards.</p>
+        <button class="btn" type="button">Play Episode</button>
+      </div>
+</template>
+</body>
+</html>

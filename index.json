@@ -16,6 +16,12 @@
       "path": "skills/open-source-polish",
       "summary": "Audit and polish an open-source repository as a first-time visitor across README, API, releases, CI, and community files.",
       "install": "npx skills add 0xFANGO/skills --skill open-source-polish"
+    },
+    {
+      "name": "fango-taste",
+      "path": "skills/fango-taste",
+      "summary": "Apply curated frontend aesthetic systems with 10 measured website presets, CSS custom-property tokens, signature micro-interactions, and an interactive visual Taste Atlas.",
+      "install": "npx skills add 0xFANGO/skills --skill fango-taste"
     }
   ]
 }

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Charles Leclerc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+  :root { --canvas: #141416; --canvas-ink: #94949c; --canvas-ink-strong: #f0f0f2; --canvas-panel: rgba(28,28,32,.92); --canvas-line: rgba(255,255,255,.12); }
+  :root {
+    --taste-ground: #000016;
+    --taste-surface: #1a1a26;
+    --taste-ground-light: #f1f1f1;
+    --taste-ink: #f1f1f1;
+    --taste-ink-dark: #000016;
+    --taste-ink-soft: #9797a5;
+    --taste-accent: #e4032e;
+    --taste-accent-ice: #8ec0ef;
+    --taste-line: rgba(241, 241, 241, 0.16);
+    --taste-display: 'Big Shoulders Display', Impact, sans-serif;
+    --taste-sans: 'Manrope', system-ui, sans-serif;
+    --taste-radius: 5px;
+    --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+</style>
+<script src="../canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Charles Leclerc
+Source:   https://charlesleclerc.com/en/ · captured 2026-12-08
+Feels:    framed viewport with diagonal notched corner tabs, towering ultra-condensed white poster headlines, Scuderia crimson accents, and razor-sharp Manrope chapter typography
+Rules:
+          - Frame hero media inside a light #f1f1f1 bezel with diagonal 45deg notched corner tabs for brand mark and primary CTA
+          - Set poster headlines in ultra-condensed uppercase (0.74-0.84 line-height) over a subtle -6deg slanted telemetry grid
+          - Pair towering condensed display with Manrope 500 body at 15px/1.20 (-0.01em) and 10-12px uppercase 0.04em chapter labels
+          - Separate editorial chapters with a full-width 1px solid #000016 rule and a 6px leading dot before uppercase section names
+          - Apply 5-8px radii on media cards and reserve Scuderia crimson #e4032e for active toggles and high-priority signals
+Swaps:    coign-87-bold / LeclercSans → Big Shoulders Display (700/800): Coign is commercial; Manrope is native Google Font
+Avoid:    full pill buttons (use chamfered 45deg corners instead), wide relaxed leading on poster titles, pure #000 instead of #000016
+-->
+
+<template id="palette" data-name="Palette · measured colour shares and roles" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px 'Manrope', system-ui, sans-serif; }
+    .wrap { padding: 28px 30px; }
+    .strip { display: flex; height: 112px; border-radius: 10px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  </style>
+  <div class="wrap">
+    <div class="strip"><div style="flex:38;background:#000016"></div><div style="flex:32;background:#f1f1f1"></div><div style="flex:15;background:#1a1a26"></div><div style="flex:9;background:#e4032e"></div><div style="flex:6;background:#8ec0ef"></div></div>
+    <div class="keys">
+      <div><i style="background:#000016"></i><span class="hex">#000016</span><div class="role">ground-dark · 38%<br>midnight navy-black hero & editorial ink</div></div>
+      <div><i style="background:#f1f1f1"></i><span class="hex">#f1f1f1</span><div class="role">ground-light · 32%<br>framed viewport bezel & light chapter pages</div></div>
+      <div><i style="background:#1a1a26"></i><span class="hex">#1a1a26</span><div class="role">surface-dark · 15%<br>deep slate-indigo panels</div></div>
+      <div><i style="background:#e4032e"></i><span class="hex">#e4032e</span><div class="role">accent · 9%<br>Scuderia crimson preloader, toggles, active indicator</div></div>
+      <div><i style="background:#8ec0ef"></i><span class="hex">#8ec0ef</span><div class="role">accent-ice · 6%<br>bottom-right notched action tab</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Big Shoulders Display specimens and swaps" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Manrope', system-ui, sans-serif; }
+    .card { padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-family: 'Big Shoulders Display', Impact, sans-serif; font-size: 108px; line-height: 0.84; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 20px; }
+    .weights span { font: 400 12px/1.3 'Manrope', system-ui, sans-serif; color: var(--taste-ink-soft); text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 1.45; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:800;font-family:var(--taste-display)">MONACO NIGHT<span>800 · Big Shoulders ultra-condensed poster</span></div>
+      <div style="font-weight:700;font-family:var(--taste-sans)">CHAPTERS · LATEST<span>700 · Manrope tracked micro-headers</span></div>
+      <div style="font-weight:500;font-family:var(--taste-sans)">Precision editorial biography copy<span>500 · Manrope tight-leading body</span></div>
+    </div>
+    <div class="name">Swaps: coign-87-bold / LeclercSans → Big Shoulders Display (700/800): Coign is commercial; Manrope is native Google Font</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to metadata" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: 'Manrope', system-ui, sans-serif; }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 16px 30px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+  </style>
+  <div class="row"><span style="font: 800 74px/58px var(--taste-display); text-transform: uppercase;">BEYOND TEMPO</span><span class="label">poster · 800 · 74/58 · 0</span></div>
+  <div class="row"><span style="font: 700 38px/32px var(--taste-display); text-transform: uppercase; letter-spacing: 0.01em;">THE CRAFT OF PRECISION</span><span class="label">chapter · 700 · 38/32 · 0.01em</span></div>
+  <div class="row"><span style="font: 500 16px/20px var(--taste-sans); letter-spacing: -0.01em;">Discipline, rhythm, and restraint built over ten seasons.</span><span class="label">body · 500 · 16/20 · -0.01em</span></div>
+  <div class="row"><span style="font: 700 11px/14px var(--taste-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--taste-ink-soft);">● CHAPTERS · MONTE CARLO · EN</span><span class="label">label · 700 · 11/14 · +0.04em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · framed viewport with diagonal notched tabs and towering poster display" data-w="920">
+
+      <style>
+        :host { display: block; background: var(--taste-ground-light); color: var(--taste-ink-dark); font-family: var(--taste-sans); }
+        .outer { padding: 14px; background: var(--taste-ground-light); }
+        .frame { position: relative; min-height: 410px; border-radius: 6px; overflow: hidden; display: grid; place-items: center;
+                 background: linear-gradient(135deg, #1b050b 0%, #5e0819 42%, #000016 100%); color: #f1f1f1; }
+        .grid-bg { position: absolute; inset: -20px; transform: skewX(-6deg);
+                   background-image: linear-gradient(to right, rgba(241,241,241,.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(241,241,241,.07) 1px, transparent 1px);
+                   background-size: 64px 64px; pointer-events: none; }
+        .notch-tl { position: absolute; left: 0; top: 0; background: var(--taste-ground-light); color: #000016; padding: 12px 28px 12px 18px;
+                    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); font: 800 22px/1 var(--taste-display); letter-spacing: 0.04em; }
+        .nav-tr { position: absolute; right: 24px; top: 18px; display: flex; align-items: center; gap: 18px; font: 700 11px/1 var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+        .poster { position: relative; z-index: 1; text-align: center; }
+        .poster h2 { margin: 0; font: 800 118px/0.82 var(--taste-display); text-transform: uppercase; letter-spacing: 0.01em; color: rgba(241,241,241,.94); }
+        .poster p { margin: 14px 0 0; font: 700 11px/1 var(--taste-sans); letter-spacing: 0.14em; text-transform: uppercase; color: rgba(241,241,241,.75); }
+        .notch-br { position: absolute; right: 0; bottom: 0; background: var(--taste-ground-light); padding: 8px 0 0 10px;
+                    clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
+        .ice { display: inline-flex; align-items: center; gap: 10px; background: var(--taste-accent-ice); color: #000016; padding: 12px 22px; border-radius: 5px; font: 700 12px/1 var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+      </style>
+      <div class="outer">
+        <div class="frame">
+          <div class="grid-bg"></div>
+          <div class="notch-tl">GP·16</div>
+          <div class="nav-tr"><span>CHAPTERS &#9662;</span><span>&#8801;</span></div>
+          <div class="poster">
+            <h2>BEYOND<br>TEMPO</h2>
+            <p>SCROLL TO EXPLORE</p>
+          </div>
+          <div class="notch-br"><span class="ice">+ KNOW THE STORY</span></div>
+        </div>
+      </div>
+</template>
+
+<template id="primary-button" data-name="Button · primary and secondary states" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground-light); color: var(--taste-ink-dark); font-family: var(--taste-sans); }
+        .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 18px; padding: 28px 32px; align-items: center; }
+        .lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6f6f6f; }
+        button { font: 700 12px/1 var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; padding: 13px 20px; cursor: pointer;
+                 clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+                 transition: background-color 180ms var(--taste-ease), color 180ms var(--taste-ease), transform 180ms; }
+        .primary { background: #000016; color: #f1f1f1; border: 0; }
+        .primary:hover, .primary.is-hover { background: var(--taste-accent); }
+        .ice { background: var(--taste-accent-ice); color: #000016; border: 0; }
+        .ice:hover, .ice.is-hover { background: #000016; color: #f1f1f1; }
+        button:active, button.is-press { transform: scale(.97); }
+        button:focus-visible, button.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+      </style>
+      <div class="grid">
+        <span class="lbl">rest</span><span class="lbl">hover</span><span class="lbl">press</span><span class="lbl">focus</span>
+        <button class="primary" type="button">Allow All</button><button class="primary is-hover" type="button">Allow All</button><button class="primary is-press" type="button">Allow All</button><button class="primary is-focus" type="button">Allow All</button>
+        <button class="ice" type="button">Chapters</button><button class="ice is-hover" type="button">Chapters</button><button class="ice is-press" type="button">Chapters</button><button class="ice is-focus" type="button">Chapters</button>
+      </div>
+</template>
+
+<template id="interaction" data-name="Interaction · editorial chapter rule switcher with crimson dot" data-w="560">
+
+      <style>
+        :host { display: block; background: var(--taste-ground-light); color: #000016; font-family: var(--taste-sans); }
+        .wrap { padding: 26px 32px; display: grid; gap: 18px; }
+        .rule { border-top: 1px solid #000016; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; }
+        .ch-head { display: inline-flex; align-items: center; gap: 10px; font: 700 12px/1 var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--taste-accent); }
+        .copy { font: 500 22px/1.2 var(--taste-sans); letter-spacing: -0.015em; margin: 0; transition: opacity 180ms var(--taste-ease); }
+        .tabs { display: flex; gap: 8px; }
+        .tab { background: transparent; border: 1px solid #000016; color: #000016; padding: 7px 14px; font: 700 11px/1 var(--taste-sans); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+        .tab[aria-pressed="true"] { background: #000016; color: #f1f1f1; }
+        .tab:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .copy { transition: none; } }
+      </style>
+      <div class="wrap">
+        <div class="rule">
+          <div class="ch-head"><i class="dot"></i><span class="lbl">01 · THE DRIVER</span></div>
+          <div class="tabs">
+            <button class="tab" type="button" aria-pressed="true" data-l="01 · THE DRIVER" data-t="Talent, focus, and calm execution under millisecond pressure.">01</button>
+            <button class="tab" type="button" aria-pressed="false" data-l="02 · TRAINING" data-t="Every lap begins with quiet preparation long before lights out.">02</button>
+            <button class="tab" type="button" aria-pressed="false" data-l="03 · MINDSET" data-t="Clarity separates noisy speed from repeatable performance.">03</button>
+          </div>
+        </div>
+        <p class="copy">Talent, focus, and calm execution under millisecond pressure.</p>
+      </div>
+</template>
+<script>
+  taste.setup('interaction', (root) => {
+      const lbl = root.querySelector('.lbl'), copy = root.querySelector('.copy'), tabs = [...root.querySelectorAll('.tab')];
+      tabs.forEach((b) => b.addEventListener('click', () => {
+        tabs.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        lbl.textContent = b.dataset.l; copy.textContent = b.dataset.t;
+      }));
+    });
+</script>
+
+<template id="application" data-name="Application · independent podcast card in this taste" data-w="580">
+
+      <style>
+        :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+        .card { padding: 28px 32px; display: grid; gap: 14px; }
+        .top { display: flex; align-items: center; gap: 8px; font: 700 11px/1 var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--taste-ink-soft); }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--taste-accent); }
+        h3 { margin: 0; font: 800 42px/0.86 var(--taste-display); text-transform: uppercase; }
+        p { margin: 0; font: 500 15px/1.35 var(--taste-sans); color: var(--taste-ink-soft); }
+        .btn { justify-self: start; background: var(--taste-accent-ice); color: #000016; border: 0; padding: 11px 20px; font: 700 11px/1 var(--taste-sans); letter-spacing: 0.06em; text-transform: uppercase;
+               clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); cursor: pointer; }
+        .btn:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+      </style>
+      <div class="card">
+        <div class="top"><i class="dot"></i><span>CHAPTER 04 · AUDIO DISPATCH</span></div>
+        <h3>CHAMFERED CLARITY</h3>
+        <p>Borrowing diagonal motorsport tabs and tight Manrope rhythm for editorial feature decks.</p>
+        <button class="btn" type="button">Open Chapter</button>
+      </div>
+</template>
+</body>
+</html>

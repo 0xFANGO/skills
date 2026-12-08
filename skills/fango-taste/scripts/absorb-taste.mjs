@@ -784,7 +784,7 @@ async function cmdProbe(args) {
   }
 
   let reaEvidence = null;
-  if (flags.rea) {
+  if (flags.rea || flags.deep) {
     reaEvidence = await probeWithRea(resolved);
     if (reaEvidence && reaEvidence.scriptsExported > 0) {
       method += '+rea';

@@ -172,7 +172,7 @@ if (fs.existsSync(sitesJsonPath)) {
   }
 
   // Verify Atlas & Demo artifacts exist, have valid JS, and contain zero removed legacy UI copy
-  const forbiddenUiTerms = ['并排对比', '我的筛选', 'My Filter', 'Weaken', 'Compare', '播客实测', 'Podcast Demo'];
+  const forbiddenUiTerms = ['并排对比', '我的筛选', 'My Filter', 'Weaken', 'Compare', '播客实测', 'Podcast Demo', '编辑叙事', '触感材质', '实验交互', '动态视觉'];
   for (const rel of ['index.html', 'taste/canvas.js', 'example/podcast.html']) {
     const full = path.join(atlasDir, rel);
     assert(fs.existsSync(full), `Missing Atlas artifact: docs/fango-taste/${rel}`);
@@ -182,6 +182,7 @@ if (fs.existsSync(sitesJsonPath)) {
         assert(!html.includes(term), `Removed legacy term "${term}" found in docs/fango-taste/${rel}`);
       }
       assert(!/\b(Keep|Drop)\b/.test(html), `Removed Keep/Drop label found in docs/fango-taste/${rel}`);
+      assert(!/\bREA\b/.test(html), `Internal tool acronym REA leaked into docs/fango-taste/${rel}`);
       const m = html.match(/<script>([\s\S]*)<\/script>/);
       if (m) {
         try {

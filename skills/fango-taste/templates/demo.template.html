@@ -99,64 +99,172 @@ body {
   border-color: var(--taste-ink);
 }
 
-.preset-strip {
+.taste-bar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  max-width: 680px;
-  padding: 2px 0;
-  scrollbar-width: none;
+  gap: 8px;
+  flex-shrink: 0;
 }
-.preset-strip::-webkit-scrollbar { display: none; }
 
-.preset-pill {
-  flex: 0 0 auto;
-  font-family: var(--taste-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  padding: 6px 11px;
-  border-radius: var(--taste-btn-radius);
+.picker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   border: 1px solid var(--taste-line);
+  border-radius: var(--taste-btn-radius);
+  background: color-mix(in srgb, var(--taste-ink) 8%, transparent);
+}
+
+.picker-step {
+  width: 30px;
+  height: 32px;
+  border: 0;
   background: transparent;
   color: var(--taste-ink-soft);
   cursor: pointer;
-  transition: all var(--taste-dur) var(--taste-ease);
-  white-space: nowrap;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  line-height: 1;
+  transition: color var(--taste-dur) var(--taste-ease), background-color var(--taste-dur) var(--taste-ease);
+}
+.picker-step:hover { color: var(--taste-ink); background: color-mix(in srgb, var(--taste-ink) 8%, transparent); }
+.picker-step:focus-visible, .picker-trigger:focus-visible, .bar-btn:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 2px;
 }
 
-.preset-pill:hover {
+.picker-trigger {
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-left: 1px solid var(--taste-line);
+  border-right: 1px solid var(--taste-line);
+  background: transparent;
   color: var(--taste-ink);
-  border-color: var(--taste-ink);
-}
-
-.preset-pill[aria-pressed="true"] {
-  background: var(--taste-accent);
-  color: var(--taste-accent-ink);
-  border-color: var(--taste-accent);
-}
-
-.xray-toggle {
+  font-family: var(--taste-mono);
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.picker-trigger:hover { background: color-mix(in srgb, var(--taste-ink) 6%, transparent); }
+
+.picker-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--taste-ink) 26%, transparent);
+  background: linear-gradient(135deg, var(--sw-a, #f5f3ee) 55%, var(--sw-b, #0b41c2) 55%);
+}
+
+.picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.picker-idx {
+  font-size: 10.5px;
+  color: var(--taste-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.picker-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(440px, 68vh);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--taste-line);
+  background: var(--taste-ground);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
+  z-index: 60;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.picker-menu.open { display: flex; }
+
+.picker-opt {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--taste-ink);
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background-color 140ms ease;
+}
+.picker-opt:hover { background: color-mix(in srgb, var(--taste-ink) 8%, transparent); }
+.picker-opt[aria-selected="true"] {
+  background: color-mix(in srgb, var(--taste-accent) 16%, transparent);
+}
+.picker-opt-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.picker-opt-name { font-family: var(--taste-sans); font-size: 13px; font-weight: 600; line-height: 1.25; }
+.picker-opt-sub { font-family: var(--taste-mono); font-size: 10.5px; color: var(--taste-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-opt-check { font-size: 12px; color: var(--taste-accent); opacity: 0; flex-shrink: 0; }
+.picker-opt[aria-selected="true"] .picker-opt-check { opacity: 1; }
+
+.bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
   font-family: var(--taste-mono);
   font-size: 11.5px;
-  letter-spacing: 0.03em;
-  padding: 6px 12px;
+  letter-spacing: 0.02em;
+  padding: 0 11px;
   border-radius: var(--taste-btn-radius);
   border: 1px solid var(--taste-line);
   background: transparent;
   color: var(--taste-ink);
   cursor: pointer;
+  white-space: nowrap;
   transition: all var(--taste-dur) var(--taste-ease);
 }
+.bar-btn:hover { border-color: var(--taste-ink); }
+.bar-btn.primary {
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  border-color: var(--taste-ink);
+}
+.bar-btn.primary:hover { opacity: 0.88; }
 
 .xray-toggle[aria-pressed="true"] {
   background: var(--taste-ink);
   color: var(--taste-ground);
   border-color: var(--taste-ink);
 }
+
+.demo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translate(-50%, 10px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 80;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.demo-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* Main Page Shell */
 .page {
@@ -658,35 +766,88 @@ body.xray-on [data-xray-zone] {
     grid-template-columns: 1fr;
   }
   .cover-art {
-    width: 116px;
-    height: 116px;
+    width: 112px;
+    height: 112px;
   }
   .taste-bar-inner {
-    padding: 10px 16px;
+    padding: 8px 14px;
+    gap: 8px;
+  }
+  .taste-bar-left {
+    gap: 8px;
+    flex: 1 1 auto;
+  }
+  .atlas-back {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+  .picker-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .picker-trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    justify-content: space-between;
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .picker-idx { display: none; }
+  .picker-menu {
+    left: auto;
+    right: 0;
+  }
+  .taste-bar-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
   .page {
-    padding: 28px 16px 72px;
+    padding: 24px 16px 68px;
   }
   .show-header {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 6px;
+  }
+  .ruler-meta {
+    gap: 12px;
+    align-items: baseline;
+  }
+  #activeChapterText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
   </style>
 </head>
 <body class="ft-surface">
-  <!-- Sticky Taste Switcher & X-Ray Utility Bar -->
+  <!-- Sticky Taste Switcher & Utility Bar -->
   <nav class="taste-bar" aria-label="Taste preset switcher">
     <div class="taste-bar-inner">
       <div class="taste-bar-left">
         __ATLAS_BACK_SLOT__
-        <div class="preset-strip" id="presetStrip" role="group" aria-label="Choose taste preset"></div>
+        <div class="picker-wrap" id="pickerWrap">
+          <button type="button" class="picker-step" id="prevPresetBtn" aria-label="Previous preset" title="Previous">‹</button>
+          <button type="button" class="picker-trigger" id="pickerTrigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="pickerMenu">
+            <span class="picker-swatch" id="pickerSwatch" aria-hidden="true"></span>
+            <span class="picker-name" id="pickerName">Fango Default</span>
+            <span class="picker-idx" id="pickerIdx">1/11</span>
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="picker-step" id="nextPresetBtn" aria-label="Next preset" title="Next">›</button>
+          <div class="picker-menu" id="pickerMenu" role="listbox" aria-label="Choose taste preset"></div>
+        </div>
       </div>
-      <button type="button" class="xray-toggle" id="xrayToggle" aria-pressed="false">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>
-        Inspect Tokens &amp; Rules
-      </button>
+      <div class="taste-bar-actions">
+        <button type="button" class="bar-btn primary" id="copyPresetPrompt">Copy Style</button>
+        <button type="button" class="bar-btn xray-toggle" id="xrayToggle" aria-pressed="false">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>
+          Tokens
+        </button>
+      </div>
     </div>
   </nav>
 
@@ -864,6 +1025,7 @@ body.xray-on [data-xray-zone] {
       </aside>
     </div>
   </main>
+  <div class="demo-toast" id="demoToast" role="status" aria-live="polite"></div>
 
   <script>
     const PRESETS = __PRESETS_JSON__;
@@ -885,8 +1047,31 @@ body.xray-on [data-xray-zone] {
     let timer = null;
 
     const htmlEl = document.documentElement;
-    const presetStrip = document.getElementById('presetStrip');
+    const pickerWrap = document.getElementById('pickerWrap');
+    const pickerTrigger = document.getElementById('pickerTrigger');
+    const pickerSwatch = document.getElementById('pickerSwatch');
+    const pickerName = document.getElementById('pickerName');
+    const pickerIdx = document.getElementById('pickerIdx');
+    const pickerMenu = document.getElementById('pickerMenu');
+    const prevPresetBtn = document.getElementById('prevPresetBtn');
+    const nextPresetBtn = document.getElementById('nextPresetBtn');
+    const copyPresetPrompt = document.getElementById('copyPresetPrompt');
+    const demoToast = document.getElementById('demoToast');
     const xrayToggle = document.getElementById('xrayToggle');
+    let currentPresetIdx = 0;
+    let demoToastTimer = null;
+
+    function showDemoToast(msg) {
+      demoToast.textContent = msg;
+      demoToast.classList.add('show');
+      clearTimeout(demoToastTimer);
+      demoToastTimer = setTimeout(() => demoToast.classList.remove('show'), 1800);
+    }
+
+    function setPickerOpen(open) {
+      pickerMenu.classList.toggle('open', open);
+      pickerTrigger.setAttribute('aria-expanded', String(open));
+    }
     const playBtn = document.getElementById('playBtn');
     const playIcon = document.getElementById('playIcon');
     const playLabelTrack = document.getElementById('playLabelTrack');
@@ -904,10 +1089,17 @@ body.xray-on [data-xray-zone] {
     }
 
     function applyTaste(slug, syncUrl = true) {
-      const found = PRESETS.find((p) => p.slug === slug) || PRESETS[0];
+      const idx = PRESETS.findIndex((p) => p.slug === slug);
+      currentPresetIdx = idx >= 0 ? idx : 0;
+      const found = PRESETS[currentPresetIdx] || PRESETS[0];
       htmlEl.setAttribute('data-taste', found.slug);
-      presetStrip.querySelectorAll('.preset-pill').forEach((btn) => {
-        btn.setAttribute('aria-pressed', String(btn.dataset.slug === found.slug));
+      pickerName.textContent = found.name;
+      pickerIdx.textContent = (currentPresetIdx + 1) + '/' + PRESETS.length;
+      const sw = Array.isArray(found.swatch) ? found.swatch : ['#f5f3ee', '#0b41c2'];
+      pickerSwatch.style.setProperty('--sw-a', sw[0]);
+      pickerSwatch.style.setProperty('--sw-b', sw[1]);
+      pickerMenu.querySelectorAll('.picker-opt').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.slug === found.slug));
       });
 
       document.getElementById('specName').textContent = found.name;
@@ -946,15 +1138,78 @@ body.xray-on [data-xray-zone] {
     }
 
     function renderPresets() {
+      pickerMenu.innerHTML = '';
       PRESETS.forEach((p) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'preset-pill';
+        btn.className = 'picker-opt';
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', 'false');
         btn.dataset.slug = p.slug;
-        btn.textContent = p.name;
-        btn.setAttribute('aria-pressed', 'false');
-        btn.addEventListener('click', () => applyTaste(p.slug));
-        presetStrip.appendChild(btn);
+        const sw = Array.isArray(p.swatch) ? p.swatch : ['#f5f3ee', '#0b41c2'];
+        const dot = document.createElement('span');
+        dot.className = 'picker-swatch';
+        dot.style.setProperty('--sw-a', sw[0]);
+        dot.style.setProperty('--sw-b', sw[1]);
+        const body = document.createElement('span');
+        body.className = 'picker-opt-body';
+        const nm = document.createElement('span');
+        nm.className = 'picker-opt-name';
+        nm.textContent = p.name;
+        const sub = document.createElement('span');
+        sub.className = 'picker-opt-sub';
+        sub.textContent = p.archetype || p.displayUrl || '';
+        body.append(nm, sub);
+        const chk = document.createElement('span');
+        chk.className = 'picker-opt-check';
+        chk.textContent = '✓';
+        btn.append(dot, body, chk);
+        btn.addEventListener('click', () => {
+          applyTaste(p.slug);
+          setPickerOpen(false);
+          pickerTrigger.focus();
+        });
+        pickerMenu.appendChild(btn);
+      });
+
+      pickerTrigger.addEventListener('click', () => {
+        setPickerOpen(!pickerMenu.classList.contains('open'));
+      });
+      prevPresetBtn.addEventListener('click', () => {
+        const next = (currentPresetIdx - 1 + PRESETS.length) % PRESETS.length;
+        applyTaste(PRESETS[next].slug);
+      });
+      nextPresetBtn.addEventListener('click', () => {
+        const next = (currentPresetIdx + 1) % PRESETS.length;
+        applyTaste(PRESETS[next].slug);
+      });
+      document.addEventListener('click', (e) => {
+        if (!pickerWrap.contains(e.target)) setPickerOpen(false);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && pickerMenu.classList.contains('open')) {
+          setPickerOpen(false);
+          pickerTrigger.focus();
+        }
+      });
+      copyPresetPrompt.addEventListener('click', () => {
+        const cur = PRESETS[currentPresetIdx] || PRESETS[0];
+        const prompt = cur.slug === 'fango-default'
+          ? '用 $fango-taste 默认暖纸编辑风格做这个页面：沿用它的配色、字体和版式节奏，保持简洁克制。'
+          : '用 $fango-taste 的 ' + cur.slug + ' 风格做这个页面：沿用它的配色、字体与圆角节奏，使用原创文案和图形。';
+        const done = () => showDemoToast('Copied ' + cur.name + ' prompt');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(prompt).then(done).catch(done);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = prompt;
+          ta.style.cssText = 'position:fixed;opacity:0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch {}
+          document.body.removeChild(ta);
+          done();
+        }
       });
     }
 

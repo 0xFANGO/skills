@@ -80,22 +80,22 @@
         {
           "item": "Vite SPA on Vercel",
           "status": "confirmed",
-          "evidence": "REA inspect-web-page: Vite hashed main bundle assets/index-BWodrEjC.js (942 KB) + _vercel/insights/script.js"
+          "evidence": "Live page inspection: Vite hashed main bundle assets/index-BWodrEjC.js (942 KB) + _vercel/insights/script.js"
         },
         {
           "item": "GSAP + ScrollTrigger + Lenis",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 23 gsap refs, 5 ScrollTrigger registrations, Lenis scroll class in assets/index-BWodrEjC.js"
+          "evidence": "Bundle inspection: 23 gsap refs, 5 ScrollTrigger registrations, Lenis scroll class in assets/index-BWodrEjC.js"
         },
         {
           "item": "Matter.js 2D Physics + WebGL Masked Sprite Compositor",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: rigid-body fields (mass/inertia/chamfer/deltaTime 1000/60) and TEXTURE_2D + u.masked WebGL compositor drawing Canvas 2D bitmaps"
+          "evidence": "Bundle inspection: rigid-body fields (mass/inertia/chamfer/deltaTime 1000/60) and TEXTURE_2D + u.masked WebGL compositor drawing Canvas 2D bitmaps"
         },
         {
           "item": "Split Shadow WebP Layering",
           "status": "confirmed",
-          "evidence": "REA resources: home-stool.webp paired with home-stool-shadow-floor.webp & home-stool-shadow-wall.webp; letters/ask.webp, bow.webp, m1..m4.webp"
+          "evidence": "Loaded resources: home-stool.webp paired with home-stool-shadow-floor.webp & home-stool-shadow-wall.webp; letters/ask.webp, bow.webp, m1..m4.webp"
         }
       ],
       "interaction": {
@@ -134,10 +134,10 @@
         "stateMachineZh": "Lenis 平滑接管滚动 -> GSAP ScrollTrigger 驱动各章节与房间图层进度，同步切换顶栏 ## 章节标签 -> 指针与滚动进度触发小人动作帧和 60fps Matter.js 物理互动；prefers-reduced-motion 命中时冻结动效并直接显示终态。",
         "recreationRecipe": "Split any foreground geometric subject from its cast shadow into two layers (foreground SVG/cutout + soft CSS radial-gradient or multiply-blended shadow plate with subtle vertical parallax offset). For frame-stepped characters, swap original geometric SVG poses or Canvas 2D frames via IntersectionObserver/ScrollTrigger rather than shipping heavy MP4s.",
         "recreationRecipeZh": "将前景主体与投影拆成两层（主体用原创几何 SVG/图形，投影用独立的径向渐变或 multiply 混合层并叠加轻微视差位移）；动作帧动画用原创几何序列图在 Canvas 2D 或 CSS steps() 中按滚动进度切帧，替代笨重视频。",
-        "evidence": "REA inspect-web-page & export-web-scripts on https://www.human-md.ai/ (assets/index-BWodrEjC.js, 46 resources, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 assets/index-BWodrEjC.js 与 46 项资源清单（2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://www.human-md.ai/ (assets/index-BWodrEjC.js, 46 resources, 2026-12-08).",
+        "evidenceZh": "实测采样导出 assets/index-BWodrEjC.js 与 46 项资源清单（2026-12-08）。",
         "boundaries": "Confirmed: GSAP, ScrollTrigger, Lenis, Matter.js fields, WebGL TEXTURE_2D masked pipeline, split shadow WebPs, m1..m4 & letters/*.webp. Unconfirmed: original authoring tool used to render WebP plates.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：GSAP、ScrollTrigger、Lenis、Matter.js 物理字段、WebGL TEXTURE_2D 蒙版管线、独立地板/墙面 WebP 阴影与 m1..m4 / letters/*.webp。未确认：WebP 贴图的外部制作软件与未压缩源工程。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：GSAP、ScrollTrigger、Lenis、Matter.js 物理字段、WebGL TEXTURE_2D 蒙版管线、独立地板/墙面 WebP 阴影与 m1..m4 / letters/*.webp。未确认：WebP 贴图的外部制作软件与未压缩源工程。"
       }
     },
     {
@@ -211,17 +211,17 @@
         {
           "item": "Webflow + OFF+BRAND Custom Runtime",
           "status": "confirmed",
-          "evidence": "REA inspect-web-page: ob-trevornoah*.js + trevor-nine.vercel.app/app.js & chunk-022tjzda.js (1.47 MB)"
+          "evidence": "Live page inspection: ob-trevornoah*.js + trevor-nine.vercel.app/app.js & chunk-022tjzda.js (1.47 MB)"
         },
         {
           "item": "GSAP 3.14.2 + ScrollTrigger + SplitText + Flip + Lenis",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 31 gsap, 6 ScrollTrigger, 3 SplitText, 1 Flip, Lenis in chunk-022tjzda.js"
+          "evidence": "Bundle inspection: 31 gsap, 6 ScrollTrigger, 3 SplitText, 1 Flip, Lenis in chunk-022tjzda.js"
         },
         {
           "item": "Three.js WebGL Stage (15 GLB Props)",
           "status": "confirmed",
-          "evidence": "REA network & scripts: 171 Three.js / 395 WebGL refs + 15 .glb models on trevornoah.itsoffbrand.io/models/"
+          "evidence": "Network & script capture: 171 Three.js / 395 WebGL refs + 15 .glb models on trevornoah.itsoffbrand.io/models/"
         },
         {
           "item": "SVG #cp-blur Filter + Cutout Sticker Cards",
@@ -263,10 +263,10 @@
         "stateMachineZh": "Font Loading API 门控（5000ms 超时写入 FONTS_LOADED）-> ScrollTrigger + Lenis 编排 3D 道具位移与 SplitText 字幕揭示；脚本内含 4 处 prefers-reduced-motion 检查。（原创 CSS 卡片复刻建议：22px -> 36px 折角，280ms 过渡。）",
         "recreationRecipe": "Recreate the tactile cutout card in pure CSS using .ft-peel (proposed recreation: ::after linear-gradient fold triangle growing from 22px to 36px with filter: drop-shadow(0 8px 12px rgba(0,0,0,.35))). Replace 3D GLB props with 2-3 lightweight geometric SVG floaters that stay static under reduced motion.",
         "recreationRecipeZh": "用纯 CSS .ft-peel（原创复刻建议：::after 45 度折角渐变从 22px 展开到 36px 配合 drop-shadow）复刻拼贴卡片质感；悬浮道具改用 2-3 个原创几何 SVG 图形替代重型 GLB，减少首屏加载。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://www.trevornoah.com/ (8 scripts, 76 media assets including 15 .glb models, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 8 份脚本（1.47 MB）与 76 项资源（含 15 个 .glb 模型，2026-12-08）。",
-        "boundaries": "Confirmed (REA initial load + exported bundles): GSAP 3.14.2/ScrollTrigger/SplitText/Flip/Lenis, Three.js, 15 GLB URLs, Font Loading API 5000ms gate. Unconfirmed: custom shader source beyond minified bundle. Proposed recreation parameter: .ft-peel 22px->36px CSS fold.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：GSAP 3.14.2、ScrollTrigger、SplitText、Flip、Lenis、Three.js、15 个 .glb 资源 URL 与 5000ms 字体加载门控。未确认：压缩脚本之外的私有着色器源工程；.ft-peel 22px→36px 折角数值为原创 CSS 复刻参数。"
+        "evidence": "Live bundle & resource capture on https://www.trevornoah.com/ (8 scripts, 76 media assets including 15 .glb models, 2026-12-08).",
+        "evidenceZh": "实测采样导出 8 份脚本（1.47 MB）与 76 项资源（含 15 个 .glb 模型，2026-12-08）。",
+        "boundaries": "Confirmed (initial load & bundles): GSAP 3.14.2/ScrollTrigger/SplitText/Flip/Lenis, Three.js, 15 GLB URLs, Font Loading API 5000ms gate. Unconfirmed: custom shader source beyond minified bundle. Proposed recreation parameter: .ft-peel 22px->36px CSS fold.",
+        "boundariesZh": "已确认（加载期脚本与资源采样）：GSAP 3.14.2、ScrollTrigger、SplitText、Flip、Lenis、Three.js、15 个 .glb 资源 URL 与 5000ms 字体加载门控。未确认：压缩脚本之外的私有着色器源工程；.ft-peel 22px→36px 折角数值为原创 CSS 复刻参数。"
       }
     },
     {
@@ -340,17 +340,17 @@
         {
           "item": "Next.js App Router on Vercel",
           "status": "confirmed",
-          "evidence": "REA inspect-web-page: 16 scripts including _next/static/chunks/app/page-*.js + _vercel/insights/script.js"
+          "evidence": "Live page inspection: 16 scripts including _next/static/chunks/app/page-*.js + _vercel/insights/script.js"
         },
         {
           "item": "Three.js + GLTFLoader + Cursor Orbit Damping",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 315 Three.js / 193 WebGL refs, PerspectiveCamera with zoomToCursor vector damping"
+          "evidence": "Bundle inspection: 315 Three.js / 193 WebGL refs, PerspectiveCamera with zoomToCursor vector damping"
         },
         {
           "item": "SVG Aperture Mask + Ambient WebM",
           "status": "confirmed",
-          "evidence": "REA network: cutout.svg vector mask + Sandbox.webm ambient stage video"
+          "evidence": "Network capture: cutout.svg vector mask + Sandbox.webm ambient stage video"
         }
       ],
       "interaction": {
@@ -386,10 +386,10 @@
         "stateMachineZh": "指针位置经 rAF 阻尼驱动 PerspectiveCamera 焦距与视角微调（导出脚本中确认 zoomToCursor），搭配 200ms ease-in-out 锐利反色状态切换，全程保持 1px 网格线清晰。",
         "recreationRecipe": "Use a strict 0px corner grammar with 1px solid #000 dividers on #cbcbcb ground, frame one focal visual using CSS clip-path/mask-image, and pair it with proposed .ft-row hover shift (+10px right) and a tabular-nums corner status bar.",
         "recreationRecipeZh": "全站锁定 0px 圆角与 1px solid #000 分割线，中央视觉区用 CSS clip-path 或 SVG mask 框出取景窗，列表复用原创 .ft-row（建议悬停右移 10px）配合 tabular-nums 角标读数即可保留建筑气质。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://www.laxspace.co/ (16 scripts, 1.34 MB, cutout.svg, Sandbox.webm, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 16 份 Next.js 脚本（1.34 MB）、cutout.svg 与 Sandbox.webm（2026-12-08）。",
-        "boundaries": "Confirmed (REA initial load + exported bundles): Next.js, Three.js GLTFLoader/PerspectiveCamera zoomToCursor, cutout.svg, Sandbox.webm. Unconfirmed: secondary project-page 3D models loaded lazily after navigation. Proposed recreation parameter: .ft-row +10px right hover nudge.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：Next.js、Three.js GLTFLoader 与 PerspectiveCamera zoomToCursor、cutout.svg、Sandbox.webm。未确认：进入二级作品页后懒加载的其他 3D 模型；.ft-row 右移 10px 为原创 CSS 复刻参数。"
+        "evidence": "Live bundle & resource capture on https://www.laxspace.co/ (16 scripts, 1.34 MB, cutout.svg, Sandbox.webm, 2026-12-08).",
+        "evidenceZh": "实测采样导出 16 份 Next.js 脚本（1.34 MB）、cutout.svg 与 Sandbox.webm（2026-12-08）。",
+        "boundaries": "Confirmed (initial load & bundles): Next.js, Three.js GLTFLoader/PerspectiveCamera zoomToCursor, cutout.svg, Sandbox.webm. Unconfirmed: secondary project-page 3D models loaded lazily after navigation. Proposed recreation parameter: .ft-row +10px right hover nudge.",
+        "boundariesZh": "已确认（加载期脚本与资源采样）：Next.js、Three.js GLTFLoader 与 PerspectiveCamera zoomToCursor、cutout.svg、Sandbox.webm。未确认：进入二级作品页后懒加载的其他 3D 模型；.ft-row 右移 10px 为原创 CSS 复刻参数。"
       }
     },
     {
@@ -469,17 +469,17 @@
         {
           "item": "Vite SPA + Three.js Custom Shaders",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: assets/index-BWgbYKJh.js (1.53 MB), 113 Three.js / 231 WebGL refs, ShaderMaterial & RawShaderMaterial"
+          "evidence": "Bundle inspection: assets/index-BWgbYKJh.js (1.53 MB), 113 Three.js / 231 WebGL refs, ShaderMaterial & RawShaderMaterial"
         },
         {
           "item": "GSAP + ScrollTrigger + Raycasted Sprites",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: GSAP/ScrollTrigger + THREE.Sprite Raycaster interaction checks"
+          "evidence": "Bundle inspection: GSAP/ScrollTrigger + THREE.Sprite Raycaster interaction checks"
         },
         {
           "item": "Sketch-to-Painted WebP Texture Pairs + 8 Foley Audio Clips",
           "status": "confirmed",
-          "evidence": "REA network: door_left_sketch.webp vs drzwikontakt_painted.webp + 8 sounds/*.mp3|ogg files"
+          "evidence": "Network capture: door_left_sketch.webp vs drzwikontakt_painted.webp + 8 sounds/*.mp3|ogg files"
         }
       ],
       "interaction": {
@@ -516,10 +516,10 @@
         "stateMachineZh": "双层反向旋转虚线靶环（外圈 10s 顺时针 / 内圈 4s 逆时针）提示加载 -> 点击入口门触发推门音效与相机推进 -> 射线检测悬停走廊门时由线稿切为上色态；右上角提供独立静音开关。",
         "recreationRecipe": "Stack two original geometric SVG layers (monochrome wireframe top, colored fill underneath) and reveal the colored layer on hover via opacity or clip-path; pair with counter-rotating dashed SVG rings (static under prefers-reduced-motion) and optional muted-by-default click audio.",
         "recreationRecipeZh": "用两层原创几何 SVG 叠加（上层黑白线框、下层彩色填色），悬停时通过 clip-path 或 opacity 过渡露出彩色层；加载态用双层反向旋转 SVG 虚线环（reduced-motion 下静止），音效默认静音由用户开启。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://itomdev.com/ (assets/index-BWgbYKJh.js, 20+ textures/**/*.webp, 8 sounds/*.mp3|ogg, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 assets/index-BWgbYKJh.js、20+ 张线稿/上色 WebP 贴图及 8 段拟音音频（2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://itomdev.com/ (assets/index-BWgbYKJh.js, 20+ textures/**/*.webp, 8 sounds/*.mp3|ogg, 2026-12-08).",
+        "evidenceZh": "实测采样导出 assets/index-BWgbYKJh.js、20+ 张线稿/上色 WebP 贴图及 8 段拟音音频（2026-12-08）。",
         "boundaries": "Confirmed: Three.js ShaderMaterial/RawShaderMaterial, Sprite raycasting, GSAP ScrollTrigger, paired WebP texture filenames, 8 audio clips. Unconfirmed: CMS Sanity fields behind private API responses.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：Vite 打包产物、Three.js ShaderMaterial/RawShaderMaterial 与 THREE.Sprite 射线检测、GSAP、成对线稿/上色 WebP 门贴图与 8 个拟音文件。未确认：3D 建模软件源工程与贴图烘焙管线。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：Vite 打包产物、Three.js ShaderMaterial/RawShaderMaterial 与 THREE.Sprite 射线检测、GSAP、成对线稿/上色 WebP 门贴图与 8 个拟音文件。未确认：3D 建模软件源工程与贴图烘焙管线。"
       }
     },
     {
@@ -600,17 +600,17 @@
         {
           "item": "Ghost CMS + Custom Retro Theme",
           "status": "confirmed",
-          "evidence": "REA inspect-web-page: Ghost portal.min.js, sodo-search.min.js, ghost-stats.min.js on felixrieseberg.com"
+          "evidence": "Live page inspection: Ghost portal.min.js, sodo-search.min.js, ghost-stats.min.js on felixrieseberg.com"
         },
         {
           "item": "Cloudflare Pages 3D Desk & CRT Scene",
           "status": "confirmed",
-          "evidence": "REA network: berlin-monitor-scene.pages.dev scene.json, bake/look.json, channel scripts & AVIF PBR maps"
+          "evidence": "Network capture: berlin-monitor-scene.pages.dev scene.json, bake/look.json, channel scripts & AVIF PBR maps"
         },
         {
           "item": "Depth-Map Window Parallax + LO-FI Escape Hatch",
           "status": "confirmed",
-          "evidence": "REA network & DOM: city/assets/windows.png + city/assets/depth.png + LO-FI mode toggle & reduced-motion guards"
+          "evidence": "Network & DOM capture: city/assets/windows.png + city/assets/depth.png + LO-FI mode toggle & reduced-motion guards"
         }
       ],
       "interaction": {
@@ -648,10 +648,10 @@
         "stateMachineZh": "点击 VHS 磁带脊向左抽出 -8px 并切换 CRT 频道脚本与 OSD 编号 -> 点击 LO-FI 按钮立即卸载 3D 与扫描线闪烁，切入 #141218 底 + #efe9dc 暖白字的高对比纯净阅读态。",
         "recreationRecipe": "Create a CSS-only CRT frame using radial-gradient phosphor vignette + repeating-linear-gradient 2px scanlines and a -8px translateX spine selector, and always wire a root data-lofi=\"true\" toggle (plus prefers-reduced-motion) that flattens all CRT effects.",
         "recreationRecipeZh": "用纯 CSS radial-gradient 荧光晕与 2px repeating-linear-gradient 扫描线做轻量复古屏，侧边用 translateX(-8px) 切换目录，并务必提供根节点 data-lofi=\"true\" 一键关闭动效与纹理。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://felixrieseberg.com/ (11 scripts, 86 media assets incl. berlin-monitor-scene.pages.dev AVIF & depth.png, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 11 份脚本与 86 项资源（含 berlin-monitor-scene.pages.dev AVIF 材质与 depth.png，2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://felixrieseberg.com/ (11 scripts, 86 media assets incl. berlin-monitor-scene.pages.dev AVIF & depth.png, 2026-12-08).",
+        "evidenceZh": "实测采样导出 11 份脚本与 86 项资源（含 berlin-monitor-scene.pages.dev AVIF 材质与 depth.png，2026-12-08）。",
         "boundaries": "Confirmed: Ghost CMS, berlin-monitor-scene AVIF material maps, depth.png parallax pair, VHS channel scripts, LO-FI toggle. Unconfirmed: cross-origin WebGL shader internals inside external pages.dev iframe scripts not inline-exported under main-origin filter.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：Ghost CMS 脚本、berlin-monitor-scene.pages.dev 烘焙 AVIF 材质、windows.png 与 depth.png 深度图、VHS 频道脚本与 LO-FI 模式。未确认：3D 桌面场景外部烘焙源工程。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：Ghost CMS 脚本、berlin-monitor-scene.pages.dev 烘焙 AVIF 材质、windows.png 与 depth.png 深度图、VHS 频道脚本与 LO-FI 模式。未确认：3D 桌面场景外部烘焙源工程。"
       }
     },
     {
@@ -725,22 +725,22 @@
         {
           "item": "Webflow + OFF+BRAND Flagship Bundle",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: lando.itsoffbrand.io/dev-js/lando-by-OFF+BRAND.05.js (1.97 MB) + Webflow runtime"
+          "evidence": "Bundle inspection: lando.itsoffbrand.io/dev-js/lando-by-OFF+BRAND.05.js (1.97 MB) + Webflow runtime"
         },
         {
           "item": "Rive WASM State Machines (8 .riv Files)",
           "status": "confirmed",
-          "evidence": "REA network & scripts: @rive-app/canvas-lite@2.26.4/rive.wasm + page-transition.riv, btn-ui.riv, circuits.riv, ln4.riv"
+          "evidence": "Network & script capture: @rive-app/canvas-lite@2.26.4/rive.wasm + page-transition.riv, btn-ui.riv, circuits.riv, ln4.riv"
         },
         {
           "item": "Three.js PBR GLB Models + GSAP ScrollTrigger/SplitText",
           "status": "confirmed",
-          "evidence": "REA scripts & assets: 276 Three.js, 35 GSAP, 19 ScrollTrigger, 3 SplitText + helmet-21.glb, tracks-06-test.glb, PBR WebPs"
+          "evidence": "Script & asset capture: 276 Three.js, 35 GSAP, 19 ScrollTrigger, 3 SplitText + helmet-21.glb, tracks-06-test.glb, PBR WebPs"
         },
         {
           "item": "SVG Section & Helmet Cutout Masks",
           "status": "confirmed",
-          "evidence": "REA network: ln4-footer-mask-desktop.svg, ln-calendar-track-mask.svg, ln4-2-helm-mask-fill.svg (59 mask refs)"
+          "evidence": "Network capture: ln4-footer-mask-desktop.svg, ln-calendar-track-mask.svg, ln4-2-helm-mask-fill.svg (59 mask refs)"
         }
       ],
       "interaction": {
@@ -778,10 +778,10 @@
         "stateMachineZh": "Rive 状态机承担页面转场幕布 -> 19 处 GSAP ScrollTrigger 与 Lenis 同步驱动 3D 头盔视角和 SplitText 标题 -> 悬停酸绿 CTA 在 1.1em 裁切窗内触发 240ms 垂直滚轮翻牌位移（-50% Y）。",
         "recreationRecipe": "Capture the tactile energy with zero WASM/3D weight: use .ft-slot-label + .ft-slot-track for the 240ms vertical flipboard CTA, pair condensed uppercase Anton display with tabular-nums telemetry strips, and carve section boundaries with clean inline SVG clip-path/mask-image.",
         "recreationRecipeZh": "零 WASM/3D 即可复刻核心辨识度：按钮用纯 CSS .ft-slot-label/.ft-slot-track 实现 240ms 垂直翻牌滚轮，配合紧缩全大写标题与 tabular-nums 遥测条，区块边界用轻量内联 SVG clip-path 裁切。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://landonorris.com/ (9 scripts, 251 media resources incl. 8 .riv, 3 .glb, PBR WebPs & SVG masks, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 lando-by-OFF+BRAND.05.js 等 9 份脚本与 251 项资源（8 个 .riv、3 个 .glb、PBR 贴图与 SVG 遮罩，2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://landonorris.com/ (9 scripts, 251 media resources incl. 8 .riv, 3 .glb, PBR WebPs & SVG masks, 2026-12-08).",
+        "evidenceZh": "实测采样导出 lando-by-OFF+BRAND.05.js 等 9 份脚本与 251 项资源（8 个 .riv、3 个 .glb、PBR 贴图与 SVG 遮罩，2026-12-08）。",
         "boundaries": "Confirmed: GSAP/ScrollTrigger/SplitText, Three.js PBR GLBs, Rive WASM state machines, SVG masks, Web Audio hooks. Unconfirmed: internal Rive state-machine node graphs packed inside binary .riv files.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：GSAP/ScrollTrigger/SplitText、Three.js PBR .glb 模型与贴图、@rive-app/canvas-lite@2.26.4 WASM 与 8 个 .riv 状态机、SVG 遮罩。未确认：.riv 内部状态图源工程（需在 Rive 编辑器打开）。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：GSAP/ScrollTrigger/SplitText、Three.js PBR .glb 模型与贴图、@rive-app/canvas-lite@2.26.4 WASM 与 8 个 .riv 状态机、SVG 遮罩。未确认：.riv 内部状态图源工程（需在 Rive 编辑器打开）。"
       }
     },
     {
@@ -855,17 +855,17 @@
         {
           "item": "WordPress + Cloudflare APO",
           "status": "confirmed",
-          "evidence": "REA network: /wp-content/uploads/ media pipeline + Cloudflare edge delivery"
+          "evidence": "Network capture: /wp-content/uploads/ media pipeline + Cloudflare edge delivery"
         },
         {
           "item": "GSAP + ScrollTrigger + SplitText + Lottie + Lenis",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 17 GSAP, 6 ScrollTrigger, 2 SplitText, 2 Lottie, Lenis smooth scroll in theme bundle (263 KB)"
+          "evidence": "Bundle inspection: 17 GSAP, 6 ScrollTrigger, 2 SplitText, 2 Lottie, Lenis smooth scroll in theme bundle (263 KB)"
         },
         {
           "item": "Progressive MP4 Chapters + F1 Team Radio MP3",
           "status": "confirmed",
-          "evidence": "REA network: 4 chapter .mp4 loops + 20240526_172622_Radio-LEC.mp3 + per-circuit Helmet gallery"
+          "evidence": "Network capture: 4 chapter .mp4 loops + 20240526_172622_Radio-LEC.mp3 + per-circuit Helmet gallery"
         }
       ],
       "interaction": {
@@ -904,10 +904,10 @@
         "stateMachineZh": "Lenis 与 ScrollTrigger 控制纪录片章节推进及 SplitText 标题揭示 -> 切角按钮悬停在 180ms 内完成高反差底色切换（冰蓝/深夜黑/赛道红） -> 用户主动交互触发车队无线电音频。",
         "recreationRecipe": "Apply CSS clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%) (.ft-chamfer) to buttons and tabs, separate dark/light narrative chapters with full-width 1px rules, and reserve #e4032e strictly for hover/active highlights.",
         "recreationRecipeZh": "用 CSS clip-path 切角类 .ft-chamfer 统一按钮与标签轮廓，用全宽 1px 细线切分 #000016 与 #f1f1f1 明暗章节，将高饱和红 #e4032e 严格收束在悬停与激活态。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://charlesleclerc.com/en/ (6 scripts, 828 KB, 4 .mp4 + Radio-LEC.mp3, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 6 份脚本（828 KB）、4 段章节 MP4 及 Radio-LEC.mp3（2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://charlesleclerc.com/en/ (6 scripts, 828 KB, 4 .mp4 + Radio-LEC.mp3, 2026-12-08).",
+        "evidenceZh": "实测采样导出 6 份脚本（828 KB）、4 段章节 MP4 及 Radio-LEC.mp3（2026-12-08）。",
         "boundaries": "Confirmed: GSAP/ScrollTrigger/SplitText, Lottie, Lenis, progressive MP4s, Radio-LEC.mp3. Unconfirmed: gated subpage transitions behind cookie-consent state.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：WordPress + Cloudflare APO、GSAP/ScrollTrigger/SplitText/Lottie/Lenis、4 段渐进 MP4、头盔图库与车队语音 MP3。未确认：后端 CMS 模板源码与音频母带处理链路。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：WordPress + Cloudflare APO、GSAP/ScrollTrigger/SplitText/Lottie/Lenis、4 段渐进 MP4、头盔图库与车队语音 MP3。未确认：后端 CMS 模板源码与音频母带处理链路。"
       }
     },
     {
@@ -987,17 +987,17 @@
         {
           "item": "Next.js Pages Router on Vercel",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 17 chunks incl. pages/index-*.js, 767-4b6515b63bfd27c7.js, _next/data/*/craft.json"
+          "evidence": "Bundle inspection: 17 chunks incl. pages/index-*.js, 767-4b6515b63bfd27c7.js, _next/data/*/craft.json"
         },
         {
           "item": "Framer Motion Spring Physics (damping: 30, stiffness: 400)",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: exact spring config {damping:30, stiffness:400} and neighbor curve [-48,-38.4,-24,0,24,38.4,48] in 767-*.js"
+          "evidence": "Bundle inspection: exact spring config {damping:30, stiffness:400} and neighbor curve [-48,-38.4,-24,0,24,38.4,48] in 767-*.js"
         },
         {
           "item": "CSS mask-image Scroll Fades + Web Audio Clicks",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 35 mask-image refs, Display-P3 tokens, 13 AudioContext/sound refs, 4 prefers-reduced-motion guards"
+          "evidence": "Bundle inspection: 35 mask-image refs, Display-P3 tokens, 13 AudioContext/sound refs, 4 prefers-reduced-motion guards"
         }
       ],
       "interaction": {
@@ -1034,10 +1034,10 @@
         "stateMachineZh": "指针 X 坐标经对称邻域曲线（[-48, -38.4, -24, 0, 24, 38.4, 48]）驱动 Framer Motion 弹簧（damping: 30, stiffness: 400），选中刻度由 1px 细线撑开为 24px 空心取景框并辅以极轻 Web Audio 滴答声，支持方向键完整导航。",
         "recreationRecipe": "Use .ft-ruler + .ft-tick (width: 1px -> 24px with aria-current=\"true\") for the tactile scrubber, add mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent) on scroll areas, and snap width cleanly under prefers-reduced-motion.",
         "recreationRecipeZh": "用 .ft-ruler + .ft-tick 复刻 1px -> 24px 刻度游标（带 aria-current=\"true\" 与键盘左右切换），滚动区加 mask-image 上下渐隐，prefers-reduced-motion 下直接切换宽度。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://rauno.me/ (17 chunks, 1.55 MB; verified spring params & maskImage in 767-4b6515b63bfd27c7.js, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 17 份脚本（1.55 MB），在 767-4b6515b63bfd27c7.js 中直接确认弹簧参数与邻域数组（2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://rauno.me/ (17 chunks, 1.55 MB; verified spring params & maskImage in 767-4b6515b63bfd27c7.js, 2026-12-08).",
+        "evidenceZh": "实测采样导出 17 份脚本（1.55 MB），在 767-4b6515b63bfd27c7.js 中直接确认弹簧参数与邻域数组（2026-12-08）。",
         "boundaries": "Confirmed: Framer Motion spring (30/400), neighbor offset array, CSS mask-image fades, Web Audio hooks, pure DOM exhibition architecture. Unconfirmed: unpublished essays behind private /craft routes not visited in capture.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：Next.js Pages Router、767-4b6515b63bfd27c7.js 中的 Framer Motion 弹簧参数（damping: 30, stiffness: 400）与对称曲线 [-48..-24..0..24..48]、Display-P3 变量、4 处减动效保护。未确认：私有 MDX 源内容与未导出子路由脚本。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：Next.js Pages Router、767-4b6515b63bfd27c7.js 中的 Framer Motion 弹簧参数（damping: 30, stiffness: 400）与对称曲线 [-48..-24..0..24..48]、Display-P3 变量、4 处减动效保护。未确认：私有 MDX 源内容与未导出子路由脚本。"
       }
     },
     {
@@ -1117,22 +1117,22 @@
         {
           "item": "Next.js + 70 Modular CSS Sheets",
           "status": "confirmed",
-          "evidence": "REA inspect-web-page: 326 script chunks (4.50 MB) + 70 scoped CSS stylesheets + 219 inline SVGs"
+          "evidence": "Live page inspection: 326 script chunks (4.50 MB) + 70 scoped CSS stylesheets + 219 inline SVGs"
         },
         {
           "item": "View Transitions API + Roving Keyboard Engine",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: startViewTransition + highlightedIndex/loopFocus/relayKeyboardEvent (BTzdTcip.js, BEisajSy.js)"
+          "evidence": "Bundle inspection: startViewTransition + highlightedIndex/loopFocus/relayKeyboardEvent (BTzdTcip.js, BEisajSy.js)"
         },
         {
           "item": "CSS mask-image Fades + Reactive Reduced-Motion Store",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 41 mask-image refs + global matchMedia(prefers-reduced-motion) store (BLhn15bU.js)"
+          "evidence": "Bundle inspection: 41 mask-image refs + global matchMedia(prefers-reduced-motion) store (BLhn15bU.js)"
         },
         {
           "item": "Inter Variable + Berkeley Mono Variable",
           "status": "confirmed",
-          "evidence": "REA resources: InterVariable.woff2?v=4.1 + Berkeley-Mono-Variable.woff2?v=3.2"
+          "evidence": "Loaded resources: InterVariable.woff2?v=4.1 + Berkeley-Mono-Variable.woff2?v=3.2"
         }
       ],
       "interaction": {
@@ -1171,10 +1171,10 @@
         "stateMachineZh": "自研键盘漫游引擎（highlightedIndex、loopFocus、数字快捷键分发）与悬停共享 120ms ease-out 行高光（底色 4%、边框 8% -> 16%），全程零缩放抖动与布局偏移；全局响应式 prefers-reduced-motion 存储统一关停动效。",
         "recreationRecipe": "Pair border: 1px solid rgba(255,255,255,0.08) with 120ms ease-out :hover/:focus-visible brightening (bg 0.04, border 0.16), enforce tabular-nums on metadata, add arrow-key roving focus, and use mask-image: linear-gradient(to bottom, #000 72%, transparent) to blend dense UI panels into dark grounds.",
         "recreationRecipeZh": "用 1px 8% 白线配 120ms ease-out 悬停/聚焦提亮（底色 4%、边框 16%）并开启 tabular-nums；加键盘方向键漫游焦点，长面板底部用 mask-image 线性渐隐融入暗底。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://linear.app/ (326 chunks, 70 CSS sheets; verified BTzdTcip.js, BEisajSy.js, BLhn15bU.js, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 326 份脚本块与 70 份样式表（在 BTzdTcip.js、BEisajSy.js、BLhn15bU.js 中确认键盘与减动效逻辑，2026-12-08）。",
-        "boundaries": "Confirmed (REA initial load + exported bundles): startViewTransition, roving keyboard engine (highlightedIndex/loopFocus/relayKeyboardEvent in BTzdTcip.js & BEisajSy.js), global reduced-motion store (BLhn15bU.js), InterVariable & Berkeley Mono fonts. Unconfirmed: authenticated in-app sync engine and unrendered CSS rule totals.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：Next.js、startViewTransition、自研键盘漫游引擎（highlightedIndex、loopFocus、relayKeyboardEvent）、全局 prefers-reduced-motion 监听（BLhn15bU.js）与可变字体。未确认：登录后应用内同步引擎及未暴露样式规则的完整统计。"
+        "evidence": "Live bundle & resource capture on https://linear.app/ (326 chunks, 70 CSS sheets; verified BTzdTcip.js, BEisajSy.js, BLhn15bU.js, 2026-12-08).",
+        "evidenceZh": "实测采样导出 326 份脚本块与 70 份样式表（在 BTzdTcip.js、BEisajSy.js、BLhn15bU.js 中确认键盘与减动效逻辑，2026-12-08）。",
+        "boundaries": "Confirmed (initial load & bundles): startViewTransition, roving keyboard engine (highlightedIndex/loopFocus/relayKeyboardEvent in BTzdTcip.js & BEisajSy.js), global reduced-motion store (BLhn15bU.js), InterVariable & Berkeley Mono fonts. Unconfirmed: authenticated in-app sync engine and unrendered CSS rule totals.",
+        "boundariesZh": "已确认（加载期脚本与资源采样）：Next.js、startViewTransition、自研键盘漫游引擎（highlightedIndex、loopFocus、relayKeyboardEvent）、全局 prefers-reduced-motion 监听（BLhn15bU.js）与可变字体。未确认：登录后应用内同步引擎及未暴露样式规则的完整统计。"
       }
     },
     {
@@ -1254,17 +1254,17 @@
         {
           "item": "Next.js App Router (basement.studio build)",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 78 chunks (3.18 MB) + daylight.basement.earth CDN frame sequence"
+          "evidence": "Bundle inspection: 78 chunks (3.18 MB) + daylight.basement.earth CDN frame sequence"
         },
         {
           "item": "GSAP + ScrollTrigger + Canvas 2D WebP Frame Scrubber",
           "status": "confirmed",
-          "evidence": "REA export-web-scripts: 25 GSAP / 6 ScrollTrigger + LoadPageCanvas drawImage cover renderer (4326.6e3d27f8e034110b.js)"
+          "evidence": "Bundle inspection: 25 GSAP / 6 ScrollTrigger + LoadPageCanvas drawImage cover renderer (4326.6e3d27f8e034110b.js)"
         },
         {
           "item": "43+ Preloaded WebP Hero Sequence + HLS Video",
           "status": "confirmed",
-          "evidence": "REA network: daylight.basement.earth/home-hero/Comp_00008.webp..Comp_00164.webp + hls.min.js"
+          "evidence": "Network capture: daylight.basement.earth/home-hero/Comp_00008.webp..Comp_00164.webp + hls.min.js"
         }
       ],
       "interaction": {
@@ -1303,10 +1303,10 @@
         "stateMachineZh": "滚动进度经 GSAP ScrollTrigger 映射为序列帧索引，由 rAF + drawImage 丝滑绘制 -> 阅读区由深苔藓 #272819 切换至暖纸 #e8ded8 -> 琥珀金主按钮悬停提亮 6%、按下轻压至 0.985（220ms）。",
         "recreationRecipe": "Preload 24-48 small WebP frames (or original geometric keyframes) and draw the scroll-mapped frame onto a <canvas> with cover-fit math inside rAF, freezing at frame 0 under prefers-reduced-motion. Frame floating cards with rgba(24,25,15,0.82), backdrop-filter: blur(12px), and 1.5px solid #ff9d00.",
         "recreationRecipeZh": "用 24-48 张轻量原创序列帧（或原创几何关键帧）配合 rAF + Canvas 2D cover 算法做滚动擦洗，prefers-reduced-motion 下定格首帧；浮卡采用 rgba(24,25,15,0.82) + blur(12px) + 1.5px solid #ff9d00。",
-        "evidence": "REA capture-browser-scenario & export-web-scripts on https://daylightcomputer.com/ (78 scripts, 43+ Comp_00*.webp frames, 4326.*.js drawImage loop, 2026-12-08).",
-        "evidenceZh": "REA 实测导出 78 份脚本、43+ 张 Comp_00*.webp 序列帧及 4326.*.js 的 Canvas drawImage 渲染器（2026-12-08）。",
+        "evidence": "Live bundle & resource capture on https://daylightcomputer.com/ (78 scripts, 43+ Comp_00*.webp frames, 4326.*.js drawImage loop, 2026-12-08).",
+        "evidenceZh": "实测采样导出 78 份脚本、43+ 张 Comp_00*.webp 序列帧及 4326.*.js 的 Canvas drawImage 渲染器（2026-12-08）。",
         "boundaries": "Confirmed: GSAP/ScrollTrigger, Canvas 2D WebP sequence scrubber (Comp_00008..00164), hls.min.js, warm moss/paper tokens. Unconfirmed: Shopify checkout iframe internals beyond storefront embed.",
-        "boundariesZh": "已确认（REA 加载期导出与脚本检查）：Next.js App Router、GSAP/ScrollTrigger、LoadPageCanvas Canvas 2D 序列帧绘制器、43+ 张 Comp_*.webp 英雄序列帧与 hls.min.js。未确认：原视频渲染帧率设置与未压缩片源。"
+        "boundariesZh": "已确认（加载期脚本与资源采样）：Next.js App Router、GSAP/ScrollTrigger、LoadPageCanvas Canvas 2D 序列帧绘制器、43+ 张 Comp_*.webp 英雄序列帧与 hls.min.js。未确认：原视频渲染帧率设置与未压缩片源。"
       }
     }
   ]

@@ -494,20 +494,20 @@
     "bgmUnderVoiceDb": -15.5,
     "duckingDb": 4.0,
     "autoMuteOnBeats": true,
-    "sfxPack": "framed-editorial",
-    "sfxDensity": "normal",
+    "sfxPack": "off",
+    "sfxDensity": "off",
     "sfxMasterGainDb": -1.5,
     "targetLufs": -14,
     "truePeakDb": -1.5,
     "landscape": {
-      "sfxPack": "landscape-screencast",
-      "sfxDensity": "minimal",
+      "sfxPack": "off",
+      "sfxDensity": "off",
       "targetLufs": -16,
       "bgmUnderVoiceDb": -16.5
     },
     "standard": {
-      "sfxPack": "landscape-screencast",
-      "sfxDensity": "minimal",
+      "sfxPack": "off",
+      "sfxDensity": "off",
       "targetLufs": -16,
       "bgmUnderVoiceDb": -16.5
     }

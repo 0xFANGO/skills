@@ -151,11 +151,13 @@ node "$SKILL/scripts/compose.mjs" _work/episode.json --audio-preview _work/audio
 node "$SKILL/scripts/compose.mjs" _work/episode.json --render
 ```
 
-Useful render flags:
+Useful render flags & defaults:
+- **Voice-first clean audio (default)**: automatic SFX is **off by default** (`sfxPack: "off"`, `sfxDensity: "off"`) across portrait and landscape episodes, keeping clean normalized voice + gentle ducked BGM with zero distracting transition/UI sounds. Explicit per-scene `scene.sfx` cues still work unless `audio.sfx: false` is set.
+- **Platform-ready video bitrate (default)**: final H.264 masters encode with resolution-scaled VBV ABR (`10 Mbps` target / `16 Mbps` maxrate / `20 Mbps` bufsize at 1080p) and a `1s` GOP (`-g <fps> -keyint_min <fps>`) so static-heavy screencasts avoid `< 2 Mbps` CRF bitrate collapse on short-video platforms. Override per episode via `videoEncode` (`{ mode: "abr" | "crf", bitrateKbps, maxrateKbps, bufsizeKbps, crf, gop, preset }`).
 - `--dry-audio`: voice-only clean master (skip BGM/SFX, useful when finishing music in an NLE)
-- Clean screencast mix: set `"sfx": false` with `"bgmUnderVoiceDb": -26` in `episode.json` `audio` to keep normalized voice and a quiet BGM bed with zero transition SFX
-- **Tactile-explainer curated SFX pack (`"sfxPack": "tactile-explainer"`, recommended default for tech / knowledge / screencast explainers)**: 100% pure real-recorded, pitchless physical & UI foley (`tactile/*` in `audio-library/catalog.json`, zero loud variety-show SFX) with deterministic round-robin variation to prevent ear fatigue — `cues.keyAt` / numbered 1-2-3 steps → `tactile/key-thock-01..04`, `cues.enterAt` → `tactile/key-space-settle`, `cues.softKeyAt` → `tactile/key-topre-soft`, `cues.typeAt` → `tactile/typing-burst-short` & `typing-burst-creamy`, `cues.clickAt` → `tactile/click-mouse-01..02` & `click-ui-minimal`, `cues.popAt` → `tactile/pop-dry-soft` & `pop-explainer-crisp`, `cues.shutterAt` → `tactile/shutter-focus`, `cues.paperAt` → `tactile/paper-slide-warm`, `cues.whooshAt` → `tactile/whoosh-air-micro`. Pair with 2–3 surgical `0.45–0.65s` BGM breath drops (`audio.muteRanges`) on core thesis lines, zero SFX on plain A-roll jump cuts.
-- Broadcast talking-head chimes: set `"sfxPack": "broadcast-chime"` with `"sfxDensity": "normal"` (and per-item `at` timestamps on `gridStack` / `visualFlow` items) for crisp chimes on 1-2-3 enumerations & UI spotlights, soft UI pops, and silky air whooshes (zero dry paper slaps)
+- Optional SFX packs (opt-in via `audio.sfxPack` or `audio.sfx: true`):
+  - `"sfxPack": "tactile-explainer"`: real-recorded, pitchless physical & UI foley (`tactile/*`) with deterministic round-robin variation (`keyAt`, `enterAt`, `typeAt`, `clickAt`, `popAt`, `shutterAt`, `paperAt`, `whooshAt`)
+  - `"sfxPack": "framed-editorial"` / `"landscape-screencast"` / `"broadcast-chime"`: restrained editorial cues or talking-head chimes
 - `--remux-video`: lossless video copy for instant audio remix iterations
 - `--alpha broll.mov`: also emit a transparent ProRes 4444 B-roll overlay
 

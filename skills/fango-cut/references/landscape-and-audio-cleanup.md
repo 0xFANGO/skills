@@ -120,7 +120,12 @@ python3 .agents/skills/fango-cut/scripts/clean-mouth-noise.py \
   4. **录屏动态交互保护**：屏蔽右下角人像小窗后检测像素变化 `> 4%` 的滚动/点击窗口，避免切在连续 UI 滚动中间。
 - **零漂移拼接**：在静默内按 `30fps` 帧边界裁切视频，音频在切点静默区做原地 `10ms` `cos² / sin²` 淡出淡入，保证 150+ 刀后音画漂移 `< 10ms`；同步输出 `cut_map.json` 与重映射后的 `transcript_edited.json`，再跑 `subtitles.mjs align`。
 
-### 2. 16 枚纯触觉实录音效库规范（`sfxPack: "tactile-explainer"`）
+### 2. 默认干净人声策略与高码率导出规范
+
+- **音效默认关闭（opt-in）**：`framed-ip` 主题与 `compose.mjs` 默认 `sfxPack: "off"`、`sfxDensity: "off"`，优先保留干净人声 + 克制低铺 BGM，避免高频 UI/转场音效抢人声或引起听觉疲劳；仅当明确需要音效点缀时，在 `episode.json` 中显式指定 `audio.sfxPack`（如 `"tactile-explainer"` / `"framed-editorial"`）或 `audio.sfx: true`。
+- **平台友好视频码率（默认 VBV ABR + 1s GOP）**：静态录屏若直接用默认长 GOP 的 CRF 18 编码，容易塌陷到 `0.9–1.7 Mbps`，上传抖音 / 小红书 / B 站后二次转码细节劣化明显。`compose.mjs` 与 `screencast-focus.py` 默认按分辨率面积缩放 VBV ABR（1080p 默认 `10000k` 目标、`16000k` 峰值、`20000k` 缓冲、`-g <fps> -keyint_min <fps>`），静态段仍稳定维持高码率且无 CBR 填充浪费；如需自定义，可在 `episode.json` 中通过 `videoEncode` 覆盖（支持 `mode: "abr" | "crf"`、`bitrateKbps`、`maxrateKbps`、`bufsizeKbps`、`crf`、`gop`、`preset`）。
+
+### 3. 可选 16 枚纯触觉实录音效库规范（opt-in `sfxPack: "tactile-explainer"`）
 
 高信息密度知识/科技/录屏视频**拒绝吵闹的综艺音效**（弹簧、匕首、锣声、惊呼等会干扰人声与注意力），统一使用 16 枚真实录制的 CC0 / MIT / Mixkit 商用安全物理与交互拟音（`sfx/tactile/`）：
 

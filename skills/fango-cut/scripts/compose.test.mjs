@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { openingReview, requireOpeningApproval } from './opening-qa.mjs';
 
-import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts, resolveSplitStageGeometry, interpolateClipCrop, buildPortraitClipFilterParts, detectCameraPipEdgeBleed } from './compose.mjs';
+import { loadTheme, validateEpisode, scenePeakTime, checkEpisode, buildEpisodeProject, buildContactSheet, renderEpisode, resolveSceneAssets, isHorizontalOrientation, needsDepthCutout, buildRedactionFilterParts, resolveSplitStageGeometry, interpolateClipCrop, buildPortraitClipFilterParts, detectCameraPipEdgeBleed, resolveVideoEncodeArgs } from './compose.mjs';
 
 const opening = {
   titlePlate: { episode: 'EP05', title: '怎样退回改动前的版本？' },
@@ -1630,4 +1630,59 @@ test('calm editorial corner-bracket spotlight: metadata passthrough, adaptive th
     focusGeometry: geo,
   });
   assert.doesNotMatch(htmlBefore, /fip-ls-spot-brackets/);
+});
+
+
+test('resolveVideoEncodeArgs defaults to resolution-scaled VBV ABR with 1s GOP and supports explicit overrides', () => {
+  const def1080 = resolveVideoEncodeArgs({}, { width: 1920, height: 1080, fps: 30 });
+  assert.deepEqual(def1080, [
+    '-c:v', 'libx264',
+    '-b:v', '10000k',
+    '-maxrate', '16000k',
+    '-bufsize', '20000k',
+    '-preset', 'medium',
+    '-profile:v', 'high',
+    '-g', '30',
+    '-keyint_min', '30',
+    '-pix_fmt', 'yuv420p',
+  ]);
+
+  // Portrait 1080x1920 has identical pixel area -> 10000k
+  const portrait1080 = resolveVideoEncodeArgs({}, { width: 1080, height: 1920, fps: 30 });
+  assert.equal(portrait1080[portrait1080.indexOf('-b:v') + 1], '10000k');
+
+  // 720p scales down proportionally (~4400k), clamped >= 1500k
+  const hd720 = resolveVideoEncodeArgs({}, { width: 1280, height: 720, fps: 60 });
+  assert.equal(hd720[hd720.indexOf('-b:v') + 1], '4400k');
+  assert.equal(hd720[hd720.indexOf('-g') + 1], '60');
+  assert.equal(hd720[hd720.indexOf('-keyint_min') + 1], '60');
+
+  // Small test frames clamp to >= 1500k
+  const tiny = resolveVideoEncodeArgs({}, { width: 320, height: 180, fps: 24 });
+  assert.equal(tiny[tiny.indexOf('-b:v') + 1], '1500k');
+
+  // Explicit CRF override
+  const crfMode = resolveVideoEncodeArgs({ videoEncode: { mode: 'crf', crf: 16, preset: 'slow', gop: 48 } }, { width: 1920, height: 1080, fps: 24 });
+  assert.deepEqual(crfMode, [
+    '-c:v', 'libx264',
+    '-crf', '16',
+    '-preset', 'slow',
+    '-profile:v', 'high',
+    '-g', '48',
+    '-keyint_min', '48',
+    '-pix_fmt', 'yuv420p',
+  ]);
+
+  // Explicit ABR override
+  const abrCustom = resolveVideoEncodeArgs({ videoEncode: { bitrateKbps: 12000, maxrateKbps: 18000, bufsizeKbps: 24000, preset: 'fast' } });
+  assert.equal(abrCustom[abrCustom.indexOf('-b:v') + 1], '12000k');
+  assert.equal(abrCustom[abrCustom.indexOf('-maxrate') + 1], '18000k');
+  assert.equal(abrCustom[abrCustom.indexOf('-bufsize') + 1], '24000k');
+  assert.equal(abrCustom[abrCustom.indexOf('-preset') + 1], 'fast');
+
+  // validateEpisode catches invalid videoEncode fields
+  const bad = validateEpisode({ title: 'Bad Encode', videoEncode: { mode: 'vbr', crf: 99, bitrateKbps: 100 }, scenes: [{ id: 'S1', from: 0, to: 5, mode: 'speaker' }] });
+  assert.ok(bad.errors.some(e => e.includes('videoEncode.mode')));
+  assert.ok(bad.errors.some(e => e.includes('videoEncode.crf')));
+  assert.ok(bad.errors.some(e => e.includes('videoEncode.bitrateKbps')));
 });

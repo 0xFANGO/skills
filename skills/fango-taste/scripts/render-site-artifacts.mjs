@@ -226,6 +226,8 @@ function readStandalonePresetsMeta(presetsDir) {
     try {
       if (url) displayUrl = new URL(url).hostname.replace(/^www\./, '');
     } catch {}
+    const groundM = css.match(/--taste-ground:\s*([^;]+);/);
+    const accentM = css.match(/--taste-accent:\s*([^;]+);/);
     return {
       slug,
       name: titleMatch ? titleMatch[1].trim() : slug,
@@ -233,6 +235,7 @@ function readStandalonePresetsMeta(presetsDir) {
       url,
       displayUrl,
       fonts: fontNames,
+      swatch: [groundM ? groundM[1].trim() : '#141416', accentM ? accentM[1].trim() : '#3b82f6'],
       googleFontsHref,
       rules
     };
@@ -477,9 +480,14 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
         slug: s.slug,
         name: s.name,
         archetype: s.archetype,
+        archetypeZh: s.archetypeZh || s.archetype,
         url: s.url,
         displayUrl: s.displayUrl,
         fonts: [s.fonts?.display, s.fonts?.serif, s.fonts?.sans, s.fonts?.mono].filter(Boolean).join(' + '),
+        swatch: [
+          s.tokens?.['--taste-ground'] || s.palette?.[0]?.hex || '#141416',
+          s.tokens?.['--taste-accent'] || s.palette?.[s.palette.length - 1]?.hex || '#3b82f6'
+        ],
         rules: s.rules || []
       }))
     : standaloneMeta.map(({ googleFontsHref, ...rest }) => rest);
@@ -489,9 +497,11 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
       slug: 'fango-default',
       name: 'Fango Default',
       archetype: 'Warm Editorial Reference',
+      archetypeZh: '温润纸面默认参考',
       url: '',
       displayUrl: 'fango-taste baseline',
       fonts: 'Instrument Serif + Plus Jakarta Sans + JetBrains Mono',
+      swatch: ['#f5f3ee', '#0b41c2'],
       rules: [
         'Warm paper ground #f5f3ee with obsidian #121210 ink and cobalt #0b41c2 focus accent',
         'Editorial serif display paired with restrained geometric sans body and mono timestamps'

@@ -71,6 +71,16 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
 .tc-controls{position:fixed;right:12px;bottom:12px;display:flex;gap:2px;padding:3px;border-radius:8px;background:var(--canvas-panel,rgba(255,255,255,.92));box-shadow:0 0 0 1px var(--canvas-line,rgba(0,0,0,.08));z-index:2}
 .tc-controls button{all:unset;cursor:default;min-width:28px;height:26px;padding:0 6px;box-sizing:border-box;text-align:center;border-radius:5px;font:12px/26px ui-sans-serif,system-ui,sans-serif;color:var(--canvas-ink-strong,#1f1f1e);font-variant-numeric:tabular-nums}
 .tc-controls button:hover{background:rgba(0,0,0,.05)}
+.tc-bar .tc-prompt-btn{flex:none;cursor:pointer;padding:2px 8px;border-radius:999px;font:500 11px/1.4 ui-sans-serif,system-ui,sans-serif;color:var(--canvas-ink-strong,#f0f0f2);background:var(--canvas-panel,rgba(28,28,32,.9));box-shadow:0 0 0 1px var(--canvas-line,rgba(255,255,255,.16));opacity:.82;transition:opacity .15s ease,background-color .15s ease}
+.tc-bar .tc-prompt-btn:hover,.tc-bar .tc-prompt-btn:focus-visible{opacity:1;background:rgba(255,255,255,.16)}
+.tc-bar .tc-prompt-btn[data-copied]{opacity:1;background:#16a34a;color:#fff;box-shadow:none}
+.tc-back-bar{position:fixed;left:12px;top:12px;display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--canvas-panel,rgba(28,28,32,.92));box-shadow:0 0 0 1px var(--canvas-line,rgba(255,255,255,.12));z-index:2;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px)}
+.tc-back-link{display:inline-flex;align-items:center;gap:4px;color:var(--canvas-ink-strong,#f0f0f2);text-decoration:none;font:500 12px/1.4 ui-sans-serif,system-ui,sans-serif;white-space:nowrap}
+.tc-back-link:hover{text-decoration:underline}
+.tc-back-link:focus-visible{outline:2px solid var(--canvas-focus,#3b82f6);outline-offset:2px;border-radius:4px}
+.tc-back-sep{width:1px;height:12px;background:var(--canvas-line,rgba(255,255,255,.16))}
+.tc-back-title{font:500 12px/1.4 ui-sans-serif,system-ui,sans-serif;color:var(--canvas-ink,#94949c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.tc-controls{right:10px;bottom:max(10px,env(safe-area-inset-bottom));padding:4px}.tc-controls button{min-width:34px;height:32px;line-height:32px;font-size:12.5px}}
 .tc-sr{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -243,7 +253,13 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       handle.title = 'Move'
       handle.setAttribute('aria-label', `Move ${it.name}`)
       handle.setAttribute('aria-describedby', help.id)
-      bar.append(name, handle)
+      const promptBtn = document.createElement('button')
+      promptBtn.className = 'tc-prompt-btn'
+      promptBtn.type = 'button'
+      promptBtn.textContent = '复制指令'
+      promptBtn.title = '复制该细节的 Agent 复用指令'
+      promptBtn.setAttribute('aria-label', `Copy agent prompt for ${it.name}`)
+      bar.append(name, promptBtn, handle)
       const frame = document.createElement('div')
       frame.className = 'tc-frame'
       frame.style.width = it.w + 'px'
@@ -253,10 +269,11 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       frame.append(host)
       el.append(bar, frame)
       world.append(el)
-      Object.assign(it, { el, frame, label: name, handle })
+      Object.assign(it, { el, frame, label: name, promptBtn, handle })
       place(it)
       it.cleanup = mount(host, it.tpl)
       name.addEventListener('click', () => copy(it))
+      promptBtn.addEventListener('click', (e) => { e.stopPropagation(); copySpecimenPrompt(it) })
       handle.addEventListener('pointerdown', (e) => startMove(e, it))
       handle.addEventListener('keydown', (e) => keyMove(e, it))
     }
@@ -280,7 +297,20 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
     btn('+', 'Zoom in', () => zoomCenter(1.25))
     btn('Fit', 'Fit all items', fit)
     btn('Reset', 'Reset view', reset)
-    document.body.append(controls, live, help)
+    const backBar = document.createElement('div')
+    backBar.className = 'tc-back-bar'
+    const backLink = document.createElement('a')
+    backLink.className = 'tc-back-link'
+    backLink.href = '../../index.html'
+    backLink.textContent = '← Taste Atlas'
+    const sep = document.createElement('span')
+    sep.className = 'tc-back-sep'
+    sep.setAttribute('aria-hidden', 'true')
+    const backTitle = document.createElement('span')
+    backTitle.className = 'tc-back-title'
+    backTitle.textContent = (document.title || '').replace(/^Taste\s*[·\-]\s*/i, '') || 'Canvas'
+    backBar.append(backLink, sep, backTitle)
+    document.body.append(backBar, controls, live, help)
 
     // measured bounds, refreshed together when any frame resizes
     const measure = () => {
@@ -373,6 +403,42 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
 
     function place(it) {
       it.el.style.transform = `translate(${it.x}px,${it.y}px)`
+    }
+
+    function currentSiteSlug() {
+      const m = location.pathname.match(/\/taste\/([a-z0-9-]+)\//i)
+      return m ? m[1] : (document.title || 'taste').replace(/^Taste\s*[·\-]\s*/i, '').trim()
+    }
+
+    async function copySpecimenPrompt(it) {
+      if (suppressClick) return
+      const slug = currentSiteSlug()
+      const text = `保留我当前页面的整体风格，只参考 $fango-taste 里 ${slug} 画布中的「${it.name}」细节实现（使用原创文案与图形，不复制原站素材）。`
+      let ok = false
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text)
+          ok = true
+        }
+      } catch {}
+      if (!ok) {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.style.cssText = 'position:fixed;opacity:0'
+        document.body.appendChild(ta)
+        ta.select()
+        try { ok = document.execCommand('copy') } catch {}
+        document.body.removeChild(ta)
+      }
+      if (ok && it.promptBtn) {
+        it.promptBtn.setAttribute('data-copied', '')
+        it.promptBtn.textContent = '已复制'
+        live.textContent = `Copied prompt for ${it.name}`
+        setTimeout(() => {
+          it.promptBtn.removeAttribute('data-copied')
+          it.promptBtn.textContent = '复制指令'
+        }, 1400)
+      }
     }
 
     // copying a name

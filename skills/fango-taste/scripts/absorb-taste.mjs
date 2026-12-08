@@ -737,7 +737,7 @@ async function probeWithFetch(resolved) {
     signals.push({
       item: 'Static / Custom Web App',
       status: 'inferred',
-      evidence: 'Measured via bounded pinned-IP HTTPS fetch (run with Playwright Chromium and --rea for deep runtime inspection)'
+      evidence: 'Measured via bounded pinned-IP HTTPS fetch (run with Playwright Chromium and --deep for deep runtime inspection)'
     });
   }
   return {

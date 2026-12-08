@@ -182,7 +182,7 @@ if (fs.existsSync(sitesJsonPath)) {
         assert(!html.includes(term), `Removed legacy term "${term}" found in docs/fango-taste/${rel}`);
       }
       assert(!/\b(Keep|Drop)\b/.test(html), `Removed Keep/Drop label found in docs/fango-taste/${rel}`);
-      assert(!/\bREA\b/.test(html), `Internal tool acronym REA leaked into docs/fango-taste/${rel}`);
+      assert(!/\bREA\b/i.test(html), `Internal tool acronym REA leaked into docs/fango-taste/${rel}`);
       const m = html.match(/<script>([\s\S]*)<\/script>/);
       if (m) {
         try {

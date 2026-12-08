@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-room="light" data-lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fango Taste Atlas — 网页审美与交互技法图谱</title>
+  <meta name="description" content="实测高辨识度网站的配色字阶、动效编排、视觉图层与 REA 逆向拆解，沉淀可直接复用的 CSS Token 与原创复刻配方。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="__GOOGLE_FONTS_URL__" />
+  <style>
+    :root {
+      --bg: #f6f6f3;
+      --surface: #ffffff;
+      --surface-subtle: #efefe9;
+      --ink: #121316;
+      --ink-secondary: #4e545e;
+      --ink-muted: #555b66;
+      --line: rgba(18, 19, 22, 0.11);
+      --line-strong: rgba(18, 19, 22, 0.24);
+      --accent: #1647c9;
+      --accent-soft: rgba(22, 71, 201, 0.08);
+      --accent-ink: #ffffff;
+      --code-bg: #f1f1ec;
+      --overlay: rgba(12, 13, 16, 0.44);
+      --font-display: 'Archivo', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+      --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html[data-room="dark"] {
+      --bg: #0d0e11;
+      --surface: #15171c;
+      --surface-subtle: #1c1f26;
+      --ink: #eef0f3;
+      --ink-secondary: #a2a9b6;
+      --ink-muted: #969eae;
+      --line: rgba(255, 255, 255, 0.10);
+      --line-strong: rgba(255, 255, 255, 0.24);
+      --accent: #7aa2ff;
+      --accent-soft: rgba(122, 162, 255, 0.12);
+      --accent-ink: #0d0e11;
+      --code-bg: #111318;
+      --overlay: rgba(0, 0, 0, 0.64);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--ink);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .nav-link,
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: color 150ms var(--ease), border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+
+    .nav-link:hover,
+    .nav-btn:hover {
+      color: var(--ink);
+      background: var(--surface-subtle);
+    }
+
+    .nav-btn-outline {
+      color: var(--ink);
+      border-color: var(--line-strong);
+      background: var(--surface);
+    }
+
+    .nav-btn-outline:hover {
+      border-color: var(--ink);
+      background: var(--surface);
+    }
+
+    .nav-icon-btn {
+      width: 32px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* Main Container */
+    .shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 32px 24px 72px;
+    }
+
+    /* Editorial Intro */
+    .intro {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .intro-title {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 3vw, 2.35rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      text-wrap: balance;
+    }
+
+    .intro-lead {
+      margin: 0;
+      max-width: 62ch;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    .intro-meta {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    /* Filter & Search Bar */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 0 24px;
+      flex-wrap: wrap;
+    }
+
+    .mood-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .mood-tab {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .mood-tab:hover {
+      color: var(--ink);
+      background: var(--surface-subtle);
+    }
+
+    .mood-tab[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .search-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 280px;
+      max-width: 100%;
+      height: 34px;
+      padding: 0 12px 0 33px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font: 13px/1 var(--font-sans);
+      transition: border-color 150ms var(--ease);
+    }
+
+    .search-input::placeholder {
+      color: var(--ink-muted);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .result-count {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Gallery Grid: spacious 2-column specimen layout */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 56px 24px;
+      text-align: center;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius);
+      color: var(--ink-secondary);
+    }
+
+    .empty-reset {
+      margin-top: 12px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Site Specimen Card */
+    .site-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 180ms var(--ease);
+    }
+
+    .site-card:hover {
+      border-color: var(--line-strong);
+    }
+
+    .stage-trigger {
+      appearance: none;
+      -webkit-appearance: none;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      position: relative;
+      overflow: hidden;
+      text-align: left;
+      background: #141416;
+      border: 0;
+      padding: 0;
+    }
+
+    .stage-trigger .mini {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .stage-hint {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(14, 15, 18, 0.84);
+      color: #f4f5f7;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+      pointer-events: none;
+    }
+
+    .site-card:hover .stage-hint,
+    .stage-trigger:focus-visible .stage-hint {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Proportional Clickable Color Bar */
+    .palette-bar {
+      display: flex;
+      height: 16px;
+      width: 100%;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      transition: height 160ms var(--ease);
+    }
+
+    .palette-bar:hover {
+      height: 18px;
+    }
+
+    .swatch-seg {
+      position: relative;
+      height: 100%;
+      min-width: 12px;
+      border: 0;
+      padding: 0;
+      transition: filter 120ms var(--ease);
+    }
+
+    .swatch-seg:hover {
+      filter: brightness(1.08);
+    }
+
+    /* Card Content */
+    .card-body {
+      padding: 18px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title-group {
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-name {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .card-archetype {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .card-domain {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    .card-feels {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: var(--ink-secondary);
+    }
+
+    /* Craft Digest (2 clean rows, no badge soup) */
+    .craft-digest {
+      margin: 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 5px 12px;
+      font-size: 12.5px;
+      line-height: 1.48;
+    }
+
+    .craft-digest dt {
+      color: var(--ink-muted);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .craft-digest dd {
+      margin: 0;
+      color: var(--ink);
+      min-width: 0;
+    }
+
+    /* Card Footer Actions */
+    .card-foot {
+      padding: 11px 20px;
+      border-top: 1px solid var(--line);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .foot-primary {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 0;
+    }
+
+    .foot-primary:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .foot-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .foot-link {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 0;
+      transition: color 140ms var(--ease);
+    }
+
+    .foot-link:hover {
+      color: var(--ink);
+    }
+
+    /* Detail Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: var(--overlay);
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open {
+      display: flex;
+    }
+
+    .drawer-panel {
+      width: min(680px, 100vw);
+      height: 100%;
+      background: var(--surface);
+      color: var(--ink);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .drawer-head {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .drawer-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .drawer-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .drawer-close {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .drawer-close:hover {
+      background: var(--surface-subtle);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .drawer-quicklinks {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .qlink {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .qlink:hover {
+      border-color: var(--ink);
+    }
+
+    .qlink-accent {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    .dsec-title {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .swatch-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--bg);
+      text-align: left;
+      transition: border-color 140ms var(--ease);
+    }
+
+    .swatch-item:hover {
+      border-color: var(--line-strong);
+    }
+
+    .swatch-chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid var(--line-strong);
+      flex-shrink: 0;
+    }
+
+    .swatch-hex {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .swatch-role {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    .font-note {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .spec-list {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .spec-row dt {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .spec-row dd {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.62;
+      color: var(--ink);
+    }
+
+    .recipe-box,
+    .prompt-box {
+      margin: 0;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--code-bg);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink);
+    }
+
+    .rules-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: var(--ink);
+    }
+
+    .avoid-note {
+      margin: 12px 0 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .evidence-meta {
+      margin-top: 10px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+    }
+
+    .prompt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .copy-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background: var(--ink);
+      color: var(--bg);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .copy-btn:hover {
+      opacity: 0.9;
+    }
+
+    /* Absorb Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: var(--overlay);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: min(620px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 22px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-head p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 170px;
+      gap: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font: 13px/1 var(--font-mono);
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .modal-footnote {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+
+    .modal-footnote a {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Footer */
+    .site-footer {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 24px 44px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .site-footer a {
+      color: var(--ink-secondary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 120;
+      transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bespoke 16:10 Live Miniature Site Previews */
+    /* 1. HUMAN.md */
+.mini-human-md {
+  background: #0b41c2;
+  color: #f4efe8;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-human-md .m-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 44px 18px 0;
+  font-family: 'Cutive Mono', monospace;
+  font-size: 11px;
+  color: rgba(244, 239, 232, 0.82);
+}
+.mini-human-md .m-pill {
+  background: #ffabc8;
+  color: #201e1f;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.site-card:hover .mini-human-md .m-pill { transform: scale(1.08); }
+.mini-human-md .m-center {
+  padding: 8px 18px 14px;
+}
+.mini-human-md .m-title {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+}
+.mini-human-md .m-title em {
+  font-family: 'Instrument Serif', serif;
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+.mini-human-md .m-dot { color: #fc4109; }
+.mini-human-md .m-floor {
+  background: #d1c2af;
+  color: #201e1f;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Cutive Mono', monospace;
+  font-size: 11px;
+  border-top: 2px solid #201e1f;
+}
+
+/* 2. Trevor Noah */
+.mini-trevor-noah {
+  background: linear-gradient(180deg, #1d2440 0%, #1d2440 68%, #2b2b2b 68%, #2b2b2b 100%);
+  color: #f9fcf4;
+  padding: 42px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-trevor-noah .m-head {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: #ff9bb4;
+  text-align: center;
+}
+.mini-trevor-noah .m-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mini-trevor-noah .m-peel-box {
+  position: relative;
+  width: 52%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3c1f35, #1d2440);
+  border: 1px solid rgba(255, 155, 180, 0.25);
+  overflow: hidden;
+}
+.mini-trevor-noah .m-peel-box::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(315deg, #2b2b2b 50%, #f9fcf4 50%);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.site-card:hover .mini-trevor-noah .m-peel-box::after { width: 32px; height: 32px; }
+.mini-trevor-noah .m-badge {
+  display: inline-block;
+  background: #ff9bb4;
+  color: #1d2440;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: 5px;
+}
+.mini-trevor-noah .m-cta {
+  background: #f9fcf4;
+  color: #1d2440;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 3. LAX SPACE */
+.mini-lax-space {
+  background: #cbcbcb;
+  color: #000000;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-lax-space .m-hud {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: rgba(0, 0, 0, 0.72);
+}
+.mini-lax-space .m-orb {
+  width: 120px;
+  height: 76px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #3264a8 0%, #c8a25a 46%, #d8d8d8 74%, #6a6a6a 100%);
+  box-shadow: -8px 12px 24px rgba(0, 0, 0, 0.16), inset -18px 0 0 rgba(0, 0, 0, 0.12);
+  transform: rotate(-16deg);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.site-card:hover .mini-lax-space .m-orb { transform: rotate(-6deg) scale(1.05); }
+.mini-lax-space .m-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.mini-lax-space .m-rule {
+  flex: 1;
+  height: 2.5px;
+  background: #000000;
+}
+
+/* 4. ITom */
+.mini-itom {
+  background: #fafafa;
+  color: #0a0a0a;
+  padding: 42px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.mini-itom .m-sign {
+  border: 1.5px solid #0a0a0a;
+  padding: 4px 16px;
+  font-family: 'Cabin Sketch', cursive;
+  font-weight: 700;
+  font-size: 20px;
+  background: #ffffff;
+  box-shadow: 2px 3px 0 rgba(10, 10, 10, 0.14);
+}
+.mini-itom .m-stage {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.mini-itom .m-ring {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1.5px dashed #0a0a0a;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  transition: transform 500ms ease;
+}
+.site-card:hover .mini-itom .m-ring { transform: rotate(45deg); }
+.mini-itom .m-door {
+  width: 112px;
+  height: 92px;
+  border: 1.8px solid #0a0a0a;
+  background: #ffffff;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+}
+.mini-itom .m-door::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #0a0a0a;
+}
+.mini-itom .m-stickers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mini-itom .stk {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 1px solid #0a0a0a;
+  border-radius: 5px;
+  transition: transform 220ms ease;
+}
+.site-card:hover .mini-itom .stk { transform: rotate(0deg) scale(1.06); }
+
+/* 5. Felix Rieseberg */
+.mini-felix-rieseberg {
+  background: radial-gradient(circle at 70% 25%, #1d2238 0%, #07080d 72%);
+  color: #efe9dc;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-felix-rieseberg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+  pointer-events: none;
+}
+.mini-felix-rieseberg .m-crt {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: 'VT323', monospace;
+  font-size: 17px;
+  color: #a29fae;
+}
+.mini-felix-rieseberg .m-title {
+  font-family: 'Archivo', sans-serif;
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.mini-felix-rieseberg .m-tapes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mini-felix-rieseberg .tape {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 11px;
+  border-radius: 4px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 220ms ease;
+}
+.site-card:hover .mini-felix-rieseberg .tape-1 { transform: translateX(6px); }
+.site-card:hover .mini-felix-rieseberg .tape-2 { transform: translateX(12px); }
+
+/* 6. Lando Norris */
+.mini-lando-norris {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  background: #282c20;
+}
+.mini-lando-norris .m-left {
+  background: #f4f4ed;
+  color: #111112;
+  padding: 44px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+.mini-lando-norris .m-store {
+  align-self: flex-start;
+  background: #d2ff00;
+  color: #111112;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 6px;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.site-card:hover .mini-lando-norris .m-store { transform: translateY(-2px); }
+.mini-lando-norris .m-right {
+  background: #282c20;
+  color: #f4f4ed;
+  padding: 44px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-lando-norris .m-big {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+}
+.mini-lando-norris .m-big span { color: #d2ff00; }
+.mini-lando-norris .m-tel {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid rgba(210, 255, 0, 0.35);
+  padding-top: 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #d2ff00;
+}
+
+/* 7. Charles Leclerc */
+.mini-charles-leclerc {
+  background: #000016;
+  color: #f1f1f1;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-charles-leclerc .m-frame {
+  border: 1px solid rgba(241, 241, 241, 0.18);
+  padding: 16px 18px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, #1a1a26, #000016);
+}
+.mini-charles-leclerc .m-big {
+  font-family: 'Big Shoulders Display', sans-serif;
+  font-weight: 800;
+  font-size: clamp(32px, 3.8vw, 44px);
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+}
+.mini-charles-leclerc .m-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mini-charles-leclerc .m-red {
+  background: #e4032e;
+  color: #f1f1f1;
+  padding: 6px 13px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  transition: transform 180ms ease;
+}
+.site-card:hover .mini-charles-leclerc .m-red { transform: translateX(3px); }
+
+/* 8. Rauno Freiberg */
+.mini-rauno {
+  background: #ededed;
+  color: #171717;
+  padding: 44px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-rauno .m-center {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.mini-rauno .m-sun {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #ffff02;
+  box-shadow: 0 0 28px rgba(255, 255, 2, 0.55);
+  flex-shrink: 0;
+  transition: transform 320ms ease;
+}
+.site-card:hover .mini-rauno .m-sun { transform: scale(1.08); }
+.mini-rauno .m-copy {
+  font-family: 'Inter', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.mini-rauno .m-ticks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.mini-rauno .m-ticks span {
+  width: 1px;
+  height: 12px;
+  background: rgba(23, 23, 23, 0.45);
+  transition: all 200ms ease;
+}
+.mini-rauno .m-ticks span.active {
+  width: 20px;
+  height: 12px;
+  background: transparent;
+  border: 1px solid #171717;
+}
+.site-card:hover .mini-rauno .m-ticks span.active {
+  border-color: #056ff7;
+}
+
+/* 9. Linear */
+.mini-linear {
+  background: #08090a;
+  color: #f7f8f8;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-linear .m-board {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: #0f1011;
+  overflow: hidden;
+}
+.mini-linear .m-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11.5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color 120ms ease;
+}
+.mini-linear .m-row:last-child { border-bottom: 0; }
+.site-card:hover .mini-linear .m-row:nth-child(2) { background: rgba(255, 255, 255, 0.05); }
+.mini-linear .m-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #8a8f98;
+  margin-right: 8px;
+}
+.mini-linear .m-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #8a8f98;
+}
+
+/* 10. Daylight Computer */
+.mini-daylight {
+  background: radial-gradient(circle at 78% 28%, rgba(255, 157, 0, 0.34), transparent 52%), #18190f;
+  color: #faf5f2;
+  padding: 44px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mini-daylight .m-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(26px, 3.2vw, 35px);
+  line-height: 1.02;
+  font-weight: 400;
+  max-width: 14ch;
+}
+.mini-daylight .m-paper {
+  background: #e8ded8;
+  color: #18190f;
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.site-card:hover .mini-daylight .m-paper { transform: translateY(-2px); }
+.mini-daylight .m-amber {
+  background: #ff9d00;
+  color: #18190f;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+    @media (max-width: 900px) {
+      .gallery-grid {
+        grid-template-columns: 1fr;
+      }
+      .intro {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .intro-meta {
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar-inner {
+        padding: 0 14px;
+        gap: 8px;
+      }
+      .brand {
+        font-size: 14px;
+      }
+      .nav-link,
+      .nav-btn {
+        padding: 0 8px;
+        font-size: 12.5px;
+      }
+      .shell {
+        padding: 22px 14px 56px;
+      }
+      .search-group {
+        width: 100%;
+        margin-left: 0;
+      }
+      .search-box {
+        flex: 1;
+      }
+      .search-input {
+        width: 100%;
+      }
+      .card-body {
+        padding: 16px;
+      }
+      .card-foot {
+        padding: 11px 16px;
+      }
+      .field-row {
+        grid-template-columns: 1fr;
+      }
+      .drawer-head,
+      .drawer-body {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .site-footer {
+        padding: 18px 14px 36px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    @media (max-width: 760px) {
+    .palette-bar { height: 24px; }
+  }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Fango Taste Atlas</span>
+      </a>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a class="nav-link" href="./example/podcast.html">Demo</a>
+        <button type="button" class="nav-btn nav-btn-outline" id="absorbOpenBtn" data-i18n="absorbBtn">+ 吸收新站</button>
+        <button type="button" class="nav-btn" id="langToggle" aria-label="Switch language">EN</button>
+        <button type="button" class="nav-btn nav-icon-btn" id="roomToggle" aria-label="Toggle light or dark room" title="Switch room">
+          <svg id="roomIcon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <h1 class="intro-title" data-i18n="heroTitle">网页审美与交互技法图谱</h1>
+        <p class="intro-lead" data-i18n="heroLead">实测 __SITE_COUNT__ 个高辨识度网站的配色字阶、动效编排与视觉图层。点击任意画布阅读 REA 逆向拆解、原创复刻配方与精简 Agent 指令。</p>
+      </div>
+      <div class="intro-meta">
+        <span data-i18n="metaCount">__SITE_COUNT__ 站 · __PIECE_COUNT__ 标本</span>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Filter and search">
+      <div class="mood-tabs" id="moodTabs" role="group" aria-label="Filter by mood"></div>
+      <div class="search-group">
+        <label class="search-box">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M10.7 10.7 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <input type="search" class="search-input" id="searchInput" placeholder="搜索站点、色号、GSAP / Rive…" autocomplete="off" />
+        </label>
+        <span class="result-count" id="resultCount">__SITE_COUNT__ / __SITE_COUNT__</span>
+      </div>
+    </section>
+
+    <section class="gallery-grid" id="galleryGrid" aria-live="polite"></section>
+  </main>
+
+  <footer class="site-footer">
+    <span data-i18n="footerCredit">逆向采样基于 morluto/rea，1:1 画布改编自 ibelick/skills (extract-taste)。仅沉淀原理拆解与原创配方，不含原站版权素材。</span>
+    <span>
+      <a href="https://github.com/0xFANGO/skills" target="_blank" rel="noopener">GitHub</a>
+      ·
+      <a href="./example/podcast.html">Demo</a>
+      · CC BY-NC 4.0
+    </span>
+  </footer>
+
+  <!-- Craft Detail Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <aside class="drawer-panel">
+      <div class="drawer-head">
+        <div>
+          <h2 class="drawer-title" id="drawerTitle"></h2>
+          <p class="drawer-sub" id="drawerSub"></p>
+        </div>
+        <button type="button" class="drawer-close" id="drawerClose" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- Absorb New Site Modal -->
+  <div class="modal-backdrop" id="absorbBackdrop" role="dialog" aria-modal="true" aria-labelledby="absorbTitle">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <h2 id="absorbTitle" data-i18n="absorbTitle">吸收新站到 fango-taste</h2>
+          <p data-i18n="absorbSub">粘贴任意公开网址，生成可直接发给 Agent 的精简吸收指令与 REA 拆解命令。</p>
+        </div>
+        <button type="button" class="drawer-close" id="absorbClose" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="absorbUrlInput" data-i18n="absorbUrlLabel">目标网址 (https://)</label>
+          <input id="absorbUrlInput" type="url" value="https://example.com" placeholder="https://example.com" />
+        </div>
+        <div class="field">
+          <label for="absorbSlugInput">Slug</label>
+          <input id="absorbSlugInput" type="text" value="example" placeholder="example-site" />
+        </div>
+      </div>
+
+      <div>
+        <div class="prompt-head">
+          <strong style="font-size:13px" data-i18n="absorbPromptTitle">发给 Agent 的精简指令</strong>
+          <button type="button" class="copy-btn" id="copyAbsorbPrompt" data-i18n="copyBtn">复制指令</button>
+        </div>
+        <pre class="prompt-box" id="absorbPromptOut"></pre>
+      </div>
+
+      <div>
+        <div class="prompt-head">
+          <strong style="font-size:13px" data-i18n="absorbCliTitle">CLI 命令（含 REA 逆向）</strong>
+          <button type="button" class="copy-btn" id="copyAbsorbCli" data-i18n="copyCliBtn">复制命令</button>
+        </div>
+        <pre class="prompt-box" id="absorbCliOut"></pre>
+      </div>
+
+      <div class="modal-footnote" data-i18n="absorbFoot">
+        上游工具依赖：<a href="https://github.com/morluto/rea" target="_blank" rel="noopener">morluto/rea</a>（<code>rea-agents</code> / <code>reverse-engineer-anything</code> 负责浏览器场景捕获与脚本导出）与 <a href="https://github.com/ibelick/skills" target="_blank" rel="noopener">ibelick/skills</a>（<code>extract-taste</code> 负责 1:1 缩放画布运行时）。
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const DATA = __EMBEDDED_JSON__;
+    const SITES = DATA.sites || [];
+
+    const state = {
+      lang: 'zh',
+      room: 'light',
+      mood: 'all',
+      query: ''
+    };
+
+    const I18N = {
+      zh: {
+        absorbBtn: '+ 吸收新站',
+        heroTitle: '网页审美与交互技法图谱',
+        heroLead: '实测 ' + SITES.length + ' 个高辨识度网站的配色字阶、动效编排与视觉图层。点击任意画布阅读 REA 逆向拆解、原创复刻配方与精简 Agent 指令。',
+        metaCount: SITES.length + ' 站 · ' + (SITES.length * 7) + ' 标本',
+        searchPlaceholder: '搜索站点、色号、GSAP / Rive…',
+        moodAll: '全部',
+        moodEditorial: '编辑叙事',
+        moodTactile: '触感材质',
+        moodPrecision: '精密工程',
+        moodExperimental: '实验交互',
+        moodKinetic: '动态视觉',
+        labelMotion: '动效',
+        labelCraft: '技法',
+        inspectCraft: '拆解详情',
+        stageHint: '查看 REA 拆解 →',
+        canvasLink: '1:1 画布',
+        demoLink: 'Demo',
+        sourceLink: '原站 ↗',
+        emptyText: '没有匹配的站点，试试切换分类或清空搜索词。',
+        resetFilter: '显示全部',
+        secPalette: '实测色板与字体',
+        secCraft: 'REA 深度逆向拆解',
+        secRules: '核心规则与避坑',
+        secPrompt: 'Agent 复用指令',
+        dtMotion: '动效引擎与时间轴',
+        dtLayers: '视觉图层与素材技法',
+        dtState: '交互状态机与降级',
+        dtRecipe: '原创复刻配方（无原站版权素材）',
+        dtEvidence: '实测证据与边界',
+        avoidPrefix: '避坑：',
+        swapsPrefix: '开源字体替换：',
+        copyPrompt: '复制指令',
+        copied: '已复制',
+        absorbTitle: '吸收新站到 fango-taste',
+        absorbSub: '粘贴任意公开网址，生成可直接发给 Agent 的精简吸收指令与 REA 拆解命令。',
+        absorbUrlLabel: '目标网址 (https://)',
+        absorbPromptTitle: '发给 Agent 的精简指令',
+        absorbCliTitle: 'CLI 命令（含 REA 逆向）',
+        copyBtn: '复制指令',
+        copyCliBtn: '复制命令',
+        footerCredit: '逆向采样基于 morluto/rea，1:1 画布改编自 ibelick/skills (extract-taste)。仅沉淀原理拆解与原创配方，不含原站版权素材。'
+      },
+      en: {
+        absorbBtn: '+ Absorb Site',
+        heroTitle: 'Web Taste & Interaction Atlas',
+        heroLead: SITES.length + ' live-measured websites dissected with REA into reusable CSS tokens, motion choreography, visual layering craft, and original recreation recipes.',
+        metaCount: SITES.length + ' sites · ' + (SITES.length * 7) + ' specimens',
+        searchPlaceholder: 'Search site, hex, GSAP / Three.js / Rive…',
+        moodAll: 'All',
+        moodEditorial: 'Editorial',
+        moodTactile: 'Tactile',
+        moodPrecision: 'Precision',
+        moodExperimental: 'Experimental',
+        moodKinetic: 'Kinetic',
+        labelMotion: 'Motion',
+        labelCraft: 'Craft',
+        inspectCraft: 'Craft Details',
+        stageHint: 'Inspect REA craft →',
+        canvasLink: '1:1 Canvas',
+        demoLink: 'Demo',
+        sourceLink: 'Source ↗',
+        emptyText: 'No matching sites. Clear the query or switch category.',
+        resetFilter: 'Show all',
+        secPalette: 'Measured Palette & Typography',
+        secCraft: 'REA Deep Dissection',
+        secRules: 'Design Rules & Avoid',
+        secPrompt: 'Agent Reuse Prompt',
+        dtMotion: 'Motion Engine & Timeline',
+        dtLayers: 'Visual Layers & Asset Craft',
+        dtState: 'Interaction State Machine & Reduced Motion',
+        dtRecipe: 'Original Recreation Recipe (Zero Source Assets)',
+        dtEvidence: 'Verified Evidence & Boundaries',
+        avoidPrefix: 'Avoid: ',
+        swapsPrefix: 'Open-license font swap: ',
+        copyPrompt: 'Copy Prompt',
+        copied: 'Copied',
+        absorbTitle: 'Absorb a New Site into fango-taste',
+        absorbSub: 'Paste any public HTTPS URL to generate a tight Agent prompt and REA reverse-engineering pipeline.',
+        absorbUrlLabel: 'Target URL (https://)',
+        absorbPromptTitle: 'Concise Agent Prompt',
+        absorbCliTitle: 'CLI Pipeline (with REA)',
+        copyBtn: 'Copy Prompt',
+        copyCliBtn: 'Copy CLI',
+        footerCredit: 'Reverse-engineered with morluto/rea; 1:1 pan/zoom canvas adapted from ibelick/skills (extract-taste). Original recreation recipes only, zero copyrighted source assets.'
+      }
+    };
+
+    const MOOD_LIST = [
+      ['all', 'moodAll'],
+      ['editorial', 'moodEditorial'],
+      ['tactile', 'moodTactile'],
+      ['precision', 'moodPrecision'],
+      ['experimental', 'moodExperimental'],
+      ['kinetic', 'moodKinetic']
+    ];
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || key;
+    }
+
+    function escHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function shellSingleQuote(str) {
+      return "'" + String(str == null ? "" : str).replace(/'/g, "'\\''") + "'";
+    }
+
+    function safeCssVal(val, fallback) {
+      const s = String(val == null ? "" : val).trim();
+      if (!s || /[<>"'}{;\r\n]|\*\/|\/\*|url\(|expression\(|@import/i.test(s)) return fallback || "inherit";
+      return s;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label || t('copied'))).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(label || t('copied')); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    function buildAgentPrompt(site) {
+      const craft = site.craft || {};
+      const fonts = [site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.mono].filter(Boolean).join(', ');
+      if (state.lang === 'zh') {
+        return [
+          '使用 $fango-taste 的 ' + site.slug + ' 预设实现页面（原站参考：' + site.displayUrl + '）。',
+          '1. 视觉底盘：导入 templates/presets/' + site.slug + '.css 与开源字体（' + fonts + '），遵循色板占比与圆角语法。',
+          '2. 核心技法：' + (craft.recreationRecipeZh || site.interaction.reuseRecipe),
+          '3. 交互约束：' + site.interaction.nameZh + '（' + site.interaction.timing + '）；提供 prefers-reduced-motion 降级，不复制原站图片或品牌素材。',
+          '4. 验收：在 1440px 与 390px 浏览器核对零横向溢出、字体加载与焦点可见性。'
+        ].join('\n');
+      }
+      return [
+        'Build this page with the $fango-taste "' + site.slug + '" preset (reference: ' + site.displayUrl + ').',
+        '1. Visual system: load templates/presets/' + site.slug + '.css and open fonts (' + fonts + '); respect measured palette shares and corner grammar.',
+        '2. Craft recipe: ' + (craft.recreationRecipe || site.interaction.reuseRecipe),
+        '3. Interaction: ' + site.interaction.name + ' (' + site.interaction.timing + '); support prefers-reduced-motion and use original geometry/copy only.',
+        '4. Verify at 1440px and 390px: zero horizontal overflow, loaded fonts, and visible keyboard focus.'
+      ].join('\n');
+    }
+
+    function renderMiniStage(site) {
+      switch (site.slug) {
+        case 'human-md':
+          return '<div class="mini mini-human-md">' +
+            '<div class="m-top"><span>## manifesto · 01</span><span class="m-pill">Index</span></div>' +
+            '<div class="m-center"><div class="m-title">HUMAN<em>.md</em><span class="m-dot">.</span></div></div>' +
+            '<div class="m-floor"><span>&gt; Klein Blue #0B41C2</span><span>TRAVERTINE #D1C2AF</span></div>' +
+          '</div>';
+        case 'trevor-noah':
+          return '<div class="mini mini-trevor-noah">' +
+            '<div class="m-head">STAGE LIVE</div>' +
+            '<div style="margin:0 auto;padding:6px 14px;border:2px solid #f9fcf4;border-radius:12px;display:inline-flex;align-items:center;gap:8px;font-family:\'DM Sans\',sans-serif;font-size:11px;font-weight:700;background:rgba(29,36,64,0.6)"><span style="width:18px;height:12px;border-radius:3px;background:#e44c31;display:inline-block"></span><span>Watch &amp; Listen</span></div>' +
+            '<div class="m-bottom">' +
+              '<div class="m-peel-box"><span class="m-badge">Latest</span><div style="font-size:11.5px;font-weight:600;line-height:1.25">Peeling Sticker Cutout</div></div>' +
+              '<div class="m-cta">Get Tickets</div>' +
+            '</div>' +
+          '</div>';
+        case 'lax-space':
+          return '<div class="mini mini-lax-space">' +
+            '<div class="m-hud"><span>STUDIO.ARCHIVE</span><span>FPS 060 · [TAB]</span></div>' +
+            '<div class="m-orb"></div>' +
+            '<div class="m-bar"><span>DESIGN</span><span class="m-rule"></span><span>CODE</span></div>' +
+          '</div>';
+        case 'itom':
+          return '<div class="mini mini-itom">' +
+            '<div class="m-sign">STUDIO DOOR</div>' +
+            '<div class="m-stage">' +
+              '<div class="m-ring">100%</div>' +
+              '<div class="m-door">' +
+                '<div class="m-stickers"><span class="stk" style="background:#facc15;transform:rotate(-6deg)">JS</span><span class="stk" style="background:#2563eb;color:#fff;transform:rotate(5deg)">TS</span></div>' +
+                '<div class="m-stickers"><span class="stk" style="background:#ef4444;color:#fff;transform:rotate(6deg)">UI</span><span class="stk" style="background:#22c55e;transform:rotate(-5deg)">3D</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:#525252">Click door to enter · Audio [ON]</div>' +
+          '</div>';
+        case 'felix-rieseberg':
+          return '<div class="mini mini-felix-rieseberg">' +
+            '<div class="m-crt"><span>CH—03 · PAL</span><span style="color:#d97757">● REC 1998</span></div>' +
+            '<div class="m-title">VHS ARCHIVE</div>' +
+            '<div class="m-tapes">' +
+              '<div class="tape tape-1" style="background:#1b1e2e"><span style="color:#8da8ff">■ TAPE 01</span><span>WINDOWS 95 IN JS</span></div>' +
+              '<div class="tape tape-2" style="background:#141218"><span style="color:#d97757">■ TAPE 02</span><span>MACINTOSH.JS</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'lando-norris':
+          return '<div class="mini mini-lando-norris">' +
+            '<div class="m-left">' +
+              '<svg viewBox="0 0 220 180" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.22;pointer-events:none"><path d="M-10 40 C50 10, 120 90, 230 40 M-10 95 C60 65, 130 140, 230 95 M-10 145 C70 120, 140 175, 230 140" fill="none" stroke="#111112" stroke-width="1.4"/></svg>' +
+              '<div class="m-store">STORE ↗</div>' +
+              '<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;border:1px solid #111112;padding:6px 8px;border-radius:6px;background:#f4f4ed;position:relative">NEXT · SILVERSTONE</div>' +
+            '</div>' +
+            '<div class="m-right">' +
+              '<div class="m-big">PUSH THE<br/><span>HORIZON</span></div>' +
+              '<div class="m-tel"><span>28.4s</span><span>–0.19s</span><span>334</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'charles-leclerc':
+          return '<div class="mini mini-charles-leclerc">' +
+            '<div class="m-frame">' +
+              '<div style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:#8ec0ef;margin-bottom:6px">NO. 16 · MONACO</div>' +
+              '<div class="m-big">BEYOND SPEED</div>' +
+            '</div>' +
+            '<div class="m-foot">' +
+              '<span style="font-family:\'JetBrains Mono\',monospace;font-size:10px;color:#9797a5">45° CHAMFER GEOMETRY</span>' +
+              '<span class="m-red">EXPLORE</span>' +
+            '</div>' +
+          '</div>';
+        case 'rauno':
+          return '<div class="mini mini-rauno">' +
+            '<div class="m-center">' +
+              '<div class="m-copy">Craft &amp;<br/>Interaction</div>' +
+              '<div class="m-sun"></div>' +
+            '</div>' +
+            '<div class="m-ticks">' +
+              '<span></span><span></span><span></span><span></span><span class="active"></span><span></span><span></span><span></span><span></span><span></span>' +
+            '</div>' +
+          '</div>';
+        case 'linear':
+          return '<div class="mini mini-linear">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;font-family:\'Inter\',sans-serif;font-size:12px;font-weight:600">' +
+              '<span>Vector · Issues</span><span style="background:#f7f8f8;color:#08090a;padding:3px 10px;border-radius:999px;font-size:10.5px">Start free</span>' +
+            '</div>' +
+            '<div class="m-board">' +
+              '<div class="m-row"><span><span class="m-id">ENG-926</span>Remove hairline mismatch</span><span class="m-pill" style="color:#5e6ad2;border-color:rgba(94,106,210,0.4)">UI</span></div>' +
+              '<div class="m-row"><span><span class="m-id">ENG-884</span>Keyboard focus ring pass</span><span class="m-pill">A11y</span></div>' +
+              '<div class="m-row"><span><span class="m-id">ENG-941</span>Stream cold-start tokens</span><span class="m-pill">Perf</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'daylight':
+          return '<div class="mini mini-daylight">' +
+            '<div class="m-title">A calmer computer for deep thought.</div>' +
+            '<div class="m-paper"><span>DC-1 · Paper Display</span><span class="m-amber">Preorder</span></div>' +
+          '</div>';
+        default: {
+          const tk = site.tokens || {};
+          const g = safeCssVal(tk['--taste-ground'] || (site.palette[0] && site.palette[0].hex), '#141416');
+          const sf = safeCssVal(tk['--taste-surface'] || (site.palette[1] && site.palette[1].hex), '#1f1f24');
+          const ink = safeCssVal(tk['--taste-ink'], '#f4f4f0');
+          const inkSurface = safeCssVal(tk['--taste-ink-on-surface'] || ink, ink);
+          const acc = safeCssVal(tk['--taste-accent'] || (site.palette[site.palette.length - 1] && site.palette[site.palette.length - 1].hex), '#fc4109');
+          const accInk = safeCssVal(tk['--taste-accent-ink'], '#111112');
+          const disp = safeCssVal(String(tk['--taste-display'] || tk['--taste-sans'] || 'system-ui, sans-serif').replace(/['"]/g, ''), 'system-ui, sans-serif');
+          const mono = safeCssVal(String(tk['--taste-mono'] || 'JetBrains Mono, monospace').replace(/['"]/g, ''), 'JetBrains Mono, monospace');
+          const rad = safeCssVal(tk['--taste-radius'], '10px');
+          const line = safeCssVal(tk['--taste-line'], 'rgba(127,127,127,0.22)');
+          return '<div class="mini" style="background:' + g + ';color:' + ink + ';padding:44px 18px 16px;display:flex;flex-direction:column;justify-content:space-between">' +
+            '<div style="font-family:' + disp + ';font-size:clamp(26px,3.4vw,38px);line-height:0.98;letter-spacing:-0.03em;font-weight:700">' + escHtml(site.name) + '</div>' +
+            '<div style="background:' + sf + ';color:' + inkSurface + ';border:1px solid ' + line + ';border-radius:' + rad + ';padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+              '<span style="font-family:' + mono + ';font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(site.archetype) + '</span>' +
+              '<span style="background:' + acc + ';color:' + accInk + ';padding:4px 10px;border-radius:' + rad + ';font-size:10.5px;font-weight:700;flex-shrink:0">Template</span>' +
+            '</div>' +
+          '</div>';
+        }
+      }
+    }
+
+    function applyStaticI18n() {
+      document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+      document.documentElement.setAttribute('data-lang', state.lang);
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[state.lang][key]) el.textContent = I18N[state.lang][key];
+      });
+      document.getElementById('searchInput').placeholder = t('searchPlaceholder');
+      document.getElementById('langToggle').textContent = state.lang === 'zh' ? 'EN' : '中文';
+    }
+
+    function applyRoom() {
+      document.documentElement.setAttribute('data-room', state.room);
+      const icon = document.getElementById('roomIcon');
+      if (state.room === 'light') {
+        icon.innerHTML = '<path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>';
+      } else {
+        icon.innerHTML = '<circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
+      }
+    }
+
+    function renderMoodTabs() {
+      const wrap = document.getElementById('moodTabs');
+      wrap.innerHTML = '';
+      MOOD_LIST.forEach(([key, i18nKey]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mood-tab';
+        btn.textContent = t(i18nKey);
+        btn.setAttribute('aria-pressed', String(state.mood === key));
+        btn.addEventListener('click', () => {
+          state.mood = key;
+          renderMoodTabs();
+          renderGallery();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function filteredSites() {
+      const q = state.query.trim().toLowerCase();
+      return SITES.filter((s) => {
+        if (state.mood !== 'all' && !(s.mood || []).includes(state.mood)) return false;
+        if (!q) return true;
+        const craft = s.craft || {};
+        const hay = [
+          s.name, s.slug, s.displayUrl, s.archetype, s.archetypeZh,
+          s.feels, s.feelsZh,
+          craft.motionEngine, craft.motionEngineZh, craft.summary, craft.summaryZh,
+          craft.visualLayers, craft.visualLayersZh,
+          s.fonts.display, s.fonts.serif, s.fonts.sans, s.fonts.mono,
+          ...(s.palette || []).map((p) => p.hex),
+          ...(s.techStack || []).map((x) => x.item)
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderGallery() {
+      const list = filteredSites();
+      document.getElementById('resultCount').textContent = list.length + ' / ' + SITES.length;
+      const grid = document.getElementById('galleryGrid');
+      grid.innerHTML = '';
+
+      if (!list.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div>' + escHtml(t('emptyText')) + '</div><button type="button" class="empty-reset" id="resetFilterBtn">' + escHtml(t('resetFilter')) + '</button>';
+        grid.appendChild(empty);
+        document.getElementById('resetFilterBtn').addEventListener('click', () => {
+          state.mood = 'all';
+          state.query = '';
+          document.getElementById('searchInput').value = '';
+          renderMoodTabs();
+          renderGallery();
+        });
+        return;
+      }
+
+      list.forEach((site) => {
+        const card = document.createElement('article');
+        card.className = 'site-card';
+        const arch = state.lang === 'zh' ? site.archetypeZh : site.archetype;
+        const feels = state.lang === 'zh' ? site.feelsZh : site.feels;
+        const craft = site.craft || {};
+        const motionLine = (state.lang === 'zh' ? craft.motionEngineZh : craft.motionEngine) || (state.lang === 'zh' ? site.interaction.nameZh : site.interaction.name);
+        const craftLine = (state.lang === 'zh' ? craft.summaryZh : craft.summary) || site.interaction.timing;
+
+        const paletteHtml = (site.palette || []).map((p) =>
+          '<button type="button" class="swatch-seg" data-hex="' + escHtml(p.hex) + '" style="flex:' + Number(p.share || 1) + ';background:' + escHtml(p.hex) + '" title="' + escHtml(p.hex + ' · ' + p.share + '% · ' + (p.where || p.role)) + '" aria-label="Copy ' + escHtml(p.hex) + '"></button>'
+        ).join('');
+
+        card.innerHTML =
+          '<div role="button" tabindex="0" class="stage-trigger" data-action="detail" aria-label="' + escHtml(site.name + ' — ' + t('inspectCraft')) + '">' +
+            renderMiniStage(site) +
+            '<span class="stage-hint">' + escHtml(t('stageHint')) + '</span>' +
+          '</div>' +
+          '<div class="palette-bar">' + paletteHtml + '</div>' +
+          '<div class="card-body">' +
+            '<div class="card-head">' +
+              '<div class="card-title-group">' +
+                '<h2 class="card-name">' + escHtml(site.name) + '</h2>' +
+                '<span class="card-archetype">' + escHtml(arch) + '</span>' +
+              '</div>' +
+              '<span class="card-domain">' + escHtml(site.displayUrl) + '</span>' +
+            '</div>' +
+            '<p class="card-feels">' + escHtml(feels) + '</p>' +
+            '<dl class="craft-digest">' +
+              '<dt>' + escHtml(t('labelMotion')) + '</dt><dd>' + escHtml(motionLine) + '</dd>' +
+              '<dt>' + escHtml(t('labelCraft')) + '</dt><dd>' + escHtml(craftLine) + '</dd>' +
+            '</dl>' +
+          '</div>' +
+          '<div class="card-foot">' +
+            '<button type="button" class="foot-primary" data-action="detail">' + escHtml(t('inspectCraft')) + ' →</button>' +
+            '<div class="foot-links">' +
+              '<a class="foot-link" href="./taste/' + encodeURIComponent(site.slug) + '/index.html">' + escHtml(t('canvasLink')) + '</a>' +
+              '<a class="foot-link" href="./example/podcast.html?taste=' + encodeURIComponent(site.slug) + '">' + escHtml(t('demoLink')) + '</a>' +
+              '<a class="foot-link" href="' + escHtml(site.url) + '" target="_blank" rel="noopener">' + escHtml(t('sourceLink')) + '</a>' +
+            '</div>' +
+          '</div>';
+
+        card.querySelectorAll('[data-action="detail"]').forEach((el) => {
+          el.addEventListener('click', () => openDrawer(site, el));
+          if (el.getAttribute('role') === 'button') {
+            el.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openDrawer(site, el);
+              }
+            });
+          }
+        });
+        card.querySelectorAll('.swatch-seg').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const hex = btn.getAttribute('data-hex');
+            copyText(hex, t('copied') + ' ' + hex);
+          });
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    let currentDrawerSite = null;
+    let lastFocusedEl = null;
+    function setBackgroundInert(flag) {
+      document.querySelectorAll("header, main, footer").forEach((el) => {
+        el.inert = Boolean(flag);
+      });
+    }
+    function getFocusable(container) {
+      return [...container.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex=\"-1\"])")]
+        .filter((el) => el.offsetParent !== null);
+    }
+    function trapDialogFocus(e) {
+      if (e.key !== "Tab") return;
+      const openBackdrop = document.querySelector(".drawer-backdrop.open, .modal-backdrop.open");
+      if (!openBackdrop) return;
+      const items = getFocusable(openBackdrop);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    function openDrawer(site, invoker) {
+      if (!currentDrawerSite) lastFocusedEl = invoker || document.activeElement;
+      currentDrawerSite = site;
+      const arch = state.lang === 'zh' ? site.archetypeZh : site.archetype;
+      const craft = site.craft || {};
+      const isZh = state.lang === 'zh';
+
+      document.getElementById('drawerTitle').textContent = site.name;
+      document.getElementById('drawerSub').textContent = arch + ' · ' + site.displayUrl;
+
+      const swatchesHtml = (site.palette || []).map((p) =>
+        '<button type="button" class="swatch-item" data-hex="' + escHtml(p.hex) + '">' +
+          '<span class="swatch-chip" style="background:' + escHtml(p.hex) + '"></span>' +
+          '<div><div class="swatch-hex">' + escHtml(p.hex) + ' · ' + Number(p.share || 0) + '%</div><div class="swatch-role">' + escHtml(p.where || p.role) + '</div></div>' +
+        '</button>'
+      ).join('');
+
+      const fontsLine = [site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.mono].filter(Boolean).join(' + ');
+      const promptText = buildAgentPrompt(site);
+
+      const motionText = (isZh ? craft.motionEngineZh : craft.motionEngine) || site.interaction.timing;
+      const layersText = (isZh ? craft.visualLayersZh : craft.visualLayers) || (isZh ? site.feelsZh : site.feels);
+      const stateText = ((isZh ? craft.stateMachineZh : craft.stateMachine) || site.interaction.stateChange) ;
+      const recipeText = (isZh ? craft.recreationRecipeZh : craft.recreationRecipe) || site.interaction.reuseRecipe;
+      const evidenceText = (isZh ? craft.evidenceZh : craft.evidence) || '';
+      const boundariesText = (isZh ? craft.boundariesZh : craft.boundaries) || craft.boundaries || '';
+
+      const rulesHtml = (site.rules || []).map((r) => '<li>' + escHtml(r) + '</li>').join('');
+
+      const body = document.getElementById('drawerBody');
+      body.innerHTML =
+        '<div class="drawer-quicklinks">' +
+          '<a class="qlink qlink-accent" href="./example/podcast.html?taste=' + encodeURIComponent(site.slug) + '">' + escHtml(t('demoLink')) + '</a>' +
+          '<a class="qlink" href="./taste/' + encodeURIComponent(site.slug) + '/index.html">' + escHtml(t('canvasLink')) + '</a>' +
+          '<a class="qlink" href="' + escHtml(site.url) + '" target="_blank" rel="noopener">' + escHtml(t('sourceLink')) + '</a>' +
+        '</div>' +
+
+        '<section>' +
+          '<h3 class="dsec-title">' + escHtml(t('secCraft')) + '</h3>' +
+          '<dl class="spec-list">' +
+            '<div class="spec-row"><dt>' + escHtml(t('dtMotion')) + '</dt><dd>' + escHtml(motionText) + '</dd></div>' +
+            '<div class="spec-row"><dt>' + escHtml(t('dtLayers')) + '</dt><dd>' + escHtml(layersText) + '</dd></div>' +
+            '<div class="spec-row"><dt>' + escHtml(t('dtState')) + '</dt><dd>' + escHtml(stateText) + '</dd></div>' +
+            '<div class="spec-row"><dt>' + escHtml(t('dtRecipe')) + '</dt><dd><pre class="recipe-box">' + escHtml(recipeText) + '</pre></dd></div>' +
+            (evidenceText ? '<div class="spec-row"><dt>' + escHtml(t('dtEvidence')) + '</dt><dd>' + escHtml(evidenceText) + (boundariesText ? '<div class="evidence-meta">' + escHtml(boundariesText) + '</div>' : '') + '</dd></div>' : '') +
+          '</dl>' +
+        '</section>' +
+
+        '<section>' +
+          '<h3 class="dsec-title">' + escHtml(t('secPalette')) + '</h3>' +
+          '<div class="swatch-grid">' + swatchesHtml + '</div>' +
+          '<div class="font-note"><strong>' + escHtml(fontsLine) + '</strong><br/>' + escHtml(t('swapsPrefix') + (site.fonts.swaps || '')) + '</div>' +
+        '</section>' +
+
+        '<section>' +
+          '<h3 class="dsec-title">' + escHtml(t('secRules')) + '</h3>' +
+          '<ul class="rules-list">' + rulesHtml + '</ul>' +
+          '<p class="avoid-note"><strong>' + escHtml(t('avoidPrefix')) + '</strong>' + escHtml(site.avoid) + '</p>' +
+        '</section>' +
+
+        '<section>' +
+          '<div class="prompt-head">' +
+            '<h3 class="dsec-title" style="margin:0;border:0;padding:0">' + escHtml(t('secPrompt')) + '</h3>' +
+            '<button type="button" class="copy-btn" id="drawerCopyPrompt">' + escHtml(t('copyPrompt')) + '</button>' +
+          '</div>' +
+          '<pre class="prompt-box">' + escHtml(promptText) + '</pre>' +
+        '</section>';
+
+      body.querySelectorAll('.swatch-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hex = btn.getAttribute('data-hex');
+          copyText(hex, t('copied') + ' ' + hex);
+        });
+      });
+      body.querySelector('#drawerCopyPrompt').addEventListener('click', () => {
+        copyText(promptText, t('copied'));
+      });
+
+      setBackgroundInert(true);
+      document.getElementById('drawerBackdrop').classList.add('open');
+      document.getElementById('drawerClose').focus();
+    }
+
+    function closeDrawer() {
+      const wasOpen = document.getElementById('drawerBackdrop').classList.contains('open');
+      currentDrawerSite = null;
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      if (wasOpen) {
+        setBackgroundInert(false);
+        if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') lastFocusedEl.focus();
+        lastFocusedEl = null;
+      }
+    }
+
+    function slugifyUrl(raw) {
+      try {
+        const u = new URL(raw.trim());
+        return u.hostname.replace(/^www\./, '').replace(/\.[a-z]{2,}$/i, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-+|-+$/g, '') || 'custom-site';
+      } catch {
+        return 'custom-site';
+      }
+    }
+
+    function updateAbsorbSnippets() {
+      const rawUrl = (document.getElementById('absorbUrlInput').value || 'https://example.com').trim();
+      let url = 'https://example.com';
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === 'https:') url = parsed.origin + parsed.pathname;
+      } catch {}
+      const slug = (document.getElementById('absorbSlugInput').value || slugifyUrl(url)).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'custom-site';
+
+      const promptZh = [
+        '用 $fango-taste 吸收 ' + url + '（slug: ' + slug + '）：',
+        '1. 运行 absorb-taste.mjs probe --rea 实测色板、字阶、技术栈，并调用 REA（capture-browser-scenario / inspect-web-page / export-web-scripts）拆解动效库、交互状态机与视觉图层技法；',
+        '2. 整理 /tmp/' + slug + '.json：色板占比加总 100，商业字体换开源 Google Fonts，写清原创复刻配方与证据边界（不存原站截图与版权素材）；',
+        '3. 运行 absorb-taste.mjs add 生成独立预设、1:1 画布、更新画廊与 Demo，跑通 validate-taste.mjs。'
+      ].join('\n');
+
+      const promptEn = [
+        'Absorb ' + url + ' (slug: ' + slug + ') with $fango-taste:',
+        '1. Run absorb-taste.mjs probe --rea to measure palette/type and use REA (capture-browser-scenario / inspect-web-page / export-web-scripts) to dissect motion engine, state machine, and visual layers;',
+        '2. Curate /tmp/' + slug + '.json: palette shares sum to 100, open-license Google Fonts only, original recreation recipe + evidence boundaries (zero source screenshots or copyrighted assets);',
+        '3. Run absorb-taste.mjs add to generate preset CSS, 1:1 canvas, updated gallery & Demo, and pass validate-taste.mjs.'
+      ].join('\n');
+
+      document.getElementById('absorbPromptOut').textContent = state.lang === 'zh' ? promptZh : promptEn;
+      document.getElementById('absorbCliOut').textContent =
+        'node skills/fango-taste/scripts/absorb-taste.mjs probe ' + shellSingleQuote(url) + ' --slug ' + slug + ' --rea --out /tmp/' + slug + '.json\n' +
+        'node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/' + slug + '.json\n' +
+        'node skills/fango-taste/scripts/validate-taste.mjs';
+    }
+
+    function openAbsorbModal(invoker) {
+      const target = invoker && invoker.currentTarget ? invoker.currentTarget : invoker;
+      lastFocusedEl = (target && typeof target.focus === "function") ? target : document.activeElement;
+      updateAbsorbSnippets();
+      setBackgroundInert(true);
+      document.getElementById('absorbBackdrop').classList.add('open');
+      document.getElementById('absorbUrlInput').focus();
+    }
+
+    function closeAbsorbModal() {
+      const wasOpen = document.getElementById('absorbBackdrop').classList.contains('open');
+      document.getElementById('absorbBackdrop').classList.remove('open');
+      if (wasOpen) {
+        setBackgroundInert(false);
+        if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') lastFocusedEl.focus();
+        lastFocusedEl = null;
+      }
+    }
+
+    // Bind events
+    document.getElementById('langToggle').addEventListener('click', () => {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      applyStaticI18n();
+      renderMoodTabs();
+      renderGallery();
+      if (currentDrawerSite) openDrawer(currentDrawerSite);
+      updateAbsorbSnippets();
+    });
+
+    document.getElementById('roomToggle').addEventListener('click', () => {
+      state.room = state.room === 'light' ? 'dark' : 'light';
+      applyRoom();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.query = e.target.value || '';
+      renderGallery();
+    });
+
+    document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+    document.getElementById('drawerBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'drawerBackdrop') closeDrawer();
+    });
+
+    document.getElementById('absorbOpenBtn').addEventListener('click', (e) => openAbsorbModal(e.currentTarget));
+    document.getElementById('absorbClose').addEventListener('click', closeAbsorbModal);
+    document.getElementById('absorbBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'absorbBackdrop') closeAbsorbModal();
+    });
+    document.getElementById('absorbUrlInput').addEventListener('input', (e) => {
+      document.getElementById('absorbSlugInput').value = slugifyUrl(e.target.value);
+      updateAbsorbSnippets();
+    });
+    document.getElementById('absorbSlugInput').addEventListener('input', updateAbsorbSnippets);
+    document.getElementById('copyAbsorbPrompt').addEventListener('click', () => {
+      copyText(document.getElementById('absorbPromptOut').textContent, t('copied'));
+    });
+    document.getElementById('copyAbsorbCli').addEventListener('click', () => {
+      copyText(document.getElementById('absorbCliOut').textContent, t('copied'));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDrawer();
+        closeAbsorbModal();
+      } else {
+        trapDialogFocus(e);
+      }
+    });
+
+    // Initial render
+    applyStaticI18n();
+    applyRoom();
+    renderMoodTabs();
+    renderGallery();
+  </script>
+</body>
+</html>

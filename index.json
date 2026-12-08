@@ -20,7 +20,7 @@
     {
       "name": "fango-taste",
       "path": "skills/fango-taste",
-      "summary": "Apply curated frontend aesthetic systems with 10 measured website presets, CSS custom-property tokens, signature micro-interactions, and an interactive visual Taste Atlas.",
+      "summary": "Apply curated frontend aesthetic systems with 10 Chromium-measured & REA-dissected website presets, standalone CSS tokens, motion/layer craft recipes, and an online Taste Atlas.",
       "install": "npx skills add 0xFANGO/skills --skill fango-taste"
     }
   ]

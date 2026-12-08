@@ -75,12 +75,12 @@ npx skills update
 
 ### About `fango-taste`
 
-[Browse the online Fango Taste Atlas](https://0xfango.github.io/skills/) · [Try the live Podcast Demo](https://0xfango.github.io/skills/example/podcast.html)
+[Browse the online Fango Taste Atlas](https://0xfango.github.io/skills/) · [Try the live Demo](https://0xfango.github.io/skills/example/podcast.html)
 
-`fango-taste` distills 10 live Chromium-measured aesthetic websites—including HUMAN.md, Trevor Noah, LAX SPACE, ITom, Felix Rieseberg, Lando Norris, Charles Leclerc, Rauno Freiberg, Linear, and Daylight Computer—into reusable CSS custom properties (`templates/tokens.css`), accessible UI primitives (`templates/components.css`), signature interaction recipes, an interactive visual gallery with direct links and 1:1 pan/zoom canvases, and a built-in **Absorb** command (`$fango-taste absorb <url>`) to turn any new website you find into a standalone preset template (`templates/presets/<slug>.css`) and live website showcase.
+`fango-taste` distills 10 live Chromium-measured and REA-dissected websites—HUMAN.md, Trevor Noah, LAX SPACE, ITom, Felix Rieseberg, Lando Norris, Charles Leclerc, Rauno Freiberg, Linear, and Daylight Computer—into reusable CSS presets (`templates/presets/<slug>.css`, `templates/tokens.css`), accessible primitives (`templates/components.css`), original motion/layer recreation recipes, an online visual gallery with 1:1 pan/zoom canvases, and an **Absorb** CLI (`$fango-taste absorb <url>`) powered by `--rea`.
 
-- Full guide, site matrix, and copyable Agent prompt: **[`docs/fango-taste.md`](docs/fango-taste.md)** ([简体中文](docs/fango-taste.zh-CN.md))
-
+- Built with upstream tools: [morluto/rea](https://github.com/morluto/rea) (`rea-agents` / `reverse-engineer-anything`, MIT) for deep runtime reverse engineering, and [ibelick/skills](https://github.com/ibelick/skills) (`extract-taste`, MIT) for the 1:1 pan/zoom canvas format.
+- Full guide, REA craft matrix, and install commands: **[`docs/fango-taste.md`](docs/fango-taste.md)** ([简体中文](docs/fango-taste.zh-CN.md))
 ---
 
 ## Commercial Collaboration

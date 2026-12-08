@@ -4,12 +4,13 @@
  * Archetype: Nocturnal CRT Desk & VHS Tape
  * Feels: warm rainy-night studio desk centered on a glowing phosphor-blue CRT monitor, VHS tape spines as project menus, and a LO-FI mode pill
  * Fonts: https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=Courier+Prime:wght@400;700&family=VT323&display=swap
+ * Motion: Baked 3D CRT Scene + CSS tvflick + LO-FI Toggle
  * Rules:
  *   - Set the night room on #07080d with warm cream #efe9dc text and muted lavender-grey #a29fae nav links
  *   - Pair bold Archivo 800 uppercase (0.03em tracking) for identity with VT323 19-31px (0.06-0.07em) for CRT OSD controls
  *   - Render CRT depth via radial phosphor gradient (#5d7ddb → #3a55b3), 1px/3px scanlines, and inset 12px dark vignette
- *   - Always provide an accessible LO-FI toggle pill (radius 999px, #141218@55%, 1px white@14%, backdrop-blur 8px) to drop 3D overhead
- *   - Keep CRT flicker subtle (3.3s steps(1)) and opacity transitions restrained at 200-450ms ease
+ *   - Always provide an accessible LO-FI toggle pill (radius 999px, #141218@55%, 1px white@14%, backdrop-blur 8px) to bypass 3D overhead
+ *   - Hold CRT flicker subtle (3.3s steps(1)) and opacity transitions restrained at 200-450ms ease
  * Avoid: harsh matrix-green terminal clichés, illegible scanline opacity >30%, blocking content behind 3D without a LO-FI text mode
  */
 :root,

@@ -4,6 +4,7 @@
  * Archetype: Notched Motorsport Editorial
  * Feels: framed viewport with diagonal notched corner tabs, towering ultra-condensed white poster headlines, Scuderia crimson accents, and razor-sharp Manrope chapter typography
  * Fonts: https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Manrope:wght@400;500;600;700&display=swap
+ * Motion: GSAP + ScrollTrigger + SplitText + Lottie + Lenis
  * Rules:
  *   - Frame hero media inside a light #f1f1f1 bezel with diagonal 45deg notched corner tabs for brand mark and primary CTA
  *   - Set poster headlines in ultra-condensed uppercase (0.74-0.84 line-height) over a subtle -6deg slanted telemetry grid

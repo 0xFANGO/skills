@@ -4,13 +4,14 @@
  * Archetype: Klein Blue Markdown Manifesto
  * Feels: vivid Klein-blue pigment wall over warm travertine, oversized mixed sans-serif display, raw markdown syntax used as live navigation chrome
  * Fonts: https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,700;12..96,800&family=Cutive+Mono&family=Instrument+Serif:ital@0;1&display=swap
+ * Motion: GSAP + ScrollTrigger + Lenis + Matter.js
  * Rules:
  *   - Pair saturated Klein blue #0b41c2 (48% area) with warm stone #d1c2af and bone ink #f4efe8, never cool #ffffff
  *   - Mix Bricolage Grotesque 800 (-0.045em) with Instrument Serif 400 (-0.01em) inside the same hero title lockup
  *   - Use Cutive Mono 12-15px (0.04-0.12em tracking) with literal ## and > markdown tokens as structural metadata
  *   - Reserve vermilion #fc4109 for tiny punctuation dots (≤4% area) and bubblegum #ffabc8 strictly for the index pill
- *   - Drive scroll and hover shifts with 500ms cubic-bezier(0.16, 1, 0.3, 1); keep film grain stepped at 0.9s steps(6)
- * Avoid: generic dark SaaS cards, pure #fff text on cobalt blue, dropping the warm travertine anchor, turning markdown syntax into decorative code blocks
+ *   - Drive scroll and hover shifts with 500ms cubic-bezier(0.16, 1, 0.3, 1); hold film grain stepped at 0.9s steps(6)
+ * Avoid: generic dark SaaS cards, pure #fff text on cobalt blue, losing the warm travertine anchor, turning markdown syntax into decorative code blocks
  */
 :root,
 [data-taste="human-md"] {

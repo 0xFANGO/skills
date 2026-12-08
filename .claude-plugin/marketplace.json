@@ -29,7 +29,7 @@
     },
     {
       "name": "fango-taste",
-      "description": "Curated frontend aesthetic system with 10 measured website presets, reusable CSS tokens, signature micro-interactions, and an online Taste Atlas.",
+      "description": "Curated frontend aesthetic system with 10 measured & REA-dissected website presets, reusable CSS tokens, motion/layer craft recipes, and an online Taste Atlas.",
       "version": "0.1.0",
       "source": "./",
       "skills": [

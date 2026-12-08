@@ -4,6 +4,7 @@
  * Archetype: Tactical Acid-Lime Telemetry
  * Feels: dual-polarity world flipping between topographic alabaster daylight and tactical dark olive, electrified by a single #d2ff00 acid-lime signal and compressed motorsport display type
  * Fonts: https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;600;700;800&display=swap
+ * Motion: GSAP + ScrollTrigger + Rive WASM + Three.js PBR
  * Rules:
  *   - Pair tactical olive #282c20 and obsidian #111112 against warm alabaster #f4f4ed, bridged by a single #d2ff00 acid-lime accent
  *   - Compress uppercase display statements to 0.83-0.89 line-height and -0.025em tracking for poster-like velocity

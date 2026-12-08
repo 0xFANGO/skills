@@ -1,10 +1,10 @@
 # fango-taste
 
-Curated frontend taste system, measured visual specimens, and reusable CSS tokens & interaction recipes.
+A measured frontend taste library, interactive gallery, and reusable CSS token + interaction skill built on live Chromium measurements and **REA (Reverse Engineer Anything)** runtime dissections.
 
-- **Online Visual Atlas (GitHub Pages):** [https://0xfango.github.io/skills/](https://0xfango.github.io/skills/) (or open [`docs/fango-taste/index.html`](fango-taste/index.html) directly in any browser)
-- **Live Podcast Showcase:** [https://0xfango.github.io/skills/example/podcast.html](https://0xfango.github.io/skills/example/podcast.html) (or local [`docs/fango-taste/example/podcast.html`](fango-taste/example/podcast.html)) (switch all 10 presets live + toggle X-Ray Token & Rule Inspector)
-- **Skill Definition:** [`skills/fango-taste/SKILL.md`](../skills/fango-taste/SKILL.md)
+- **Online Gallery (GitHub Pages):** [https://0xfango.github.io/skills/](https://0xfango.github.io/skills/) (or open [`docs/fango-taste/index.html`](fango-taste/index.html) directly)
+- **Interactive Demo:** [https://0xfango.github.io/skills/example/podcast.html](https://0xfango.github.io/skills/example/podcast.html) (or open [`docs/fango-taste/example/podcast.html`](fango-taste/example/podcast.html) locally — switch across all 10 presets and toggle Token & Rule inspection)
+- **Skill entry:** [`skills/fango-taste/SKILL.md`](../skills/fango-taste/SKILL.md)
 
 ## Install
 
@@ -12,73 +12,87 @@ Curated frontend taste system, measured visual specimens, and reusable CSS token
 npx skills add 0xFANGO/skills --skill fango-taste
 ```
 
-Or via Claude Code Plugin Marketplace:
+Or via the Claude Code plugin marketplace:
 
 ```text
 /plugin marketplace add 0xFANGO/skills
 /plugin install fango-taste@0xFANGO-skills
 ```
 
-## Copy-and-Paste Agent Prompt
+## Upstream Skills & Tools
+
+`fango-taste` builds on two open-source tools. Install them when absorbing new websites:
+
+| Project | Skill / CLI | Role | License | Install |
+|---|---|---|---|---|
+| [morluto/rea](https://github.com/morluto/rea) | `reverse-engineer-anything` / `rea-agents` | Deep browser reverse engineering (`capture-browser-scenario`, `inspect-web-page`, `export-web-scripts`) to verify motion engines, visual layers, and state machines | MIT | `npm install -g rea-agents` / `npx skills add morluto/rea` |
+| [ibelick/skills](https://github.com/ibelick/skills) | `extract-taste` | Pan/zoom canvas runtime (`docs/fango-taste/taste/canvas.js`) and 7-specimen visual inspection format | MIT | `npx skills add ibelick/skills --skill extract-taste` |
+
+## Agent Prompt
 
 ```text
-Use $fango-taste to design and build this page.
-Pick the closest measured preset from templates/tokens.css (for example: human-md, daylight, rauno, or linear), reuse primitives from templates/components.css, apply one signature interaction from references/interactions.md with full prefers-reduced-motion support, and keep open-license Google Fonts only.
+Use $fango-taste to style this page. Pick one preset from templates/presets/<slug>.css (e.g. human-md, daylight, rauno, or linear), reuse templates/components.css, apply its REA recreation recipe from references/interactions.md with original assets and open Google Fonts only, and verify 1440px and 390px layout, focus states, and prefers-reduced-motion.
 ```
 
-## Ten Measured Sites in the Atlas
+## 10 Measured Sites (with REA Craft Dissections)
 
-Every site was measured in live Chromium for palette area shares, type scale, verified tech stack, and signature interactions. Zero scraped screenshots or commercial font files are committed to this repository.
+Every site is measured in Chromium and dissected with REA against live scripts and loaded network assets. Zero source screenshots, brand artwork, or commercial font binaries are stored in this repository.
 
-| Site | Original URL | Provenance | Visual Archetype | Full Canvas |
+| Site | Source | Archetype | Motion & Visual Craft (REA-Verified) | 1:1 Canvas |
 |---|---|---|---|---|
-| **HUMAN.md** | https://www.human-md.ai/ | Owner Pick | Klein Blue Markdown Manifesto | [Canvas](fango-taste/taste/human-md/index.html) |
-| **Trevor Noah** | https://www.trevornoah.com/ | Video Case #1 | Cutout Editorial Stage | [Canvas](fango-taste/taste/trevor-noah/index.html) |
-| **LAX SPACE** | https://www.laxspace.co/ | Video Case #2 | Brutalist Concrete Studio Grid | [Canvas](fango-taste/taste/lax-space/index.html) |
-| **ITom** | https://itomdev.com/ | Video Case #3 | Hand-Sketched Diorama | [Canvas](fango-taste/taste/itom/index.html) |
-| **Felix Rieseberg** | https://felixrieseberg.com/ | Video Case #4 | Tactile CRT & VHS Archive | [Canvas](fango-taste/taste/felix-rieseberg/index.html) |
-| **Lando Norris** | https://landonorris.com/ | Comment Bonus | Acid-Lime Motorsport Telemetry | [Canvas](fango-taste/taste/lando-norris/index.html) |
-| **Charles Leclerc** | https://charlesleclerc.com/en/ | Comment Bonus | Chamfered Luxury Motorsport | [Canvas](fango-taste/taste/charles-leclerc/index.html) |
-| **Rauno Freiberg** | https://rauno.me/ | Benchmark | Swiss Modernist Kinetic Gallery | [Canvas](fango-taste/taste/rauno/index.html) |
-| **Linear** | https://linear.app/ | Benchmark | Obsidian Precision Instrument | [Canvas](fango-taste/taste/linear/index.html) |
-| **Daylight Computer** | https://daylightcomputer.com/ | Benchmark | Warm Sunlit Paper Hardware | [Canvas](fango-taste/taste/daylight/index.html) |
+| **HUMAN.md** | https://www.human-md.ai/ | Klein Blue Markdown Manifesto | GSAP + ScrollTrigger + Lenis + Matter.js; split floor/wall WebP shadows + Canvas 2D -> WebGL masked action frames | [Open Canvas](fango-taste/taste/human-md/index.html) |
+| **Trevor Noah** | https://www.trevornoah.com/ | Cutout Editorial Stage | GSAP 3.14.2 + ScrollTrigger + SplitText + Flip + Three.js 15 `.glb` props; 4-state peel-card & 5s font gate | [Open Canvas](fango-taste/taste/trevor-noah/index.html) |
+| **LAX SPACE** | https://www.laxspace.co/ | Architectural Raw Concrete | Three.js `GLTFLoader` + `zoomToCursor` damped camera + `cutout.svg` vector mask | [Open Canvas](fango-taste/taste/lax-space/index.html) |
+| **ITom** | https://itomdev.com/ | Hand-Drawn Paper Diorama | Three.js `ShaderMaterial` + raycasted `THREE.Sprite`; paired sketch/painted WebP doors + 8 foley audio files | [Open Canvas](fango-taste/taste/itom/index.html) |
+| **Felix Rieseberg** | https://felixrieseberg.com/ | Nocturnal CRT Desk & VHS Tape | Baked AVIF PBR desk + depth-map city parallax + VHS channels + `LO-FI` toggle | [Open Canvas](fango-taste/taste/felix-rieseberg/index.html) |
+| **Lando Norris** | https://landonorris.com/ | Tactical Acid-Lime Telemetry | GSAP + ScrollTrigger + Three.js PBR `.glb` + 8 Rive WASM `.riv` state machines + SVG masks | [Open Canvas](fango-taste/taste/lando-norris/index.html) |
+| **Charles Leclerc** | https://charlesleclerc.com/en/ | Notched Motorsport Editorial | GSAP + ScrollTrigger + SplitText + Lottie + 45 deg chamfered `clip-path` + MP4 chapters & team radio MP3 | [Open Canvas](fango-taste/taste/charles-leclerc/index.html) |
+| **Rauno Freiberg** | https://rauno.me/ | Swiss Kinetic Gallery | Framer Motion spring (`damping: 30, stiffness: 400`, symmetric neighbor curve) + Display-P3 tokens + Web Audio | [Open Canvas](fango-taste/taste/rauno/index.html) |
+| **Linear** | https://linear.app/ | Obsidian Precision Instrument | `startViewTransition` + roving-focus keyboard engine (`highlightedIndex`, `loopFocus`) + global reduced-motion store | [Open Canvas](fango-taste/taste/linear/index.html) |
+| **Daylight Computer** | https://daylightcomputer.com/ | Warm Daylight Editorial Hardware | GSAP + ScrollTrigger + Canvas 2D `LoadPageCanvas` scrubbing 43+ preloaded WebP hero frames + HLS video | [Open Canvas](fango-taste/taste/daylight/index.html) |
 
-## Standalone Example: Independent Podcast Episode Page
+## What the Online Gallery Gives You
 
-Open [`skills/fango-taste/templates/podcast-example.html`](../skills/fango-taste/templates/podcast-example.html) (or [`docs/fango-taste/example/podcast.html`](fango-taste/example/podcast.html)) directly in a browser—no dev server required.
+1. **Live 16:10 specimen stages**: each card renders the site's palette, typography, and motion feel directly in the browser, paired with a clickable proportional color bar (click any swatch to copy its hex).
+2. **REA craft drawer**: click **Inspect Craft** on any card to read its verified motion engine, visual-layer craft, interaction state machine, original recreation recipe, verified evidence, and copyable Agent prompt.
+3. **1:1 pan/zoom canvas & live Demo**: jump straight to each site's 7-specimen canvas or test the preset live on the Demo page.
+4. **Light & dark rooms**: switch between white archival paper and dark inspection room; filter by mood or search by library (`GSAP`, `Rive`, `WebP`, `Three.js`).
 
-Toggle **Inspect Tokens & Rules** in the top bar to see which reusable layer powers each region:
+## Live Demo
 
-1. **Episode Header & Lockup** — Bound to `--taste-ground`, `--taste-display`, and `--taste-ink`; enforces ≥90% restrained ground with zero decorative eyebrow kickers.
-2. **Episode Audio Player (`.ft-card`)** — Combines Lando Norris's vertical slot-roll primary action (`.ft-btn-primary` + `.ft-slot-label`) with Rauno Freiberg's optical tick-ruler scrubber (`.ft-ruler` + `.ft-tick`, where the active tick widens into a hollow framed aperture).
-3. **Chapter Timeline (`.ft-row`)** — Linear + LAX SPACE hairline list rows with `tabular-nums` timestamps and 6px horizontal hover nudge.
-4. **Guest Dossier Card (`.ft-card.ft-peel`)** — Trevor Noah's peeling sticker corner (`22px → 36px` on hover).
-5. **Newsletter Dispatch CTA (`.ft-btn-primary.ft-chamfer`)** — Charles Leclerc's 45° top-right chamfered `clip-path` action.
-6. **Live Theme Switching** — Changing `data-taste="<slug>"` on `<html>` swaps all colors, typography, radii, and easing curves across the entire page without touching markup.
+Open [`docs/fango-taste/example/podcast.html`](fango-taste/example/podcast.html) or [`skills/fango-taste/templates/podcast-example.html`](../skills/fango-taste/templates/podcast-example.html) directly in a browser (no server needed).
 
-## Absorb Any New Website into a Standalone Template
+Switch presets in the top bar (changing `<html data-taste="...">`) and toggle **Inspect Tokens & Rules** to see each pattern mapped to its source:
 
-Spot a website with standout taste? Tell your agent to **absorb** it:
+- **Page chassis**: `--taste-ground`, `--taste-display`, and `--taste-ink` keep over 90% of the viewport calm.
+- **Player card (`.ft-card`)**: vertical slot-roll CTA (`.ft-slot-label`, Lando Norris) paired with an expanding tick-ruler scrubber (`.ft-ruler`, Rauno Freiberg).
+- **Chapter list (`.ft-row`)**: 1px structural rules, `tabular-nums` timestamps, and 6px hover nudge (Linear + LAX SPACE).
+- **Guest card (`.ft-card.ft-peel`)**: CSS peeling dog-ear corner growing from `22px` to `38px` (Trevor Noah).
+- **Subscribe CTA (`.ft-btn-primary.ft-chamfer`)**: 45 deg top-right chamfered button (Charles Leclerc).
+
+## Absorb Any New Website
+
+Give your agent a URL:
 
 ```text
 Use $fango-taste to absorb https://example.com (slug: example-site).
 ```
 
-Or run the bundled CLI directly:
+Or run the bundled CLI with `--rea`:
 
 ```sh
-node skills/fango-taste/scripts/absorb-taste.mjs probe "https://example.com" --slug example-site --out /tmp/example-site.json
-# Review & refine /tmp/example-site.json, then absorb:
+node skills/fango-taste/scripts/absorb-taste.mjs probe "https://example.com" --rea --slug example-site --out /tmp/example-site.json
+# Curate /tmp/example-site.json (palette shares = 100, open fonts, REA craft & boundaries), then:
 node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/example-site.json
 node skills/fango-taste/scripts/validate-taste.mjs
 ```
 
-Each absorbed site automatically generates:
-- A standalone template at `skills/fango-taste/templates/presets/<slug>.css` (plus a synced `[data-taste]` block in `templates/tokens.css`)
-- A 7-specimen 1:1 pan/zoom canvas at `docs/fango-taste/taste/<slug>/index.html`
-- A live interactive card on the online **Fango Taste Atlas** and a live preset in the **Podcast Demo**
+`add` generates:
+- Standalone CSS preset at `skills/fango-taste/templates/presets/<slug>.css` (plus synced `[data-taste]` block in `templates/tokens.css`)
+- 7-specimen 1:1 pan/zoom canvas at `docs/fango-taste/taste/<slug>/index.html`
+- Updated Gallery card in `docs/fango-taste/index.html` and live preset in the **Demo**
 
-You can also click **+ Absorb Site** in the top bar of the online Taste Atlas to generate a copy-ready command for any URL.
+Click **+ Absorb Site** in the gallery header to generate copy-ready Agent and CLI commands for any URL.
 
 ## Preview Locally
 
@@ -87,7 +101,3 @@ open docs/fango-taste/index.html
 # Or serve over HTTP
 npx serve docs/fango-taste
 ```
-
-## Attribution
-
-The pan/zoom taste canvas runtime (`docs/fango-taste/taste/canvas.js`) and inspection workflow are adapted from [ibelick/skills](https://github.com/ibelick/skills) (`extract-taste`, MIT License).

@@ -21,6 +21,63 @@ const BASE_GOOGLE_FONTS = [
   'family=VT323'
 ];
 
+
+export const RESERVED_ORIGINAL_SLUGS = new Set(['fango-default', 'studio-light', 'editorial-paper', 'obsidian-metrics']);
+
+const ORIGINAL_PRODUCT_PRESETS = [
+  {
+    slug: 'studio-light',
+    name: 'Studio Light',
+    mode: 'Operate',
+    archetype: 'Swiss Daylight Workbench',
+    archetypeZh: '瑞士极简亮色工具风',
+    url: '',
+    displayUrl: 'fango original · operate',
+    fonts: 'Inter + Noto Sans SC + JetBrains Mono',
+    swatch: ['#fafaf9', '#1d4ed8'],
+    rules: [
+      'Anchor >=75% in warm alabaster #fafaf9 and crisp #ffffff cards separated by 1px rgba(20,20,22,0.1) hairlines',
+      'Reserve cobalt #1d4ed8 strictly for primary actions, active tabs, and focus rings (<=8% viewport)',
+      'Hold utility motion crisp at 140ms ease-out with zero bounce; allow one spring segmented control per view',
+      'Enforce tabular-nums on all metrics and 1.75 line-height for Chinese UI prose'
+    ]
+  },
+  {
+    slug: 'editorial-paper',
+    name: 'Editorial Paper',
+    mode: 'Read',
+    archetype: 'Sunlit Cotton Rag Monograph',
+    archetypeZh: '日光宣纸中文出版阅读风',
+    url: '',
+    displayUrl: 'fango original · read',
+    fonts: 'Instrument Serif + Noto Serif SC + Plus Jakarta Sans + Noto Sans SC',
+    swatch: ['#f6f2ea', '#c2410c'],
+    rules: [
+      'Anchor >=78% in warm rag paper #f6f2ea with elevated #fdfbf7 note panels and soft ink #1c1917',
+      'Set Chinese body at 16px/1.85 inside a 34-40 CJK char column (39em max-width) with zero negative tracking',
+      'Separate chapters with 1px horizontal rules and tabular-nums indices (01 / 06) instead of boxed cards',
+      'Reserve terracotta #c2410c strictly for active TOC markers, pull quotes, and primary reader actions'
+    ]
+  },
+  {
+    slug: 'obsidian-metrics',
+    name: 'Obsidian Metrics',
+    mode: 'Operate',
+    archetype: 'Precision Graphite Telemetry Deck',
+    archetypeZh: '黑曜石精密数据仪表盘',
+    url: '',
+    displayUrl: 'fango original · telemetry',
+    fonts: 'Inter + Noto Sans SC + JetBrains Mono',
+    swatch: ['#0b0d10', '#10b981'],
+    rules: [
+      'Build depth with 3 matte steps (#0b0d10 -> #12151a -> #181c23) and 1px rgba(255,255,255,0.085) borders',
+      'Enforce tabular-nums on every KPI, latency, timestamp, and table column with odometer numeric roll',
+      'Use 1px pointer border spotlight on metric tiles without hover lift or blurred neon glows',
+      'Ship Cmd/Ctrl+K command palette + arrow-key row navigation and instant 0ms snaps under reduced motion'
+    ]
+  }
+];
+
 export function sanitizeHex(val, fallback = '#141416') {
   const s = String(val || '').trim();
   return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
@@ -50,7 +107,7 @@ export function serializeInlineJson(value) {
 
 export function substituteTemplate(template, replacements) {
   return template.replace(
-    /__(GOOGLE_FONTS_URL|EMBEDDED_JSON|SITE_COUNT|PIECE_COUNT|TOKENS_CSS|COMPONENTS_CSS|PRESETS_JSON|ATLAS_BACK_SLOT)__/g,
+    /__(GOOGLE_FONTS_URL|EMBEDDED_JSON|SITE_COUNT|PIECE_COUNT|TOKENS_CSS|SURFACES_CSS|COMPONENTS_CSS|MOTION_JS|PRESETS_JSON|ATLAS_BACK_SLOT)__/g,
     (match) => (Object.prototype.hasOwnProperty.call(replacements, match) ? replacements[match] : match)
   );
 }
@@ -443,6 +500,11 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
 
   let tokensCss = fs.readFileSync(tokensPath, 'utf8');
   const componentsCss = fs.readFileSync(compPath, 'utf8');
+  const surfacesPath = path.join(skillRoot, 'templates/surfaces.css');
+  const motionPath = path.join(skillRoot, 'templates/motion.js');
+  const showcaseTplPath = path.join(skillRoot, 'templates/showcase.template.html');
+  const surfacesCss = fs.existsSync(surfacesPath) ? fs.readFileSync(surfacesPath, 'utf8') : '';
+  const motionJs = fs.existsSync(motionPath) ? fs.readFileSync(motionPath, 'utf8') : '';
   const atlasTemplate = fs.readFileSync(atlasTplPath, 'utf8');
   const demoTemplate = fs.readFileSync(demoTplPath, 'utf8');
 
@@ -450,6 +512,9 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
   const presetsDir = path.join(skillRoot, 'templates/presets');
   fs.mkdirSync(presetsDir, { recursive: true });
   for (const site of sites) {
+    if (RESERVED_ORIGINAL_SLUGS.has(site.slug)) {
+      throw new Error(`Slug "${site.slug}" is reserved for a built-in fango-taste preset. Choose a distinct slug.`);
+    }
     const overwrite = updatedSlug === site.slug;
     tokensCss = upsertSiteInTokensCss(tokensCss, site, { overwrite });
     const existingBlock = extractExistingTokenBlock(tokensCss, site.slug);
@@ -492,10 +557,11 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
       }))
     : standaloneMeta.map(({ googleFontsHref, ...rest }) => rest);
 
-  const presetMeta = [
+  const rawPresets = [
     {
       slug: 'fango-default',
       name: 'Fango Default',
+      mode: 'Read',
       archetype: 'Warm Editorial Reference',
       archetypeZh: '温润纸面默认参考',
       url: '',
@@ -507,8 +573,15 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
         'Editorial serif display paired with restrained geometric sans body and mono timestamps'
       ]
     },
+    ...ORIGINAL_PRODUCT_PRESETS,
     ...sitePresets
   ];
+  const seenPresetSlugs = new Set();
+  const presetMeta = rawPresets.filter((item) => {
+    if (!item || !item.slug || seenPresetSlugs.has(item.slug)) return false;
+    seenPresetSlugs.add(item.slug);
+    return true;
+  });
   const presetsJson = serializeInlineJson(presetMeta);
 
   const makeDemo = (includeAtlasBackLink) => {
@@ -531,6 +604,20 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
   if (hasAtlas) {
     fs.mkdirSync(path.join(atlasDir, 'example'), { recursive: true });
     fs.writeFileSync(path.join(atlasDir, 'example/podcast.html'), makeDemo(true));
+  }
+
+  if (hasAtlas && fs.existsSync(showcaseTplPath)) {
+    const showcaseTemplate = fs.readFileSync(showcaseTplPath, 'utf8');
+    const safeMotionJs = motionJs.replace(/<\/script/gi, '<\\/script');
+    const showcaseHtml = substituteTemplate(showcaseTemplate, {
+      __GOOGLE_FONTS_URL__: googleFontsUrl,
+      __TOKENS_CSS__: sanitizeStyleText(tokensCss),
+      __SURFACES_CSS__: sanitizeStyleText(surfacesCss),
+      __COMPONENTS_CSS__: sanitizeStyleText(componentsCss),
+      __MOTION_JS__: safeMotionJs,
+      __PRESETS_JSON__: presetsJson
+    });
+    fs.writeFileSync(path.join(atlasDir, 'showcase.html'), showcaseHtml);
   }
 
   return { siteCount: sitePresets.length, hasAtlas };

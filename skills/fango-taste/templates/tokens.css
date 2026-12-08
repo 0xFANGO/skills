@@ -21,6 +21,13 @@
   --taste-btn-radius: 999px;
   --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --taste-dur: 220ms;
+  --taste-zh-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --taste-zh-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --taste-spotlight: rgba(11, 65, 194, 0.24);
+  --taste-glass: rgba(245, 243, 238, 0.84);
+  --taste-success: #15803d;
+  --taste-warn: #b45309;
+  --taste-danger: #b91c1c;
   --taste-shadow: 0 12px 32px rgba(18, 18, 16, 0.08);
 }
 
@@ -29,6 +36,8 @@
   --taste-surface: #d1c2af;
   --taste-surface-alt: #201e1f;
   --taste-ink: #f4efe8;
+  --taste-ink-on-surface-alt: #f4efe8;
+  --taste-ink-soft-on-surface-alt: rgba(244, 239, 232, 0.76);
   --taste-ink-on-surface: #201e1f;
   --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
   --taste-line-on-surface: rgba(32, 30, 31, 0.18);
@@ -154,6 +163,8 @@
   --taste-surface: #1a1a26;
   --taste-surface-alt: #f1f1f1;
   --taste-ink: #f1f1f1;
+  --taste-ink-on-surface-alt: #000016;
+  --taste-ink-soft-on-surface-alt: #3b3b52;
   --taste-ink-soft: #9797a5;
   --taste-accent: #e4032e;
   --taste-accent-ink: #f1f1f1;
@@ -214,6 +225,8 @@
   --taste-surface: #272819;
   --taste-surface-alt: #e8ded8;
   --taste-ink: #faf5f2;
+  --taste-ink-on-surface-alt: #18190f;
+  --taste-ink-soft-on-surface-alt: #4e4f3c;
   --taste-ink-soft: rgba(250, 245, 242, 0.72);
   --taste-accent: #ff9d00;
   --taste-accent-ink: #18190f;
@@ -227,4 +240,73 @@
   --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --taste-dur: 220ms;
   --taste-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+}
+
+/* === Fango Original Product Presets (v2) === */
+
+[data-taste="studio-light"] {
+  --taste-ground: #fafaf9;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f2f1ee;
+  --taste-ink: #141416;
+  --taste-ink-soft: #5c5b61;
+  --taste-accent: #1d4ed8;
+  --taste-accent-ink: #ffffff;
+  --taste-accent-2: #0f766e;
+  --taste-line: rgba(20, 20, 22, 0.1);
+  --taste-spotlight: rgba(29, 78, 216, 0.24);
+  --taste-glass: rgba(250, 250, 249, 0.84);
+  --taste-display: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 140ms;
+  --taste-shadow: 0 1px 2px rgba(20, 20, 22, 0.04);
+}
+
+[data-taste="editorial-paper"] {
+  --taste-ground: #f6f2ea;
+  --taste-surface: #fdfbf7;
+  --taste-surface-alt: #ece5d8;
+  --taste-ink: #1c1917;
+  --taste-ink-soft: #5f584f;
+  --taste-accent: #c2410c;
+  --taste-accent-ink: #fdfbf7;
+  --taste-accent-2: #365314;
+  --taste-line: rgba(28, 25, 23, 0.13);
+  --taste-spotlight: rgba(194, 65, 12, 0.22);
+  --taste-glass: rgba(246, 242, 234, 0.88);
+  --taste-display: 'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+  --taste-serif: 'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 6px;
+  --taste-btn-radius: 6px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 240ms;
+  --taste-shadow: 0 8px 24px rgba(28, 25, 23, 0.05);
+}
+
+[data-taste="obsidian-metrics"] {
+  --taste-ground: #0b0d10;
+  --taste-surface: #12151a;
+  --taste-surface-alt: #181c23;
+  --taste-ink: #f3f5f8;
+  --taste-ink-soft: #8d96a5;
+  --taste-accent: #10b981;
+  --taste-accent-ink: #04130d;
+  --taste-accent-2: #38bdf8;
+  --taste-line: rgba(255, 255, 255, 0.085);
+  --taste-spotlight: rgba(16, 185, 129, 0.36);
+  --taste-glass: rgba(11, 13, 16, 0.82);
+  --taste-display: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --taste-sans: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 7px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
 }

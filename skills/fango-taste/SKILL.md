@@ -1,69 +1,110 @@
 ---
 name: fango-taste
-description: Apply curated frontend aesthetic systems, CSS tokens, typography/color pairings, interaction details, and universal web craft standards extracted from 10 live websites, or absorb any new public HTTPS site into a standalone preset and Taste Atlas entry. Use when styling a web page or component, picking a concrete visual direction, borrowing a specific UI detail, applying universal web craft rules, or running "$fango-taste absorb <url>".
+description: Apply high-craft frontend design decisions, anti-slop rules, layout skeletons, Chinese/bilingual typography standards, 13 CSS token presets (3 product originals + 10 live-measured sites), a zero-dependency component & micro-interaction kit, and an AI original visual asset workflow. Use when designing or styling web apps, dashboards, docs, landing pages, portfolios, borrowing a specific UI detail, generating original UI imagery, or running "$fango-taste absorb <url>".
 ---
 
-# fango-taste
+# fango-taste v2
 
-Curated frontend taste & prompt system built on live measurements of 10 distinctive websites: `human-md`, `trevor-noah`, `lax-space`, `itom`, `felix-rieseberg`, `lando-norris`, `charles-leclerc`, `rauno`, `linear`, and `daylight`.
+Decision-first frontend aesthetic system combining **layout skeletons**, **anti-slop guardrails**, **13 CSS token presets**, a **14-primitive component & 8-detail micro-interaction kit**, **Chinese/bilingual typography rules**, and an **AI original visual asset studio**.
 
-## Reuse Scopes (Match User Intent)
+## 1. Execution Protocol (Follow in Order)
 
-1. **Full Style (`模板站点`)** — adopt one site's full visual system (`templates/presets/<slug>.css`, open fonts, palette shares, corner grammar). Never blend two opposing site palettes.
-2. **Typography Only (`字体`)** — preserve the user's existing layout and colors, and apply only the measured display/body/mono font hierarchy and scale rhythm.
-3. **Colors Only (`配色`)** — preserve the user's existing layout and typography, and apply only the measured ground/surface/accent color ratios with WCAG AA contrast.
-4. **Single Detail / Canvas Specimen (`交互细节`)** — preserve the user's existing page style and recreate only one specific interaction, visual layer, or 1:1 canvas specimen using original geometry and copy.
-5. **Universal Baseline (`通用规则`)** — apply the aesthetic and web craft standards below even without selecting a reference site.
-6. **Absorb a New Site** (`$fango-taste absorb <url>`) — measure any public HTTPS site into a standalone CSS preset, 1:1 canvas, and Taste Atlas entry.
-
----
-
-## Universal Aesthetic & Web Craft Baseline (Always On)
-
-- **Color discipline (70/20/10)**: anchor >=70% in one calm ground, use subtle surface elevation, cap high-saturation accents at <=10% for primary intent, and maintain WCAG AA contrast on body & muted text.
-- **Type & corner restraint**: max 2-3 open-license font families; commit to one corner-radius grammar; prefer alignment, spacing, and 1px hairlines over heavy shadows or decorative gradients.
-- **Minimal UI copy**: state the purpose clearly in one line; remove filler paragraphs and redundant explanations.
-- **Grouped, non-duplicate controls**: place related actions together cleanly; never put two buttons on one card that trigger the exact same action.
-- **Compact pickers for long lists**: when choices exceed 5, use a compact dropdown/stepper control instead of an endless horizontal scroll strip.
-- **Responsive & accessible by default**: verify zero horizontal overflow and clean touch targets at `1440px` and `390px`, scope focus rings to `:focus-visible`, respect `prefers-reduced-motion`, and ship original geometry/copy only (zero copied brand photos, mascots, logos, or unlicensed fonts).
+1. **Write a 5-Line Design Brief first** (before coding):
+   - **Mode**: `Operate` (app/dashboard/tool) · `Read` (docs/essay/book) · `Persuade` (landing/launch) · `Experience` (portfolio/showcase)
+   - **Preset**: choose ONE preset matching the mode (never blend opposing palettes)
+   - **70/20/10 Palette**: exact ground / surface / accent hex values
+   - **Layout Skeleton**: pick from `references/layout-archetypes.md` (vary section rhythm; never repeat identical grids back-to-back)
+   - **Signature Focus**: pick **1–2 micro-interactions** max from the Motion Kit and keep every surrounding control quiet
+2. **Build with the Kit & Guardrails**:
+   - Load `templates/tokens.css` (or a single `templates/presets/<slug>.css`), `templates/components.css`, plus `templates/surfaces.css` and `templates/motion.js` when needed.
+   - If the UI contains Chinese copy, follow `references/zh-typography.md` automatically.
+   - If the page needs imagery, never ship empty boxes or generic stock clutter — follow `references/ai-asset-studio.md` (procedural surfaces or art-directed AI originals inside `.ft-stage-media`).
+3. **Eyes-Open Visual Audit (Before Delivery)**:
+   - Render and inspect at **`1440px` desktop** and **`390px` mobile** (zero horizontal overflow, clean touch targets `>=40px`).
+   - Run the **5-point visual check**: (a) unmistakable first-screen focal point, (b) breathing room and contrast hierarchy, (c) varied section density instead of uniform card soup, (d) crisp `tabular-nums` alignment and clean line breaks, (e) **Subtraction test** — remove 20% of borders, badges, or filler text if the layout gets stronger.
 
 ---
 
-## Preset Catalog
+## 2. Anti-Slop Red Lines (Always On)
 
-| Slug | Vibe | Ground -> Accent | Signature Craft |
+Unless the user explicitly asks for them, reject these default AI-generated clichés:
+
+- **No generic AI landing template**: do not default to "pill badge + centered purple-blue gradient headline + primary/secondary buttons + 3 identical icon cards".
+- **No decorative icon/emoji clutter**: never prefix every heading, list item, or card with an emoji or rainbow circle icon.
+- **No consecutive identical grids**: alternate composition rhythm between adjacent bands (e.g., asymmetric split hero → hairline KPI strip → bento showcase → editorial rule list).
+- **One depth language only**: do not stack large border-radius + heavy drop shadows + gradient strokes + glass blur together. Default to **1px hairlines + subtle surface luminance steps**.
+- **No fabricated filler**: strip fake `+24%` badges, stacked placeholder avatars, redundant explanatory paragraphs, and duplicate buttons that trigger the same action on one card.
+- **Compact pickers for >5 options**: use a compact select/stepper or `⌘K` palette instead of endless horizontal pill strips.
+- **Accessible by default**: scope focus rings to `:focus-visible`, honor `prefers-reduced-motion`, keep high-luminance accents paired with dark `--taste-accent-ink`, and provide a `[data-lofi="true"]` escape hatch on heavy atmospheric layouts.
+
+---
+
+## 3. Mode Routing & Preset Catalog (13 Presets)
+
+Match the **surface mode** first. Do not force experimental portfolio themes onto dense daily tools.
+
+### Fango Original Product Presets (Daily High-Frequency UI)
+
+| Slug | Mode | Ground -> Accent | Best For & Signature Craft |
 |---|---|---|---|
-| `human-md` | Travertine architectural manifesto | `#D1C2AF` -> `#0B41C2` | Split floor/wall layered shadows + Canvas/WebGL action frames + Lenis/GSAP scroll |
-| `trevor-noah` | Playful editorial stage & peeling cards | `#1D2440` -> `#E44C31` | 4-state peel-card dog-ear fold + crisp cutout shadows + 5s font gate |
-| `lax-space` | Monochrome studio CAD HUD | `#0F0F0F` -> `#FF3D3D` | 0px concrete hairline grid + cursor-damped 3D camera + aperture SVG mask |
-| `itom` | Hand-drawn studio sketchbook | `#FAF9F6` -> `#111111` | Paired sketch/painted WebP state swap + subtle foley audio + shader canvas |
-| `felix-rieseberg` | Retro PAL VHS & 3D desk CRT | `#232639` -> `#D97757` | Baked AVIF desk + depth-map parallax + VHS channel toggle + `LO-FI` mode |
-| `lando-norris` | Motorsport lime telemetry & vector UI | `#282C20` -> `#D2FF00` | Interactive vector state machines + PBR 3D stage + custom SVG masks |
-| `charles-leclerc` | Racing carbon & chamfered archive | `#111112` -> `#E62020` | 45 deg chamfered `clip-path` cards + chapter video loops + editorial split text |
-| `rauno` | Lab minimalism & spring dock | `#0B0B0D` -> `#F5F5F7` | Symmetric spring curve (`damping: 30, stiffness: 400`) + Display-P3 tokens |
-| `linear` | Midnight obsidian SaaS & command palette | `#09090B` -> `#5E6AD2` | 120ms zero-shift hairline illumination + roving keyboard focus + `mask-image` fades |
-| `daylight` | Paper-warm calm hardware scroll | `#F5EFE6` -> `#EA580C` | Scroll-scrubbed Canvas 2D frame sequence + paper-warm cards & hairline rules |
+| `studio-light` | `Operate` | `#fafaf9` -> `#1d4ed8` | SaaS tools, AI workbenches, settings · 1px stone hairlines + spring segmented control |
+| `editorial-paper` | `Read` | `#f6f2ea` -> `#c2410c` | Docs, blogs, Chinese longform books · 66ch cotton paper column + optical tick-ruler |
+| `obsidian-metrics` | `Operate` | `#0b0d10` -> `#10b981` | Dashboards, telemetry, AI consoles · 1px pointer border spotlight + odometer KPIs |
 
-Read `references/taste-rules.md`, `references/interactions.md`, and `references/tokens-and-components.md` for exact tokens and recreation recipes.
+### Live-Measured Website Presets (10 Curated References)
+
+| Slug | Mode | Ground -> Accent | Vibe & Signature Craft |
+|---|---|---|---|
+| `linear` | `Operate` | `#08090a` -> `#f7f8f8` | Obsidian precision SaaS · 120ms zero-shift rows + roving keyboard + `mask-image` fades |
+| `daylight` | `Persuade` / `Read` | `#18190f` -> `#ff9d00` | Warm hardware editorial · inset 14px frame + moss/paper contrast + amber focus |
+| `rauno` | `Experience` / `Operate` | `#ededed` -> `#ffff02` | Swiss kinetic gallery · optical tick-ruler (`1px -> 24px`) + frameless white slides |
+| `human-md` | `Persuade` / `Experience` | `#0b41c2` -> `#fc4109` | Klein-blue manifesto · travertine surface + split foreground/shadow plates + `##` chrome |
+| `lax-space` | `Experience` | `#cbcbcb` -> `#333333` | Raw concrete CAD HUD · strict `0px` corners + `1px #000` grid + monospace telemetry |
+| `charles-leclerc` | `Persuade` / `Experience` | `#000016` -> `#e4032e` | Notched motorsport editorial · 45 deg chamfered `clip-path` controls + chapter rules |
+| `lando-norris` | `Persuade` / `Experience` | `#282c20` -> `#d2ff00` | Acid-lime telemetry · vertical slot-roll flipboard CTA + condensed uppercase display |
+| `trevor-noah` | `Experience` | `#1d2440` -> `#ff9bb4` | Cutout editorial stage · 60px stage pills + peeling dog-ear corner cards |
+| `itom` | `Experience` | `#fafafa` -> `#2563eb` | Hand-drawn studio sketchbook · monochrome line-to-color hover reveal + tactile badges |
+| `felix-rieseberg` | `Experience` | `#07080d` -> `#4c6ac9` | Nocturnal CRT desk · scanline atmosphere + VHS channel switch + `LO-FI` toggle |
 
 ---
 
-## Absorb a New Site
+## 4. Built-in Component Kit, Motion Details & AI Asset Studio
 
-Full runbook: `references/absorb-workflow.md`.
+- **14 Core Components** (`templates/components.css` + React/Tailwind adapters in `templates/react-adapters/`):
+  - *Layouts*: `.ft-shell`, `.ft-nav`, `.ft-hero-split`, `.ft-bento`, `.ft-prose` / `.ft-prose-zh`, `.ft-card`
+  - *Controls*: `.ft-btn`, `.ft-segmented`, `.ft-cmdk` (`⌘K` palette), `.ft-drawer`, `.ft-row`, `.ft-badge` / `.ft-kbd`
+  - *Data & Media*: `.ft-kpi-strip`, `.ft-timeline`, `.ft-stage-media`, `.ft-empty`
+- **8 Pluggable Micro-Interactions** (`templates/motion.js` → call `FangoMotion.init()`, budget: **1–2 per page**):
+  1. `.ft-spotlight` — 1px pointer border highlight (`rAF`-throttled, zero layout shift)
+  2. `[data-ft-segmented]` — physics spring indicator with arrow-key support
+  3. `.ft-slot-label` — 240ms vertical flipboard CTA label swap
+  4. `[data-ft-odometer]` — smooth vertical digit roll for tabular metrics
+  5. `[data-ft-ruler]` — optical tick-ruler scrubber (`1px -> 22px` viewfinder)
+  6. `[data-ft-parallax]` — split foreground + cast-shadow depth shift inside `.ft-stage-media`
+  7. `[data-ft-reveal]` — crisp `clip-path` mask reveal on scroll (replaces `fadeInUp`)
+  8. `[data-ft-lofi-toggle]` + optional muted-by-default Web Audio tactile tick (`FangoMotion.setSound(true)`)
+- **AI Original Visual Assets** (`templates/surfaces.css` + `references/ai-asset-studio.md`):
+  - Zero-asset procedural textures: `.ft-grain`, `.ft-grid-bg-masked`, `.ft-dots-bg`, `.ft-fade-b`.
+  - Style-matched art direction prompt recipes to generate bespoke, non-plastic imagery and stage it inside `.ft-stage-media` with WebP/AVIF compression.
+
+---
+
+## 5. On-Demand References (Read Only What You Need)
+
+- `references/layout-archetypes.md` — 6 high-craft page skeletons, container widths, type scale, and spacing rhythms
+- `references/zh-typography.md` — Chinese and CJK/Latin mixed typography rules (load whenever UI has Chinese text)
+- `references/components-and-motion.md` — full HTML/JS/React-Tailwind usage for all 14 components and 8 micro-interactions
+- `references/ai-asset-studio.md` — procedural textures, anti-plastic AI image prompt formulas, and split-shadow staging
+- `references/tokens-and-components.md` — CSS token contract and quick 30-second setup
+- `references/taste-rules.md` & `references/interactions.md` — cross-site craft dissections for the 10 measured websites
+- `references/absorb-workflow.md` — only load when running `$fango-taste absorb <url>`
+
+## 6. Absorb a New Site
+
+Run from the repository or installed `<skill-dir>`:
 
 ```sh
-node skills/fango-taste/scripts/absorb-taste.mjs probe https://example.com --deep --slug <slug> --out /tmp/<slug>.json
-node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/<slug>.json
-node skills/fango-taste/scripts/validate-taste.mjs
+node <skill-dir>/scripts/absorb-taste.mjs probe https://example.com --rea --slug <slug> --out /tmp/<slug>.json
+node <skill-dir>/scripts/absorb-taste.mjs add /tmp/<slug>.json
+node <skill-dir>/scripts/validate-taste.mjs
 ```
-
-## Bundled Files
-
-- `references/taste-rules.md` — cross-site visual rules and verified stack matrix
-- `references/interactions.md` — motion engines, visual layers, state machines, and original recreation recipes for all 10 sites
-- `references/tokens-and-components.md` — token contract and accessible primitives
-- `references/absorb-workflow.md` — full absorb pipeline and evidence rules
-- `scripts/absorb-taste.mjs` — `list`, `sync`, `probe [--deep]`, `add` CLI
-- `scripts/validate-taste.mjs` — schema, regression, JS syntax, and hygiene checks
-- `templates/tokens.css`, `templates/presets/<slug>.css`, `templates/components.css`, `templates/podcast-example.html` (live Demo)

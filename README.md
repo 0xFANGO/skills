@@ -75,7 +75,7 @@ npx skills update
 
 ### About `fango-taste`
 
-[Browse the online Fango Taste Atlas](https://0xfango.github.io/skills/) · [Try the live Demo](https://0xfango.github.io/skills/example/podcast.html)
+[Browse the online Fango Taste Atlas](https://0xfango.github.io/skills/) · [Try the live Demo](https://0xfango.github.io/skills/example/podcast.html) · [v2 Component & Motion Showcase](https://0xfango.github.io/skills/showcase.html)
 
 `fango-taste` distills 10 live Chromium-measured and REA-dissected websites—HUMAN.md, Trevor Noah, LAX SPACE, ITom, Felix Rieseberg, Lando Norris, Charles Leclerc, Rauno Freiberg, Linear, and Daylight Computer—into reusable CSS presets (`templates/presets/<slug>.css`, `templates/tokens.css`), accessible primitives (`templates/components.css`), original motion/layer recreation recipes, an online visual gallery with 1:1 pan/zoom canvases, and an **Absorb** CLI (`$fango-taste absorb <url>`) powered by `--rea`.
 

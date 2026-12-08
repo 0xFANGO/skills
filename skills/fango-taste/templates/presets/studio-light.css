@@ -1,0 +1,38 @@
+/*
+ * fango-taste Standalone Preset · Studio Light (studio-light)
+ * Origin: Fango Original · Operate Mode (SaaS, AI Tools, Settings & Workbenches)
+ * Archetype: Swiss Daylight Workbench
+ * Feels: calm warm alabaster #fafaf9 ground, crisp pure-white panels bound by 1px stone hairlines, disciplined cobalt #1d4ed8 focus, and fast zero-bounce 140ms feedback
+ * Fonts: https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap
+ * Motion: 140ms Crisp Hairline + Spring Segmented Control + Pointer Border Spotlight
+ * Layout: 1120px max-width · 24px gutter · 88px section rhythm · 1px grid elevation
+ * Rules:
+ *   - Anchor >=75% in warm alabaster #fafaf9 and crisp #ffffff cards separated by 1px rgba(17,17,19,0.09) hairlines, never heavy drop shadows
+ *   - Keep typography disciplined: Inter + Noto Sans SC, display 36–48px/1.15 (-0.02em EN, 0em ZH), body 15px/1.6 (EN) or 1.75 (ZH), tabular-nums on all metrics
+ *   - Reserve cobalt #1d4ed8 strictly for the single primary action, active tab indicator, and keyboard focus ring (<=8% viewport)
+ *   - Commit to one corner grammar: 10px containers, 8px interactive controls, 6px inline badges; zero bloated 32px pill cards
+ *   - Cap motion at 140–220ms with zero bounce on utility controls; allow one spring segmented control or subtle pointer hairline highlight per view
+ * Avoid: generic purple-blue hero gradients, thick drop shadows on white cards, decorative emoji prefixes, multi-colored status icon walls
+ */
+:root,
+[data-taste="studio-light"] {
+  --taste-ground: #fafaf9;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f2f1ee;
+  --taste-ink: #141416;
+  --taste-ink-soft: #5c5b61;
+  --taste-accent: #1d4ed8;
+  --taste-accent-ink: #ffffff;
+  --taste-accent-2: #0f766e;
+  --taste-line: rgba(20, 20, 22, 0.1);
+  --taste-spotlight: rgba(29, 78, 216, 0.24);
+  --taste-glass: rgba(250, 250, 249, 0.84);
+  --taste-display: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 140ms;
+  --taste-shadow: 0 1px 2px rgba(20, 20, 22, 0.04);
+}

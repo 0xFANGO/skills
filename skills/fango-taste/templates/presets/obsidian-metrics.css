@@ -1,0 +1,38 @@
+/*
+ * fango-taste Standalone Preset · Obsidian Metrics (obsidian-metrics)
+ * Origin: Fango Original · Operate / Data Mode (Dashboards, Telemetry, AI Consoles & Trading/Ops UI)
+ * Archetype: Precision Graphite Telemetry Deck
+ * Feels: deep matte graphite #0b0d10 canvas, stepped #12151a instrument panels, 1px hairline pointer spotlight, tabular-nums odometer KPIs, and disciplined emerald #10b981 live signals
+ * Fonts: https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap
+ * Motion: 120ms Zero-Shift Row Highlight + 1px Pointer Border Spotlight + Odometer Numeric Roll
+ * Layout: 1280px console grid · 16px compact instrument gutters · sticky 48px command header
+ * Rules:
+ *   - Build depth strictly through 3 matte surface steps (#0b0d10 -> #12151a -> #181c23) and 1px rgba(255,255,255,0.08) borders, zero blurred glow shadows
+ *   - Enforce font-variant-numeric: tabular-nums on every KPI, latency, timestamp, and table column; pair Inter 500 with JetBrains Mono metadata
+ *   - Restrict emerald #10b981 to live health indicators, positive deltas, and active command focus; use ice #38bdf8 only for secondary telemetry series
+ *   - Use 1px pointer border spotlight on Bento metric tiles so panels react like machined metal without lifting or shifting layout
+ *   - Ship full keyboard parity (Cmd/Ctrl+K command palette + arrow-key row navigation) and instant 0ms state snaps under prefers-reduced-motion
+ * Avoid: glowing neon purple gradients, glassmorphism blur stacks over noisy charts, pure #ffffff text walls, layout-shifting hover scale animations
+ */
+:root,
+[data-taste="obsidian-metrics"] {
+  --taste-ground: #0b0d10;
+  --taste-surface: #12151a;
+  --taste-surface-alt: #181c23;
+  --taste-ink: #f3f5f8;
+  --taste-ink-soft: #8d96a5;
+  --taste-accent: #10b981;
+  --taste-accent-ink: #04130d;
+  --taste-accent-2: #38bdf8;
+  --taste-line: rgba(255, 255, 255, 0.085);
+  --taste-spotlight: rgba(16, 185, 129, 0.36);
+  --taste-glass: rgba(11, 13, 16, 0.82);
+  --taste-display: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --taste-sans: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 7px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
+}

@@ -1,0 +1,2654 @@
+<!doctype html>
+<html lang="zh-CN" data-taste="studio-light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fango Taste v2 · Component, Motion &amp; AI Asset Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;800&family=Big+Shoulders+Display:wght@700;800&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Cabin+Sketch:wght@400;700&family=Courier+Prime:wght@400;700&family=Cutive+Mono&family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=VT323&family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,700;12..96,800&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@200;400;500;600&family=Inter:wght@400;600;700&family=Archivo:wght@400;700;800&family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" />
+<style>
+/* fango-taste · Measured CSS Custom Property Presets
+ * Reuse by setting `data-taste="<slug>"` on <html> or any container,
+ * or copy a single block into :root. All font families are open-license Google Fonts.
+ */
+
+:root,
+[data-taste="fango-default"] {
+  --taste-ground: #f5f3ee;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #ebe7df;
+  --taste-ink: #121210;
+  --taste-ink-soft: #57544d;
+  --taste-accent: #0b41c2;
+  --taste-accent-ink: #f4efe8;
+  --taste-accent-2: #fc4109;
+  --taste-line: rgba(18, 18, 16, 0.12);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 999px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 220ms;
+  --taste-zh-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --taste-zh-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --taste-spotlight: rgba(11, 65, 194, 0.24);
+  --taste-glass: rgba(245, 243, 238, 0.84);
+  --taste-success: #15803d;
+  --taste-warn: #b45309;
+  --taste-danger: #b91c1c;
+  --taste-shadow: 0 12px 32px rgba(18, 18, 16, 0.08);
+}
+
+[data-taste="human-md"] {
+  --taste-ground: #0b41c2;
+  --taste-surface: #d1c2af;
+  --taste-surface-alt: #201e1f;
+  --taste-ink: #f4efe8;
+  --taste-ink-on-surface-alt: #f4efe8;
+  --taste-ink-soft-on-surface-alt: rgba(244, 239, 232, 0.76);
+  --taste-ink-on-surface: #201e1f;
+  --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
+  --taste-line-on-surface: rgba(32, 30, 31, 0.18);
+  --taste-ink-soft: rgba(244, 239, 232, 0.78);
+  --taste-accent: #fc4109;
+  --taste-accent-ink: #f4efe8;
+  --taste-accent-2: #ffabc8;
+  --taste-accent-on-ground: #ffabc8;
+  --taste-line: rgba(244, 239, 232, 0.22);
+  --taste-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --taste-serif: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --taste-mono: 'Cutive Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 999px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 500ms;
+  --taste-shadow: 0 18px 40px rgba(7, 25, 82, 0.32);
+}
+
+[data-taste="trevor-noah"] {
+  --taste-ground: #1d2440;
+  --taste-surface: #2b2b2b;
+  --taste-surface-alt: #242c4d;
+  --taste-ink: #f9fcf4;
+  --taste-ink-soft: #9aa5cf;
+  --taste-accent: #ff9bb4;
+  --taste-accent-ink: #1d2440;
+  --taste-accent-2: #f9fcf4;
+  --taste-line: rgba(249, 252, 244, 0.14);
+  --taste-display: 'Space Grotesk', system-ui, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 16px;
+  --taste-btn-radius: 60px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 280ms;
+  --taste-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+}
+
+[data-taste="lax-space"] {
+  --taste-ground: #cbcbcb;
+  --taste-surface: #d9d9d9;
+  --taste-surface-alt: #ffffff;
+  --taste-ink: #000000;
+  --taste-ink-soft: rgba(0, 0, 0, 0.54);
+  --taste-accent: #333333;
+  --taste-accent-ink: #ffffff;
+  --taste-accent-2: #000000;
+  --taste-line: #000000;
+  --taste-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'Space Mono', ui-monospace, monospace;
+  --taste-radius: 0px;
+  --taste-btn-radius: 0px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}
+
+[data-taste="itom"] {
+  --taste-ground: #fafafa;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f0f0ee;
+  --taste-ink: #0a0a0a;
+  --taste-ink-soft: #525252;
+  --taste-accent: #2563eb;
+  --taste-accent-ink: #fafafa;
+  --taste-accent-2: #facc15;
+  --taste-line: rgba(10, 10, 10, 0.24);
+  --taste-display: 'Cabin Sketch', cursive, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 4px;
+  --taste-btn-radius: 4px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 200ms;
+  --taste-shadow: 2px 3px 0 rgba(10, 10, 10, 0.16);
+}
+
+[data-taste="felix-rieseberg"] {
+  --taste-ground: #07080d;
+  --taste-surface: #141218;
+  --taste-surface-alt: #1b1e2e;
+  --taste-ink: #efe9dc;
+  --taste-ink-soft: #a29fae;
+  --taste-accent: #4c6ac9;
+  --taste-accent-ink: #f4f5ff;
+  --taste-accent-2: #d97757;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Archivo', system-ui, sans-serif;
+  --taste-sans: 'Courier Prime', ui-monospace, monospace;
+  --taste-mono: 'VT323', ui-monospace, monospace;
+  --taste-radius: 6px;
+  --taste-btn-radius: 999px;
+  --taste-ease: ease;
+  --taste-dur: 220ms;
+  --taste-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+[data-taste="lando-norris"] {
+  --taste-ground: #282c20;
+  --taste-surface: #111112;
+  --taste-surface-alt: #333829;
+  --taste-ink: #f4f4ed;
+  --taste-ink-soft: #b4b8a5;
+  --taste-accent: #d2ff00;
+  --taste-accent-ink: #111112;
+  --taste-accent-2: #f4f4ed;
+  --taste-line: rgba(210, 255, 0, 0.36);
+  --taste-display: 'Anton', Impact, sans-serif;
+  --taste-sans: 'DM Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 8px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-dur: 240ms;
+  --taste-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+[data-taste="charles-leclerc"] {
+  --taste-ground: #000016;
+  --taste-surface: #1a1a26;
+  --taste-surface-alt: #f1f1f1;
+  --taste-ink: #f1f1f1;
+  --taste-ink-on-surface-alt: #000016;
+  --taste-ink-soft-on-surface-alt: #3b3b52;
+  --taste-ink-soft: #9797a5;
+  --taste-accent: #e4032e;
+  --taste-accent-ink: #f1f1f1;
+  --taste-accent-2: #8ec0ef;
+  --taste-line: rgba(241, 241, 241, 0.18);
+  --taste-display: 'Big Shoulders Display', Impact, sans-serif;
+  --taste-sans: 'Manrope', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 5px;
+  --taste-btn-radius: 5px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 180ms;
+  --taste-shadow: 0 12px 28px rgba(0, 0, 22, 0.45);
+}
+
+[data-taste="rauno"] {
+  --taste-ground: #ededed;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #e3e3e3;
+  --taste-ink: #171717;
+  --taste-ink-soft: #6f6f6f;
+  --taste-accent: #ffff02;
+  --taste-accent-ink: #171717;
+  --taste-accent-2: #056ff7;
+  --taste-line: rgba(23, 23, 23, 0.14);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 12px;
+  --taste-ease: ease-in-out;
+  --taste-dur: 200ms;
+  --taste-shadow: none;
+}
+
+[data-taste="linear"] {
+  --taste-ground: #08090a;
+  --taste-surface: #0f1011;
+  --taste-surface-alt: #16171a;
+  --taste-ink: #f7f8f8;
+  --taste-ink-soft: #8a8f98;
+  --taste-accent: #f7f8f8;
+  --taste-accent-ink: #08090a;
+  --taste-accent-2: #5e6ad2;
+  --taste-line: rgba(255, 255, 255, 0.08);
+  --taste-display: 'Inter', system-ui, sans-serif;
+  --taste-sans: 'Inter', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 12px;
+  --taste-btn-radius: 9999px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
+}
+
+[data-taste="daylight"] {
+  --taste-ground: #18190f;
+  --taste-surface: #272819;
+  --taste-surface-alt: #e8ded8;
+  --taste-ink: #faf5f2;
+  --taste-ink-on-surface-alt: #18190f;
+  --taste-ink-soft-on-surface-alt: #4e4f3c;
+  --taste-ink-soft: rgba(250, 245, 242, 0.72);
+  --taste-accent: #ff9d00;
+  --taste-accent-ink: #18190f;
+  --taste-accent-2: #e8ded8;
+  --taste-line: rgba(255, 255, 255, 0.14);
+  --taste-display: 'Instrument Serif', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 14px;
+  --taste-btn-radius: 10px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 220ms;
+  --taste-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+}
+
+/* === Fango Original Product Presets (v2) === */
+
+[data-taste="studio-light"] {
+  --taste-ground: #fafaf9;
+  --taste-surface: #ffffff;
+  --taste-surface-alt: #f2f1ee;
+  --taste-ink: #141416;
+  --taste-ink-soft: #5c5b61;
+  --taste-accent: #1d4ed8;
+  --taste-accent-ink: #ffffff;
+  --taste-accent-2: #0f766e;
+  --taste-line: rgba(20, 20, 22, 0.1);
+  --taste-spotlight: rgba(29, 78, 216, 0.24);
+  --taste-glass: rgba(250, 250, 249, 0.84);
+  --taste-display: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 8px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 140ms;
+  --taste-shadow: 0 1px 2px rgba(20, 20, 22, 0.04);
+}
+
+[data-taste="editorial-paper"] {
+  --taste-ground: #f6f2ea;
+  --taste-surface: #fdfbf7;
+  --taste-surface-alt: #ece5d8;
+  --taste-ink: #1c1917;
+  --taste-ink-soft: #5f584f;
+  --taste-accent: #c2410c;
+  --taste-accent-ink: #fdfbf7;
+  --taste-accent-2: #365314;
+  --taste-line: rgba(28, 25, 23, 0.13);
+  --taste-spotlight: rgba(194, 65, 12, 0.22);
+  --taste-glass: rgba(246, 242, 234, 0.88);
+  --taste-display: 'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+  --taste-serif: 'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+  --taste-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 6px;
+  --taste-btn-radius: 6px;
+  --taste-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taste-dur: 240ms;
+  --taste-shadow: 0 8px 24px rgba(28, 25, 23, 0.05);
+}
+
+[data-taste="obsidian-metrics"] {
+  --taste-ground: #0b0d10;
+  --taste-surface: #12151a;
+  --taste-surface-alt: #181c23;
+  --taste-ink: #f3f5f8;
+  --taste-ink-soft: #8d96a5;
+  --taste-accent: #10b981;
+  --taste-accent-ink: #04130d;
+  --taste-accent-2: #38bdf8;
+  --taste-line: rgba(255, 255, 255, 0.085);
+  --taste-spotlight: rgba(16, 185, 129, 0.36);
+  --taste-glass: rgba(11, 13, 16, 0.82);
+  --taste-display: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --taste-sans: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  --taste-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --taste-radius: 10px;
+  --taste-btn-radius: 7px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --taste-dur: 120ms;
+  --taste-shadow: none;
+}
+
+/* fango-taste · Procedural Material & Atmosphere Surfaces (Zero External Assets)
+ * Lightweight inline-SVG grain, architectural grids, radial vignettes, mask fades,
+ * and a root [data-lofi="true"] escape hatch for distraction-free reading.
+ */
+
+/* Subtle organic paper / film grain overlay (apply to container or <body>) */
+.ft-grain {
+  position: relative;
+}
+
+.ft-grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: var(--ft-grain-opacity, 0.045);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+}
+
+/* Crisp 1px architectural drafting grid with soft radial fade */
+.ft-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--taste-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--taste-line) 1px, transparent 1px);
+  background-size: var(--ft-grid-size, 40px) var(--ft-grid-size, 40px);
+  background-position: top center;
+}
+
+.ft-grid-bg-masked {
+  position: relative;
+}
+
+.ft-grid-bg-masked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--taste-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--taste-line) 1px, transparent 1px);
+  background-size: var(--ft-grid-size, 40px) var(--ft-grid-size, 40px);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 10%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 10%, transparent 80%);
+  opacity: 0.7;
+}
+
+/* Precision dot matrix background */
+.ft-dots-bg {
+  background-image: radial-gradient(var(--taste-line) 1px, transparent 1px);
+  background-size: var(--ft-dot-size, 20px) var(--ft-dot-size, 20px);
+}
+
+/* Restrained studio vignette */
+.ft-vignette {
+  position: relative;
+}
+
+.ft-vignette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 35%, transparent 55%, rgba(0, 0, 0, 0.14) 100%);
+}
+
+/* Optical scroll horizon fades (inspired by Rauno & Linear) */
+.ft-fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+.ft-fade-y {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+
+/* Global LO-FI distraction-free escape hatch */
+[data-lofi="true"] .ft-grain::before,
+[data-lofi="true"] .ft-grid-bg-masked::before,
+[data-lofi="true"] .ft-vignette::after {
+  display: none !important;
+}
+
+[data-lofi="true"] .ft-grid-bg,
+[data-lofi="true"] .ft-dots-bg {
+  background-image: none !important;
+}
+
+[data-lofi="true"] *,
+[data-lofi="true"] *::before,
+[data-lofi="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-lofi="true"] .ft-card,
+[data-lofi="true"] .ft-stage-media {
+  box-shadow: none !important;
+}
+
+/* fango-taste v2 · Curated Component Primitives & Signature Micro-Interactions
+ * Pair with tokens.css (+ optional surfaces.css & motion.js).
+ * Every primitive adapts automatically to [data-taste="<slug>"] and respects
+ * :focus-visible, [data-lofi="true"], and prefers-reduced-motion.
+ */
+
+/* 1. Base Surface & Typography Defaults */
+.ft-surface {
+  background: var(--taste-ground);
+  color: var(--taste-ink);
+  font-family: var(--taste-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.ft-surface ::selection {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+}
+
+.ft-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.ft-mono {
+  font-family: var(--taste-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. Layout Shell, Sticky Hairline Nav & Editorial Split Hero */
+.ft-shell {
+  width: min(var(--ft-max-w, 1140px), calc(100% - 32px));
+  margin-inline: auto;
+}
+
+.ft-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--taste-ground);
+  background: color-mix(in srgb, var(--taste-ground) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--taste-line);
+}
+
+.ft-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+}
+
+.ft-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(28px, 5vw, 64px);
+  align-items: center;
+  padding-block: clamp(44px, 7vw, 96px);
+}
+
+.ft-display {
+  font-family: var(--taste-display);
+  font-size: clamp(2.1rem, 4.4vw, 3.6rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  margin: 0;
+}
+
+.ft-display-zh {
+  line-height: 1.24;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+
+.ft-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--taste-ink-soft);
+}
+
+.ft-lead {
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.7;
+  color: var(--taste-ink-soft);
+  max-width: 54ch;
+  margin: 0;
+}
+
+/* 3. Card & 1px Hairline Bento Grid (No Heavy Shadow Soup) */
+.ft-card {
+  position: relative;
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  border-radius: var(--taste-radius);
+  box-shadow: var(--taste-shadow);
+  padding: 24px;
+  transition: border-color var(--taste-dur) var(--taste-ease),
+    background-color var(--taste-dur) var(--taste-ease),
+    transform var(--taste-dur) var(--taste-ease);
+}
+
+.ft-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ft-bento-cell {
+  grid-column: span 4;
+}
+
+.ft-bento-span-6 {
+  grid-column: span 6;
+}
+
+.ft-bento-span-7 {
+  grid-column: span 7;
+}
+
+.ft-bento-span-5 {
+  grid-column: span 5;
+}
+
+.ft-bento-span-8 {
+  grid-column: span 8;
+}
+
+.ft-bento-span-12 {
+  grid-column: span 12;
+}
+
+/* 4. Reading Column (EN + Chinese Longform Rhythm) */
+.ft-prose {
+  max-width: 66ch;
+  font-size: 16px;
+  line-height: 1.72;
+  color: var(--taste-ink);
+}
+
+.ft-prose-zh {
+  font-family: var(--taste-sans), var(--taste-zh-sans, sans-serif);
+  max-width: 39em;
+  font-size: 16px;
+  line-height: 1.85;
+  letter-spacing: 0.012em;
+  text-wrap: pretty;
+}
+
+.ft-prose h2,
+.ft-prose-zh h2 {
+  font-family: var(--taste-serif, var(--taste-display));
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  line-height: 1.28;
+  margin: 2em 0 0.7em;
+  padding-top: 1em;
+  border-top: 1px solid var(--taste-line);
+}
+
+.ft-prose p,
+.ft-prose-zh p {
+  margin: 0 0 1.25em;
+  color: var(--taste-ink);
+}
+
+.ft-prose blockquote,
+.ft-prose-zh blockquote {
+  margin: 1.6em 0;
+  padding: 4px 0 4px 18px;
+  border-left: 2px solid var(--taste-accent);
+  color: var(--taste-ink-soft);
+}
+
+/* 5. Buttons, Badges & Keyboard Keycaps */
+.ft-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--taste-sans);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  padding: 11px 18px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--taste-dur) var(--taste-ease),
+    background-color var(--taste-dur) var(--taste-ease),
+    border-color var(--taste-dur) var(--taste-ease),
+    filter var(--taste-dur) var(--taste-ease),
+    opacity var(--taste-dur) var(--taste-ease);
+}
+
+.ft-btn-sm {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.ft-btn-primary {
+  background: var(--taste-accent);
+  color: var(--taste-accent-ink);
+}
+
+.ft-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.ft-btn-ghost {
+  background: transparent;
+  color: var(--taste-ink);
+  border-color: var(--taste-line);
+}
+
+.ft-btn-ghost:hover {
+  border-color: var(--taste-ink);
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.ft-btn:active {
+  transform: scale(0.975);
+}
+
+.ft-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid var(--taste-line);
+  color: var(--taste-ink-soft);
+  white-space: nowrap;
+}
+
+.ft-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--taste-accent);
+  flex: none;
+}
+
+.ft-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* 6. Spring Segmented Control */
+.ft-segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--taste-btn-radius);
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  gap: 2px;
+}
+
+.ft-segmented-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  height: calc(100% - 6px);
+  border-radius: calc(var(--taste-btn-radius) - 2px);
+  background: var(--taste-surface);
+  border: 1px solid var(--taste-line);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.34, 1.36, 0.64, 1),
+    width 320ms cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+.ft-segmented-btn {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
+  font-family: var(--taste-sans);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 13px;
+  border-radius: calc(var(--taste-btn-radius) - 2px);
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.ft-segmented-btn[aria-selected="true"] {
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+}
+
+/* 7. Command Palette (Cmd+K / Ctrl+K) */
+.ft-cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: start center;
+  padding: min(14vh, 110px) 16px 24px;
+  background: rgba(8, 9, 12, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms ease, visibility 0s linear 160ms;
+}
+
+.ft-cmdk-backdrop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 160ms ease, visibility 0s;
+}
+
+.ft-cmdk {
+  width: min(560px, 100%);
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  border-radius: var(--taste-radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+  transform: translateY(-6px) scale(0.985);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ft-cmdk-backdrop[data-open="true"] .ft-cmdk {
+  transform: translateY(0) scale(1);
+}
+
+.ft-cmdk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--taste-line-on-surface, var(--taste-line));
+}
+
+.ft-cmdk-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--taste-sans);
+  font-size: 14px;
+}
+
+.ft-cmdk-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.ft-cmdk-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: calc(var(--taste-radius) - 3px);
+  background: transparent;
+  color: inherit;
+  font-family: var(--taste-sans);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.ft-cmdk-item[hidden],
+.ft-row[hidden] {
+  display: none !important;
+}
+
+.ft-cmdk-item[aria-selected="true"],
+.ft-cmdk-item:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.ft-cmdk-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--taste-ink-soft);
+}
+
+/* 8. Slide-Over Drawer */
+.ft-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(8, 9, 12, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
+}
+
+.ft-drawer-backdrop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms ease, visibility 0s;
+}
+
+.ft-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 92vw);
+  z-index: 96;
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border-left: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  padding: 24px;
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ft-drawer-backdrop[data-open="true"] .ft-drawer {
+  transform: translateX(0);
+}
+
+/* 9. Precision Data Row, KPI Strip, Timeline & Empty State */
+.ft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-top: 1px solid var(--taste-line-on-surface, var(--taste-line));
+  padding: 13px 12px;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--taste-dur) var(--taste-ease),
+    padding-left var(--taste-dur) var(--taste-ease);
+}
+
+.ft-row:last-child {
+  border-bottom: 1px solid var(--taste-line-on-surface, var(--taste-line));
+}
+
+.ft-row:hover,
+.ft-row[aria-current="true"] {
+  background: rgba(127, 127, 127, 0.08);
+  padding-left: 18px;
+}
+
+.ft-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-radius);
+  background: var(--taste-surface);
+  overflow: hidden;
+}
+
+.ft-kpi-cell {
+  padding: 18px 20px;
+  border-right: 1px solid var(--taste-line);
+}
+
+.ft-kpi-cell:last-child {
+  border-right: 0;
+}
+
+.ft-kpi-label {
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  margin-bottom: 8px;
+}
+
+.ft-kpi-value {
+  font-family: var(--taste-display);
+  font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+}
+
+.ft-timeline {
+  display: grid;
+  gap: 0;
+  border-left: 1px solid var(--taste-line);
+  padding-left: 20px;
+}
+
+.ft-timeline-item {
+  position: relative;
+  padding: 0 0 22px;
+}
+
+.ft-timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.ft-timeline-item::before {
+  content: '';
+  position: absolute;
+  left: -25px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--taste-ground);
+  border: 1.5px solid var(--taste-accent);
+}
+
+.ft-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 40px 24px;
+  border: 1px dashed var(--taste-line);
+  border-radius: var(--taste-radius);
+  color: var(--taste-ink-soft);
+}
+
+/* 10. Split Foreground/Shadow Media Stage (AI Original Assets Frame) */
+.ft-stage-media {
+  position: relative;
+  border-radius: var(--taste-radius);
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ft-stage-media-shadow {
+  position: absolute;
+  inset: 14% 10% 6%;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.28), transparent 72%);
+  filter: blur(22px);
+  z-index: 0;
+  transform: translate3d(var(--ft-px-s, 0px), var(--ft-py-s, 0px), 0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ft-stage-media img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.03) translate3d(var(--ft-px, 0px), var(--ft-py, 0px), 0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* 11. Signature Micro-Interactions (8 Pluggable Craft Details) */
+
+/* 11a. 1px Pointer Border Spotlight */
+.ft-spotlight {
+  position: relative;
+}
+
+.ft-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    220px circle at var(--ft-mx, -200px) var(--ft-my, -200px),
+    var(--taste-spotlight, var(--taste-accent)),
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.ft-spotlight:hover::after {
+  opacity: 1;
+}
+
+/* 11b. Slot-Roll Mechanical Flipboard CTA */
+.ft-slot-label {
+  display: inline-block;
+  height: 1.12em;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.ft-slot-track {
+  display: grid;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ft-slot-track > span {
+  display: block;
+  line-height: 1.12em;
+}
+
+.ft-btn:hover .ft-slot-track,
+.ft-btn:focus-visible .ft-slot-track {
+  transform: translateY(-50%);
+}
+
+/* 11c. Numeric Odometer Roll */
+.ft-odometer {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.ft-odo-digit {
+  display: inline-block;
+  height: 1.05em;
+  overflow: hidden;
+  line-height: 1.05em;
+}
+
+.ft-odo-reel {
+  display: flex;
+  flex-direction: column;
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 11d. Peeling Sticker Corner */
+.ft-peel {
+  position: relative;
+  overflow: hidden;
+}
+
+.ft-peel::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(315deg, var(--taste-ground) 50%, var(--taste-ink) 50%);
+  transition: width 280ms var(--taste-ease), height 280ms var(--taste-ease);
+}
+
+.ft-peel:hover::after {
+  width: 36px;
+  height: 36px;
+}
+
+/* 11e. 45-deg Chamfered Motorsport Action */
+.ft-chamfer {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  border-radius: 0;
+}
+
+/* 11f. Optical Tick-Ruler Scrubber */
+.ft-ruler {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.ft-tick {
+  min-width: 28px;
+  min-height: 40px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: min-width 200ms ease-in-out;
+}
+
+.ft-tick::before {
+  content: '';
+  width: 1px;
+  height: 14px;
+  background: var(--taste-ink-soft);
+  transition: width 200ms ease-in-out, border-color 200ms ease-in-out, background-color 200ms ease-in-out;
+}
+
+.ft-tick[aria-current="true"] {
+  min-width: 36px;
+}
+
+.ft-tick[aria-current="true"]::before {
+  width: 22px;
+  height: 14px;
+  background: transparent;
+  border: 1px solid var(--taste-ink);
+}
+
+/* 11g. Mask-Clip Editorial Reveal (Replaces generic fadeInUp) */
+[data-ft-reveal] {
+  clip-path: inset(0 0 18% 0);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: clip-path 560ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 460ms ease,
+    transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-ft-reveal="visible"] {
+  clip-path: inset(0 0 0 0);
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 12. Focus Accessibility */
+.ft-btn:focus-visible,
+.ft-row:focus-visible,
+.ft-tick:focus-visible,
+.ft-segmented-btn:focus-visible,
+.ft-cmdk-item:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 2px;
+}
+
+/* 13. Responsive Breakpoints */
+@media (pointer: coarse), (max-width: 760px) {
+  .ft-tick,
+  .ft-tick[aria-current="true"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 900px) {
+  .ft-hero-split {
+    grid-template-columns: 1fr;
+  }
+
+  .ft-bento-cell,
+  .ft-bento-span-5,
+  .ft-bento-span-6,
+  .ft-bento-span-7,
+  .ft-bento-span-8 {
+    grid-column: span 12;
+  }
+
+  .ft-kpi-cell {
+    border-right: 0;
+    border-bottom: 1px solid var(--taste-line);
+  }
+
+  .ft-kpi-cell:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* 14. Reduced Motion Guard */
+@media (prefers-reduced-motion: reduce) {
+  .ft-card,
+  .ft-btn,
+  .ft-slot-track,
+  .ft-peel::after,
+  .ft-row,
+  .ft-tick,
+  .ft-tick::before,
+  .ft-segmented-thumb,
+  .ft-odo-reel,
+  .ft-stage-media img,
+  .ft-stage-media-shadow,
+  .ft-drawer,
+  .ft-cmdk,
+  [data-ft-reveal] {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  [data-ft-reveal] {
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+
+/* Showcase layout refinements (strictly token-driven) */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; overflow-x: clip; }
+a { color: inherit; }
+
+.sc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+.sc-brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--taste-accent);
+  flex: none;
+}
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sc-select {
+  appearance: none;
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-btn-radius);
+  padding: 7px 28px 7px 11px;
+  font-family: var(--taste-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  max-width: min(270px, 56vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sc-select:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 2px;
+}
+
+.sc-section {
+  padding-block: clamp(40px, 6vw, 76px);
+  border-top: 1px solid var(--taste-line);
+}
+.sc-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.sc-section-title {
+  font-family: var(--taste-display);
+  font-size: clamp(1.35rem, 2.3vw, 1.95rem);
+  line-height: 1.24;
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.sc-muted {
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  font-size: 13.5px;
+  margin: 0;
+}
+.sc-hero-copy {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.sc-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.sc-meta-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--taste-line);
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+}
+.sc-swatch-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sc-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--taste-line);
+  display: inline-block;
+}
+.sc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.sc-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sc-ruler-stage .sc-muted, .sc-ruler-stage .ft-eyebrow {
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
+}
+.sc-ruler-stage {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: calc(var(--taste-radius) - 2px);
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  color: var(--taste-ink-on-surface-alt, var(--taste-ink));
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sc-asset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.sc-asset-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+.sc-asset-media {
+  aspect-ratio: 4 / 3;
+}
+.sc-asset-prompt {
+  font-family: var(--taste-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
+  background: var(--taste-surface-alt);
+  border: 1px solid var(--taste-line);
+  border-radius: calc(var(--taste-radius) - 3px);
+  padding: 10px 12px;
+  margin: 0;
+}
+.sc-footer {
+  padding-block: 36px;
+  border-top: 1px solid var(--taste-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--taste-ink-soft);
+}
+.sc-token-pre {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 14px;
+  border-radius: var(--taste-radius);
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  color: var(--taste-ink-on-surface-alt, var(--taste-ink));
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.sc-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 120;
+  padding: 10px 14px;
+  border-radius: var(--taste-btn-radius);
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.sc-toast[data-show="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 760px) {
+  .sc-asset-grid { grid-template-columns: 1fr; }
+  .ft-nav-inner { padding-block: 8px; }
+  .sc-hide-sm { display: none; }
+  .sc-prose-split { grid-template-columns: 1fr !important; }
+  .sc-select { max-width: 175px; }
+  .ft-toolbar, .sc-toolbar { gap: 6px; }
+  .ft-card { padding: 18px; }
+}
+</style>
+</head>
+<body class="ft-surface ft-grain">
+
+<header class="ft-nav">
+  <div class="ft-shell ft-nav-inner">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <a class="sc-brand" href="./index.html">
+        <span class="sc-brand-dot" aria-hidden="true"></span>
+        <span>Fango Taste <span class="ft-mono" style="opacity:.65;font-weight:400">v2</span></span>
+      </a>
+      <a class="ft-btn ft-btn-ghost ft-btn-sm sc-hide-sm" href="./index.html">← Atlas</a>
+      <a class="ft-btn ft-btn-ghost ft-btn-sm sc-hide-sm" href="./example/podcast.html">Demo</a>
+    </div>
+
+    <div class="sc-toolbar">
+      <label for="presetPicker" class="sc-hide-sm ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">PRESET</label>
+      <select id="presetPicker" class="sc-select" aria-label="Select visual preset"></select>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-ft-cmdk-trigger title="Open Command Palette">
+        <span>命令</span><kbd class="ft-kbd">⌘K</kbd>
+      </button>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" id="soundToggle" aria-pressed="false" title="Toggle mechanical Web Audio ticks">
+        <span id="soundLabel">静音</span>
+      </button>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-ft-lofi-toggle aria-pressed="false">LO-FI</button>
+    </div>
+  </div>
+</header>
+
+<main class="ft-shell">
+  <!-- Band 1: Asymmetric Editorial Split Hero + Split-Parallax AI Asset -->
+  <section class="ft-hero-split">
+    <div class="sc-hero-copy">
+      <div class="ft-eyebrow">
+        <span class="ft-badge-dot" aria-hidden="true"></span>
+        <span id="heroEyebrow">OPERATE · SWISS DAYLIGHT WORKBENCH</span>
+      </div>
+      <h1 class="ft-display ft-display-zh" id="heroTitle">有骨架、有手感、有原创视觉的界面系统</h1>
+      <p class="ft-lead" id="heroLead">
+        用 1px 细线与明度阶梯取代廉价阴影堆叠；用 14 个零依赖原语、8 个克制微交互与风格化 AI 原创视觉，把通用界面直接拉升到产品级质感。
+      </p>
+      <div class="sc-actions">
+        <button type="button" class="ft-btn ft-btn-primary" data-ft-cmdk-trigger>
+          <span class="ft-slot-label">
+            <span class="ft-slot-track">
+              <span>打开命令面板</span>
+              <span>按 ⌘K 即刻切换 →</span>
+            </span>
+          </span>
+        </button>
+        <button type="button" class="ft-btn ft-btn-ghost" data-ft-drawer-trigger="specDrawer">查看当前施工单</button>
+      </div>
+      <div class="sc-meta-bar">
+        <span class="sc-swatch-inline">
+          <i class="sc-swatch-dot" id="swGround"></i>
+          <i class="sc-swatch-dot" id="swAccent"></i>
+          <span id="metaSlug">studio-light</span>
+        </span>
+        <span id="metaFonts">Inter · Noto Sans SC · JetBrains Mono</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="ft-stage-media" data-ft-parallax="12" style="aspect-ratio:4/3">
+        <span class="ft-stage-media-shadow" aria-hidden="true"></span>
+        <img id="heroAssetImg" src="./assets/showcase/hero-architecture.webp" alt="Original AI-directed architectural ceramic and brushed aluminum sculpture" />
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:12px;">
+        <span class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)" id="heroAssetCaption">AI ORIGINAL · SPLIT FOREGROUND / SHADOW PARALLAX</span>
+        <span class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">MOVE POINTER</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Band 2: Precision KPI Strip + Numeric Odometer Roll -->
+  <section class="sc-section">
+    <div class="sc-section-head" data-ft-reveal>
+      <div>
+        <div class="ft-eyebrow">01 / NUMERIC ODOMETER &amp; TABULAR METRICS</div>
+        <h2 class="sc-section-title">精密指标条与数字滚轮</h2>
+      </div>
+      <div class="ft-segmented" data-ft-segmented id="quarterSwitch" role="tablist" aria-label="Switch metric snapshot">
+        <button type="button" class="ft-segmented-btn" role="tab" aria-selected="true" data-value="v2">v2 基准</button>
+        <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="perf">性能实测</button>
+        <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="scale">组件规模</button>
+      </div>
+    </div>
+
+    <div class="ft-kpi-strip">
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel0">Presets</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal0" data-ft-odometer="13">13</div>
+      </div>
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel1">Core Primitives</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal1" data-ft-odometer="14">14</div>
+      </div>
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel2">Motion Details</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal2" data-ft-odometer="08">08</div>
+      </div>
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel3">Motion Engine</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal3" data-ft-odometer="9.4 KB">9.4 KB</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Band 3: Asymmetric 1px Hairline Bento (7+5, then 5+7) with Pointer Border Spotlight -->
+  <section class="sc-section">
+    <div class="sc-section-head" data-ft-reveal>
+      <div>
+        <div class="ft-eyebrow">02 / 1PX SPOTLIGHT BENTO &amp; INTERACTION PRIMITIVES</div>
+        <h2 class="sc-section-title">自有组件与惊喜微交互实机演练</h2>
+      </div>
+      <p class="sc-muted">移动鼠标经过卡片边界感受 1px 细线聚光灯，零位移、零模糊光晕。</p>
+    </div>
+
+    <div class="ft-bento">
+      <!-- Cell A (7 cols): Segmented filter + Precision Data Rows -->
+      <article class="ft-card ft-spotlight ft-bento-span-7">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">精密指令行与弹簧分段器</h3>
+            <p class="sc-muted">120ms 零抖动细线高亮 + 物理弹簧切换，适用后台与工具面板。</p>
+          </div>
+          <div class="ft-segmented" data-ft-segmented id="rowFilter" role="tablist" aria-label="Filter primitives">
+            <button type="button" class="ft-segmented-btn" role="tab" aria-selected="true" data-value="all">全部</button>
+            <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="motion">微交互</button>
+            <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="layout">版面</button>
+          </div>
+        </div>
+
+        <div id="rowList">
+          <button type="button" class="ft-row" data-cat="motion" aria-current="true">
+            <span><strong style="font-weight:500">1px Pointer Border Spotlight</strong> <span class="sc-muted">· 细线边框聚光</span></span>
+            <span class="ft-badge"><i class="ft-badge-dot"></i>rAF 60fps</span>
+          </button>
+          <button type="button" class="ft-row" data-cat="motion">
+            <span><strong style="font-weight:500">Spring Segmented Control</strong> <span class="sc-muted">· 物理弹簧滑块</span></span>
+            <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">320ms</span>
+          </button>
+          <button type="button" class="ft-row" data-cat="layout">
+            <span><strong style="font-weight:500">Asymmetric Split Hero</strong> <span class="sc-muted">· 1.08fr / 0.92fr 构图</span></span>
+            <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">1140px</span>
+          </button>
+          <button type="button" class="ft-row" data-cat="motion">
+            <span><strong style="font-weight:500">Command Palette &amp; Roving Focus</strong> <span class="sc-muted">· 键盘优先漫游</span></span>
+            <kbd class="ft-kbd">⌘K</kbd>
+          </button>
+          <button type="button" class="ft-row" data-cat="layout">
+            <span><strong style="font-weight:500">CJK Monograph Column</strong> <span class="sc-muted">· 39em 黄金中文行宽</span></span>
+            <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">LH 1.85</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Cell B (5 cols): Optical Tick-Ruler Scrubber -->
+      <article class="ft-card ft-spotlight ft-bento-span-5">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">光学刻度尺切页器</h3>
+            <p class="sc-muted">支持点击与键盘 ← / → 切换，焦点处 1px 展开为 22px 取景框。</p>
+          </div>
+          <span class="ft-mono" id="rulerIndex" style="font-size:12px;color:var(--taste-ink-soft)">01 / 05</span>
+        </div>
+
+        <div class="ft-ruler" data-ft-ruler id="demoRuler" role="group" aria-label="Optical slide scrubber">
+          <button type="button" class="ft-tick" aria-current="true" aria-label="Rule 1" data-value="0"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 2" data-value="1"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 3" data-value="2"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 4" data-value="3"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 5" data-value="4"></button>
+        </div>
+
+        <div class="sc-ruler-stage" id="rulerStage">
+          <div class="ft-eyebrow" id="rulerKicker">ANTI-SLOP · 01</div>
+          <div>
+            <strong id="rulerHeading" style="display:block;font-size:15px;margin-bottom:6px;">先定 5 行 Design Brief，再写第一行代码</strong>
+            <p class="sc-muted" id="rulerDesc">锁定场景象限、70/20/10 准确色值、版面骨架与本页唯一 1–2 个微交互焦点，从源头避免盲目堆料。</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Cell C (5 cols): Peeling Corner, Chamfer & Quiet Empty State -->
+      <article class="ft-card ft-peel ft-bento-span-5">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">折耳贴纸、45° 切角与空状态</h3>
+            <p class="sc-muted">悬停本卡右下角观察 22px → 36px 折耳；不同流派保持严格几何文法。</p>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+          <button type="button" class="ft-btn ft-btn-primary ft-chamfer">45° 切角主操作</button>
+          <button type="button" class="ft-btn ft-btn-ghost">
+            <span class="ft-slot-label">
+              <span class="ft-slot-track">
+                <span>翻牌按钮</span>
+                <span>机械切换 →</span>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div class="ft-empty">
+          <span class="ft-badge"><i class="ft-badge-dot"></i>EMPTY STATE</span>
+          <strong style="font-size:14px;color:var(--taste-ink-on-surface,var(--taste-ink))">暂无未处理任务</strong>
+          <span class="sc-muted">克制空状态只留一句话与一个明确入口，不堆砌廉价插画。</span>
+        </div>
+      </article>
+
+      <!-- Cell D (7 cols): Chinese Longform Reading + Timeline -->
+      <article class="ft-card ft-spotlight ft-bento-span-7">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">中文与中英混排排版样本</h3>
+            <p class="sc-muted">建议切到 <code>editorial-paper</code> 查看宣纸长文效果：行高 1.85、字距 0.012em、数字等宽。</p>
+          </div>
+          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" id="jumpPaperBtn">切换宣纸阅读风</button>
+        </div>
+
+        <div class="sc-prose-split" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,0.75fr);gap:24px;align-items:start;">
+          <div class="ft-prose-zh">
+            <p>
+              好界面的高级感，首先来自<strong>秩序与呼吸感</strong>。英文展示体常用的 <code>-0.04em</code> 紧字距一旦照搬到中文标题，笔画会立刻粘连打架；把中文正文行宽收束在 34–40 字、行高放宽至 1.82，阅读疲劳会明显下降。
+            </p>
+            <blockquote>
+              “删掉 20% 的边框、徽章与装饰图标后，如果页面反而更清晰，那就说明它们本不该存在。”
+            </blockquote>
+          </div>
+
+          <div class="ft-timeline">
+            <div class="ft-timeline-item">
+              <div class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">STEP 01</div>
+              <div style="font-size:13.5px;font-weight:600;margin-top:2px;">5 行定调</div>
+            </div>
+            <div class="ft-timeline-item">
+              <div class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">STEP 02</div>
+              <div style="font-size:13.5px;font-weight:600;margin-top:2px;">骨架与原语</div>
+            </div>
+            <div class="ft-timeline-item">
+              <div class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">STEP 03</div>
+              <div style="font-size:13.5px;font-weight:600;margin-top:2px;">1440 / 390 自检</div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Band 4: AI Original Visual Asset Studio -->
+  <section class="sc-section">
+    <div class="sc-section-head" data-ft-reveal>
+      <div>
+        <div class="ft-eyebrow">03 / AI ORIGINAL ASSET STUDIO · ANTI-PLASTIC RECIPES</div>
+        <h2 class="sc-section-title">AI 原创视觉资产工坊</h2>
+      </div>
+      <p class="sc-muted">以下 4 张视觉资产均按 v2 美术指导配方现场生成并压缩为轻量 WebP（合计 179 KB），零版权依赖。</p>
+    </div>
+
+    <div class="sc-asset-grid" id="assetGrid"></div>
+  </section>
+</main>
+
+<footer class="ft-shell sc-footer">
+  <span>Fango Taste v2 · 零依赖组件原语、微交互引擎与 AI 原创视觉配方</span>
+  <div style="display:flex;gap:14px;">
+    <a href="./index.html">Taste Atlas</a>
+    <a href="./example/podcast.html">Podcast Demo</a>
+  </div>
+</footer>
+
+<!-- Cmd+K Command Palette -->
+<div class="ft-cmdk-backdrop" data-ft-cmdk role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="ft-cmdk">
+    <div class="ft-cmdk-head">
+      <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">&gt;</span>
+      <input class="ft-cmdk-input" type="text" placeholder="搜索预设或快捷指令（如 studio、paper、obsidian、lofi）..." aria-label="Search commands" />
+      <kbd class="ft-kbd">ESC</kbd>
+    </div>
+    <div class="ft-cmdk-list" id="cmdkList"></div>
+    <div class="ft-cmdk-empty" hidden>没有匹配的预设或指令</div>
+  </div>
+</div>
+
+<!-- Spec Drawer -->
+<div class="ft-drawer-backdrop" id="specDrawer" role="dialog" aria-modal="true" aria-label="Active preset design brief">
+  <aside class="ft-drawer">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
+      <div>
+        <div class="ft-eyebrow">ACTIVE DESIGN SPEC</div>
+        <h2 id="drawerTitle" style="margin:6px 0 0;font-size:20px;">Studio Light</h2>
+      </div>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-ft-drawer-close>关闭</button>
+    </div>
+    <p class="sc-muted" id="drawerArch" style="margin-bottom:14px;"></p>
+    <h3 style="font-size:13px;margin:16px 0 8px;">核心施工规则</h3>
+    <ul id="drawerRules" style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:13.5px;line-height:1.55;"></ul>
+    <h3 style="font-size:13px;margin:18px 0 6px;">快速复用片段</h3>
+    <pre class="sc-token-pre" id="drawerSnippet"></pre>
+    <button type="button" class="ft-btn ft-btn-primary" id="copyPromptBtn" style="width:100%">复制 AI 施工指令</button>
+  </aside>
+</div>
+
+<div class="sc-toast" id="scToast" role="status" aria-live="polite"></div>
+
+<script>
+/*!
+ * fango-taste v2 · Zero-Dependency Micro-Interaction Engine (<12 KB)
+ * Works as a plain <script src="motion.js"> (exposes window.FangoMotion) or ES module.
+ * Features: 1px pointer border spotlight, spring segmented control, modal Cmd+K command palette
+ * & slide-over drawer with focus trap + focus restore, numeric odometer roll, optical tick-ruler,
+ * split media parallax, mask-clip reveal, LO-FI toggle, teardown handle, and muted-by-default ticks.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.FangoMotion = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  const prefersReduced = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const isLofi = () =>
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-lofi') === 'true';
+
+  const FOCUSABLE_SEL =
+    'a[href], button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  let soundEnabled = false;
+  let audioCtx = null;
+
+  function playTick(freq = 640, dur = 0.018) {
+    if (!soundEnabled || prefersReduced() || isLofi()) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.45, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(0.032, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  function getFocusable(container) {
+    return [...container.querySelectorAll(FOCUSABLE_SEL)].filter(
+      (el) => !el.hidden && el.offsetParent !== null
+    );
+  }
+
+  function trapFocusKeydown(e, container) {
+    if (e.key !== 'Tab') return;
+    const focusables = getFocusable(container);
+    if (!focusables.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function initSpotlights(scope, signal) {
+    scope.querySelectorAll('.ft-spotlight, [data-ft-spotlight]').forEach((el) => {
+      if (el.dataset.ftSpotlightBound) return;
+      el.dataset.ftSpotlightBound = '1';
+      let raf = 0;
+      el.addEventListener(
+        'pointermove',
+        (e) => {
+          if (prefersReduced() || isLofi()) return;
+          const rect = el.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            el.style.setProperty('--ft-mx', `${x.toFixed(1)}px`);
+            el.style.setProperty('--ft-my', `${y.toFixed(1)}px`);
+            raf = 0;
+          });
+        },
+        { signal }
+      );
+    });
+  }
+
+  function initSegmented(scope, signal) {
+    scope.querySelectorAll('[data-ft-segmented]').forEach((group) => {
+      if (group.dataset.ftSegmentedBound) return;
+      group.dataset.ftSegmentedBound = '1';
+      let thumb = group.querySelector('.ft-segmented-thumb');
+      if (!thumb) {
+        thumb = document.createElement('span');
+        thumb.className = 'ft-segmented-thumb';
+        thumb.setAttribute('aria-hidden', 'true');
+        group.prepend(thumb);
+      }
+      const buttons = [...group.querySelectorAll('.ft-segmented-btn')];
+      const syncThumb = (btn) => {
+        if (!btn || !group.isConnected) return;
+        thumb.style.width = `${btn.offsetWidth}px`;
+        thumb.style.transform = `translateX(${btn.offsetLeft - 3}px)`;
+      };
+      const select = (btn, emit = true) => {
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.tabIndex = active ? 0 : -1;
+        });
+        syncThumb(btn);
+        if (emit) {
+          playTick(720);
+          group.dispatchEvent(
+            new CustomEvent('ft:change', {
+              bubbles: true,
+              detail: { value: btn.dataset.value ?? btn.textContent.trim(), button: btn }
+            })
+          );
+        }
+      };
+      buttons.forEach((btn, idx) => {
+        btn.addEventListener('click', () => select(btn, true), { signal });
+        btn.addEventListener(
+          'keydown',
+          (e) => {
+            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+            e.preventDefault();
+            let targetIdx = idx;
+            if (e.key === 'ArrowRight') targetIdx = (idx + 1) % buttons.length;
+            else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + buttons.length) % buttons.length;
+            else if (e.key === 'Home') targetIdx = 0;
+            else if (e.key === 'End') targetIdx = buttons.length - 1;
+            const next = buttons[targetIdx];
+            next.focus();
+            select(next, true);
+          },
+          { signal }
+        );
+      });
+      const initial = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (initial) {
+        buttons.forEach((b) => (b.tabIndex = b === initial ? 0 : -1));
+        requestAnimationFrame(() => syncThumb(initial));
+        window.addEventListener(
+          'resize',
+          () => {
+            if (!group.isConnected) return;
+            const cur = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+            syncThumb(cur);
+          },
+          { signal }
+        );
+      }
+    });
+  }
+
+  function renderOdometer(el, valueStr) {
+    const text = String(valueStr);
+    el.setAttribute('aria-label', text);
+    el.textContent = '';
+    const reduced = prefersReduced() || isLofi();
+    for (const ch of text) {
+      if (/\d/.test(ch) && !reduced) {
+        const wrap = document.createElement('span');
+        wrap.className = 'ft-odo-digit';
+        wrap.setAttribute('aria-hidden', 'true');
+        const reel = document.createElement('span');
+        reel.className = 'ft-odo-reel';
+        for (let d = 0; d <= 9; d++) {
+          const s = document.createElement('span');
+          s.textContent = String(d);
+          reel.appendChild(s);
+        }
+        reel.style.transform = 'translateY(0%)';
+        wrap.appendChild(reel);
+        el.appendChild(wrap);
+        requestAnimationFrame(() => {
+          reel.style.transform = `translateY(-${Number(ch) * 10}%)`;
+        });
+      } else {
+        const span = document.createElement('span');
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        span.setAttribute('aria-hidden', 'true');
+        el.appendChild(span);
+      }
+    }
+  }
+
+  function initOdometers(scope) {
+    scope.querySelectorAll('[data-ft-odometer]').forEach((el) => {
+      if (el.dataset.ftOdoBound) return;
+      el.dataset.ftOdoBound = '1';
+      renderOdometer(el, el.dataset.ftOdometer || el.textContent.trim());
+    });
+  }
+
+  function initRulers(scope, signal) {
+    scope.querySelectorAll('[data-ft-ruler]').forEach((ruler) => {
+      if (ruler.dataset.ftRulerBound) return;
+      ruler.dataset.ftRulerBound = '1';
+      const ticks = [...ruler.querySelectorAll('.ft-tick')];
+      const activate = (idx) => {
+        const clamped = ((idx % ticks.length) + ticks.length) % ticks.length;
+        ticks.forEach((t, i) => t.setAttribute('aria-current', i === clamped ? 'true' : 'false'));
+        playTick(560 + clamped * 35, 0.015);
+        ruler.dispatchEvent(
+          new CustomEvent('ft:scrub', {
+            bubbles: true,
+            detail: { index: clamped, value: ticks[clamped]?.dataset.value ?? clamped }
+          })
+        );
+      };
+      ticks.forEach((tick, idx) => {
+        tick.addEventListener('click', () => activate(idx), { signal });
+        tick.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              const n = (idx + 1) % ticks.length;
+              ticks[n].focus();
+              activate(n);
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              const p = (idx - 1 + ticks.length) % ticks.length;
+              ticks[p].focus();
+              activate(p);
+            }
+          },
+          { signal }
+        );
+      });
+    });
+  }
+
+  function initParallax(scope, signal) {
+    scope.querySelectorAll('[data-ft-parallax]').forEach((stage) => {
+      if (stage.dataset.ftParallaxBound) return;
+      stage.dataset.ftParallaxBound = '1';
+      const strength = Number(stage.dataset.ftParallax) || 10;
+      stage.addEventListener(
+        'pointermove',
+        (e) => {
+          if (prefersReduced() || isLofi()) return;
+          const r = stage.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width - 0.5;
+          const ny = (e.clientY - r.top) / r.height - 0.5;
+          stage.style.setProperty('--ft-px', `${(-nx * strength).toFixed(1)}px`);
+          stage.style.setProperty('--ft-py', `${(-ny * strength).toFixed(1)}px`);
+          stage.style.setProperty('--ft-px-s', `${(nx * strength * 1.4).toFixed(1)}px`);
+          stage.style.setProperty('--ft-py-s', `${(ny * strength * 1.4).toFixed(1)}px`);
+        },
+        { signal }
+      );
+      stage.addEventListener(
+        'pointerleave',
+        () => {
+          stage.style.setProperty('--ft-px', '0px');
+          stage.style.setProperty('--ft-py', '0px');
+          stage.style.setProperty('--ft-px-s', '0px');
+          stage.style.setProperty('--ft-py-s', '0px');
+        },
+        { signal }
+      );
+    });
+  }
+
+  function initReveals(scope, cleanups) {
+    const els = [...scope.querySelectorAll('[data-ft-reveal]')];
+    if (!els.length) return;
+    if (prefersReduced() || isLofi() || typeof IntersectionObserver === 'undefined') {
+      els.forEach((el) => el.setAttribute('data-ft-reveal', 'visible'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.setAttribute('data-ft-reveal', 'visible');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.01, rootMargin: '80px 0px 80px 0px' }
+    );
+    els.forEach((el) => io.observe(el));
+    cleanups.push(() => io.disconnect());
+  }
+
+  function initCmdk(scope, signal) {
+    const backdrop = scope.querySelector('[data-ft-cmdk]');
+    if (!backdrop || backdrop.dataset.ftCmdkBound) return;
+    backdrop.dataset.ftCmdkBound = '1';
+    const panel = backdrop.querySelector('.ft-cmdk') || backdrop;
+    const input = backdrop.querySelector('.ft-cmdk-input');
+    const items = [...backdrop.querySelectorAll('.ft-cmdk-item')];
+    const emptyEl = backdrop.querySelector('.ft-cmdk-empty');
+    let activeIdx = 0;
+    let lastFocused = null;
+
+    const visibleItems = () => items.filter((it) => !it.hidden);
+    const highlight = (idx) => {
+      const vis = visibleItems();
+      activeIdx = vis.length ? ((idx % vis.length) + vis.length) % vis.length : 0;
+      vis.forEach((it, i) => it.setAttribute('aria-selected', i === activeIdx ? 'true' : 'false'));
+    };
+
+    const filter = (q) => {
+      const term = q.trim().toLowerCase();
+      let shown = 0;
+      items.forEach((it) => {
+        const hay = `${it.textContent} ${it.dataset.keywords || ''}`.toLowerCase();
+        const match = !term || hay.includes(term);
+        it.hidden = !match;
+        if (match) shown++;
+      });
+      if (emptyEl) emptyEl.hidden = shown > 0;
+      highlight(0);
+    };
+
+    const open = () => {
+      if (!backdrop.isConnected) return;
+      lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      backdrop.setAttribute('data-open', 'true');
+      playTick(680);
+      if (input) {
+        input.value = '';
+        filter('');
+        input.focus();
+      } else {
+        const f = getFocusable(panel)[0];
+        if (f) requestAnimationFrame(() => f.focus());
+      }
+      highlight(0);
+    };
+
+    const close = () => {
+      backdrop.setAttribute('data-open', 'false');
+      if (lastFocused && lastFocused.isConnected) {
+        lastFocused.focus();
+      }
+      lastFocused = null;
+    };
+
+    if (input) {
+      input.addEventListener('input', () => filter(input.value), { signal });
+      input.addEventListener(
+        'keydown',
+        (e) => {
+          const vis = visibleItems();
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            highlight(activeIdx + 1);
+            playTick(540, 0.012);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            highlight(activeIdx - 1);
+            playTick(540, 0.012);
+          } else if (e.key === 'Enter' && vis[activeIdx]) {
+            e.preventDefault();
+            vis[activeIdx].click();
+            close();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        },
+        { signal }
+      );
+    }
+
+    backdrop.addEventListener(
+      'keydown',
+      (e) => {
+        if (backdrop.getAttribute('data-open') === 'true') trapFocusKeydown(e, panel);
+      },
+      { signal }
+    );
+
+    items.forEach((it) => {
+      it.addEventListener(
+        'click',
+        () => {
+          playTick(780);
+          close();
+        },
+        { signal }
+      );
+    });
+
+    backdrop.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === backdrop) close();
+      },
+      { signal }
+    );
+
+    scope.querySelectorAll('[data-ft-cmdk-trigger]').forEach((btn) => {
+      btn.addEventListener('click', open, { signal });
+    });
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!backdrop.isConnected) return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          backdrop.getAttribute('data-open') === 'true' ? close() : open();
+        } else if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') {
+          close();
+        }
+      },
+      { signal }
+    );
+  }
+
+  function initDrawers(scope, signal) {
+    scope.querySelectorAll('[data-ft-drawer-trigger]').forEach((btn) => {
+      if (btn.dataset.ftDrawerBound) return;
+      btn.dataset.ftDrawerBound = '1';
+      const targetId = btn.dataset.ftDrawerTrigger;
+      const backdrop = document.getElementById(targetId);
+      if (!backdrop) return;
+      const panel = backdrop.querySelector('.ft-drawer') || backdrop;
+      if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      let lastFocused = null;
+
+      const open = () => {
+        if (!backdrop.isConnected) return;
+        lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : btn;
+        backdrop.setAttribute('data-open', 'true');
+        playTick(620);
+        const firstFocus = panel.querySelector('[data-ft-drawer-close]') || getFocusable(panel)[0] || panel;
+        firstFocus.focus();
+      };
+
+      const close = () => {
+        backdrop.setAttribute('data-open', 'false');
+        if (lastFocused && lastFocused.isConnected) lastFocused.focus();
+        lastFocused = null;
+      };
+
+      btn.addEventListener('click', open, { signal });
+      backdrop.addEventListener(
+        'click',
+        (e) => {
+          if (e.target === backdrop) close();
+        },
+        { signal }
+      );
+      backdrop.addEventListener(
+        'keydown',
+        (e) => {
+          if (backdrop.getAttribute('data-open') === 'true') trapFocusKeydown(e, panel);
+        },
+        { signal }
+      );
+      backdrop.querySelectorAll('[data-ft-drawer-close]').forEach((c) => c.addEventListener('click', close, { signal }));
+      window.addEventListener(
+        'keydown',
+        (e) => {
+          if (!backdrop.isConnected) return;
+          if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') close();
+        },
+        { signal }
+      );
+    });
+  }
+
+  function setLofi(enabled) {
+    document.documentElement.setAttribute('data-lofi', enabled ? 'true' : 'false');
+    document.querySelectorAll('[data-ft-lofi-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    });
+    if (enabled) {
+      document.querySelectorAll('[data-ft-reveal]').forEach((el) => el.setAttribute('data-ft-reveal', 'visible'));
+    }
+  }
+
+  function initLofiToggles(scope, signal) {
+    scope.querySelectorAll('[data-ft-lofi-toggle]').forEach((btn) => {
+      if (btn.dataset.ftLofiBound) return;
+      btn.dataset.ftLofiBound = '1';
+      btn.addEventListener(
+        'click',
+        () => {
+          const next = !isLofi();
+          setLofi(next);
+          playTick(next ? 420 : 680);
+        },
+        { signal }
+      );
+    });
+  }
+
+  function init(scope = document) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const signal = controller ? controller.signal : undefined;
+    const cleanups = [];
+
+    initSpotlights(scope, signal);
+    initSegmented(scope, signal);
+    initOdometers(scope);
+    initRulers(scope, signal);
+    initParallax(scope, signal);
+    initReveals(scope, cleanups);
+    initCmdk(scope, signal);
+    initDrawers(scope, signal);
+    initLofiToggles(scope, signal);
+
+    return function destroy() {
+      if (controller) controller.abort();
+      cleanups.forEach((fn) => fn());
+    };
+  }
+
+  return {
+    init,
+    setLofi,
+    setSound(enabled) {
+      soundEnabled = Boolean(enabled);
+      if (soundEnabled) playTick(760);
+    },
+    isSoundEnabled() {
+      return soundEnabled;
+    },
+    updateOdometer: renderOdometer,
+    playTick
+  };
+});
+
+</script>
+<script>
+(function () {
+  const PRESETS = [{"slug":"fango-default","name":"Fango Default","mode":"Read","archetype":"Warm Editorial Reference","archetypeZh":"温润纸面默认参考","url":"","displayUrl":"fango-taste baseline","fonts":"Instrument Serif + Plus Jakarta Sans + JetBrains Mono","swatch":["#f5f3ee","#0b41c2"],"rules":["Warm paper ground #f5f3ee with obsidian #121210 ink and cobalt #0b41c2 focus accent","Editorial serif display paired with restrained geometric sans body and mono timestamps"]},{"slug":"studio-light","name":"Studio Light","mode":"Operate","archetype":"Swiss Daylight Workbench","archetypeZh":"瑞士极简亮色工具风","url":"","displayUrl":"fango original · operate","fonts":"Inter + Noto Sans SC + JetBrains Mono","swatch":["#fafaf9","#1d4ed8"],"rules":["Anchor \u003e=75% in warm alabaster #fafaf9 and crisp #ffffff cards separated by 1px rgba(20,20,22,0.1) hairlines","Reserve cobalt #1d4ed8 strictly for primary actions, active tabs, and focus rings (\u003c=8% viewport)","Hold utility motion crisp at 140ms ease-out with zero bounce; allow one spring segmented control per view","Enforce tabular-nums on all metrics and 1.75 line-height for Chinese UI prose"]},{"slug":"editorial-paper","name":"Editorial Paper","mode":"Read","archetype":"Sunlit Cotton Rag Monograph","archetypeZh":"日光宣纸中文出版阅读风","url":"","displayUrl":"fango original · read","fonts":"Instrument Serif + Noto Serif SC + Plus Jakarta Sans + Noto Sans SC","swatch":["#f6f2ea","#c2410c"],"rules":["Anchor \u003e=78% in warm rag paper #f6f2ea with elevated #fdfbf7 note panels and soft ink #1c1917","Set Chinese body at 16px/1.85 inside a 34-40 CJK char column (39em max-width) with zero negative tracking","Separate chapters with 1px horizontal rules and tabular-nums indices (01 / 06) instead of boxed cards","Reserve terracotta #c2410c strictly for active TOC markers, pull quotes, and primary reader actions"]},{"slug":"obsidian-metrics","name":"Obsidian Metrics","mode":"Operate","archetype":"Precision Graphite Telemetry Deck","archetypeZh":"黑曜石精密数据仪表盘","url":"","displayUrl":"fango original · telemetry","fonts":"Inter + Noto Sans SC + JetBrains Mono","swatch":["#0b0d10","#10b981"],"rules":["Build depth with 3 matte steps (#0b0d10 -\u003e #12151a -\u003e #181c23) and 1px rgba(255,255,255,0.085) borders","Enforce tabular-nums on every KPI, latency, timestamp, and table column with odometer numeric roll","Use 1px pointer border spotlight on metric tiles without hover lift or blurred neon glows","Ship Cmd/Ctrl+K command palette + arrow-key row navigation and instant 0ms snaps under reduced motion"]},{"slug":"human-md","name":"HUMAN.md","archetype":"Klein Blue Markdown Manifesto","archetypeZh":"克莱因蓝 Markdown 宣言","url":"https://www.human-md.ai/","displayUrl":"human-md.ai","fonts":"Bricolage Grotesque + Instrument Serif + Cutive Mono","swatch":["#0b41c2","#fc4109"],"rules":["Pair saturated Klein blue #0b41c2 (48% area) with warm stone #d1c2af and bone ink #f4efe8, never cool #ffffff","Mix Bricolage Grotesque 800 (-0.045em) with Instrument Serif 400 (-0.01em) inside the same hero title lockup","Use Cutive Mono 12-15px (0.04-0.12em tracking) with literal ## and \u003e markdown tokens as structural metadata","Reserve vermilion #fc4109 for tiny punctuation dots (≤4% area) and bubblegum #ffabc8 strictly for the index pill","Drive scroll and hover shifts with 500ms cubic-bezier(0.16, 1, 0.3, 1); hold film grain stepped at 0.9s steps(6)"]},{"slug":"trevor-noah","name":"Trevor Noah","archetype":"Cutout Editorial Stage","archetypeZh":"剪纸拼贴舞台风","url":"https://www.trevornoah.com/","displayUrl":"trevornoah.com","fonts":"Space Grotesk","swatch":["#1d2440","#ff9bb4"],"rules":["Stage midnight navy #1d2440 above matte charcoal #2b2b2b with warm bone ink #f9fcf4, never cold grey","Set hero wordmark edge-to-edge in bold coral-pink #ff9bb4 at 0.95 line-height, letting foreground cutouts overlap it","Frame editorial copy at 19px/1.40 with italic 23px/1.60 attributions and coral #ff9bb4 emphasis spans","Style primary buttons as high-contrast #f9fcf4 pills (radius 60px) paired with a circular = menu button","Float tactile cutouts and peeling-corner cards with drop-shadow(0 8px 12px rgba(0,0,0,0.35))"]},{"slug":"lax-space","name":"LAX SPACE","archetype":"Architectural Raw Concrete","archetypeZh":"粗犷清水混凝土网格","url":"https://www.laxspace.co/","displayUrl":"laxspace.co","fonts":"Plus Jakarta Sans + Space Mono","swatch":["#cbcbcb","#333333"],"rules":["Set the entire studio on matte concrete #cbcbcb with pure #000000 ink and 50% black secondary copy","Use razor-sharp 0px corners on buttons and panels (only embedded video frames carry 8px radius) with 1px #000 rules","Pair ultra-light display numerals (weight 200, -0.06em tracking) with 10px tracked 0.10em // role tags","Anchor viewport edges with micro-telemetry (Points, FPS, [Tab], [Space]) and a thick 6px DESIGN—CODE bar","Hold UI hover transitions crisp at 200ms ease-in-out and spatial transforms at 500ms ease-in-out"]},{"slug":"itom","name":"ITom","archetype":"Hand-Drawn Paper Diorama","archetypeZh":"手绘纸本微缩场景","url":"https://itomdev.com/","displayUrl":"itomdev.com","fonts":"Cabin Sketch","swatch":["#fafafa","#2563eb"],"rules":["Hold 86%+ of the viewport in monochrome paper #fafafa and graphite ink #0a0a0a so color stickers read as interactive hotspots","Pair Cabin Sketch 700 headings with crisp Inter 400/700 16px body copy so instructions stay effortlessly legible","Use concentric counter-rotating dashed rings (10s clockwise, 4s counter-clockwise) for loading and focus targets","Frame status prompts in jagged torn-paper banners with a crisp 1px graphite outline and toggleable [ON/OFF] audio cue"]},{"slug":"felix-rieseberg","name":"Felix Rieseberg","archetype":"Nocturnal CRT Desk & VHS Tape","archetypeZh":"午夜 CRT 桌面与录像带","url":"https://felixrieseberg.com/","displayUrl":"felixrieseberg.com","fonts":"Archivo + VT323","swatch":["#07080d","#4c6ac9"],"rules":["Set the night room on #07080d with warm cream #efe9dc text and muted lavender-grey #a29fae nav links","Pair bold Archivo 800 uppercase (0.03em tracking) for identity with VT323 19-31px (0.06-0.07em) for CRT OSD controls","Render CRT depth via radial phosphor gradient (#5d7ddb → #3a55b3), 1px/3px scanlines, and inset 12px dark vignette","Always provide an accessible LO-FI toggle pill (radius 999px, #141218@55%, 1px white@14%, backdrop-blur 8px) to bypass 3D overhead","Hold CRT flicker subtle (3.3s steps(1)) and opacity transitions restrained at 200-450ms ease"]},{"slug":"lando-norris","name":"Lando Norris","archetype":"Tactical Acid-Lime Telemetry","archetypeZh":"战术橄榄绿 + 荧光柠黄遥测风","url":"https://landonorris.com/","displayUrl":"landonorris.com","fonts":"Anton","swatch":["#282c20","#d2ff00"],"rules":["Pair tactical olive #282c20 and obsidian #111112 against warm alabaster #f4f4ed, bridged by a single #d2ff00 acid-lime accent","Compress uppercase display statements to 0.83-0.89 line-height and -0.025em tracking for poster-like velocity","Contrast massive 60-110px headlines with 9-12px uppercase telemetry badges (NEXT RACE, SEASON 2025)","Use crisp 7-10px corners on action blocks and 1px #d2ff00 wireframe borders on dark olive panels","Reserve full-bleed #d2ff00 strictly for brief brand accents and primary CTA buttons, never long-form reading backgrounds"]},{"slug":"charles-leclerc","name":"Charles Leclerc","archetype":"Notched Motorsport Editorial","archetypeZh":"斜切角赛车画报风","url":"https://charlesleclerc.com/en/","displayUrl":"charlesleclerc.com/en","fonts":"Big Shoulders Display","swatch":["#000016","#e4032e"],"rules":["Frame hero media inside a light #f1f1f1 bezel with diagonal 45deg notched corner tabs for brand mark and primary CTA","Set poster headlines in ultra-condensed uppercase (0.74-0.84 line-height) over a subtle -6deg slanted telemetry grid","Pair towering condensed display with Manrope 500 body at 15px/1.20 (-0.01em) and 10-12px uppercase 0.04em chapter labels","Separate editorial chapters with a full-width 1px solid #000016 rule and a 6px leading dot before uppercase section names","Apply 5-8px radii on media cards and reserve Scuderia crimson #e4032e for active toggles and high-priority signals"]},{"slug":"rauno","name":"Rauno Freiberg","archetype":"Swiss Kinetic Gallery","archetypeZh":"瑞士现代主义动态画廊","url":"https://rauno.me/","displayUrl":"rauno.me","fonts":"Inter + JetBrains Mono","swatch":["#ededed","#ffff02"],"rules":["Float pure #ffffff exhibition frames on #ededed gallery mat with 14px #6f6f6f top-left captions outside the frame","Stagger 50-85px weight-400 neo-grotesque lines intentionally across a single flat primary shape (#ffff02 or Display-P3 orange)","Use a single 1px #8f8f8f tick-ruler scrubber (active slide widens to a 24px rectangle) instead of dots or bulky nav bars","Anchor geometric compositions with a tiny 12px cobalt #056ff7 + crosshair at optical center","Hold hover feedback restrained to 200ms ease-in-out on opacity/border and 350ms fade-in on frame mount"]},{"slug":"linear","name":"Linear","archetype":"Obsidian Precision Instrument","archetypeZh":"黑曜石精密工程仪表风","url":"https://linear.app/","displayUrl":"linear.app","fonts":"Inter + JetBrains Mono","swatch":["#08090a","#5e6ad2"],"rules":["Layer #08090a ground, #0f1011 panels and 2-5% white hovers bound by 1px rgba(255,255,255,0.08) hairlines","Set headings in Inter 500-510 at 48px/1.00 (-0.022em) and body at 15px/1.60 (-0.011em) using #f7f8f8 → #d0d6e0 → #8a8f98","Hold UI controls crisp: 8px radius on action buttons, 12px on panels, 9999px only on status pills and top CTA","Confine saturated hues (#27a644 green, #f34e52 red, #5e6ad2 indigo) to 7-10% tinted status badges and 6px status dots","Limit hover feedback to 120-160ms ease-out color/border shifts; nothing moves more than 2px"]},{"slug":"daylight","name":"Daylight Computer","archetype":"Warm Daylight Editorial Hardware","archetypeZh":"日光暖纸硬件编辑风","url":"https://daylightcomputer.com/","displayUrl":"daylightcomputer.com","fonts":"Instrument Serif","swatch":["#18190f","#ff9d00"],"rules":["Set dark surfaces in moss #18190f / #272819 with cream #faf5f2 and paper #e8ded8, never cold blue-grey","Set editorial headlines in high-contrast serif at 60-65px/0.97 with tight -0.04em tracking for poetic calm","Pair serif headlines with clean sans 18-21px/1.25 body and 12-14px uppercase availability status badges","Use warm amber #ff9d00 for the single primary ORDER button (#18190f ink) and 1.5-2px highlighted card frames","Inset hero scenes inside a 14px rounded frame with translucent #18190f@80% floating cards and 10% white hairlines"]}];
+  const HERO_ASSET_BY_PRESET = {
+    'studio-light': { src: './assets/showcase/hero-architecture.webp', caption: 'STUDIO LIGHT · ARCHITECTURAL CERAMIC & BRUSHED ALUMINUM (18 KB WEBP)' },
+    'rauno': { src: './assets/showcase/hero-architecture.webp', caption: 'SWISS GALLERY · DIFFUSED NORTH-WINDOW SCULPTURE (18 KB WEBP)' },
+    'lax-space': { src: './assets/showcase/hero-architecture.webp', caption: 'RAW CONCRETE · ARCHITECTURAL MONOLITH STUDY (18 KB WEBP)' },
+    'itom': { src: './assets/showcase/hero-architecture.webp', caption: 'STUDIO PAPER · TACTILE PLASTER FORM (18 KB WEBP)' },
+    'editorial-paper': { src: './assets/showcase/editorial-stilllife.webp', caption: 'EDITORIAL PAPER · COTTON RAG NOTEBOOK & BRASS PEN (73 KB WEBP)' },
+    'daylight': { src: './assets/showcase/editorial-stilllife.webp', caption: 'WARM DAYLIGHT · LATE-AFTERNOON SUNLIT DESK (73 KB WEBP)' },
+    'fango-default': { src: './assets/showcase/editorial-stilllife.webp', caption: 'WARM EDITORIAL · SUNLIT PAPER STILL LIFE (73 KB WEBP)' },
+    'obsidian-metrics': { src: './assets/showcase/obsidian-instrument.webp', caption: 'OBSIDIAN METRICS · MACHINED ANODIZED OPTICAL DIAL (27 KB WEBP)' },
+    'linear': { src: './assets/showcase/obsidian-instrument.webp', caption: 'PRECISION INSTRUMENT · LOW-KEY SAPPHIRE OPTICS (27 KB WEBP)' },
+    'felix-rieseberg': { src: './assets/showcase/obsidian-instrument.webp', caption: 'NOCTURNAL HARDWARE · MACRO RIM-LIT LENS (27 KB WEBP)' },
+    'lando-norris': { src: './assets/showcase/obsidian-instrument.webp', caption: 'TACTICAL TELEMETRY · DARK ANODIZED PRECISION (27 KB WEBP)' },
+    'charles-leclerc': { src: './assets/showcase/obsidian-instrument.webp', caption: 'MOTORSPORT CARBON · PRECISION RIM LIGHT (27 KB WEBP)' },
+    'human-md': { src: './assets/showcase/klein-monolith.webp', caption: 'KLEIN MONOLITH · TRAVERTINE ARCH & ULTRAMARINE SPHERE (61 KB WEBP)' },
+    'trevor-noah': { src: './assets/showcase/klein-monolith.webp', caption: 'EDITORIAL STAGE · SCULPTURAL COLOR PUNCTUATION (61 KB WEBP)' }
+  };
+
+  const AI_ASSETS = [
+    {
+      title: 'Swiss Architectural Plinth · 极简亮色工具',
+      preset: 'studio-light',
+      size: '18 KB WebP',
+      src: './assets/showcase/hero-architecture.webp',
+      prompt: 'Minimalist Swiss architectural ceramic and brushed aluminum geometric sculpture on matte off-white plaster plinth, soft north-window daylight, tiny cobalt anodized pin (#1d4ed8), generous negative space, zero text, no plastic gloss.'
+    },
+    {
+      title: 'Sunlit Cotton Monograph · 出版物中文阅读',
+      preset: 'editorial-paper',
+      size: '73 KB WebP',
+      src: './assets/showcase/editorial-stilllife.webp',
+      prompt: 'Overhead 3/4 editorial still life on warm handmade cotton rag paper (#f6f2ea), blank linen notebook, matte brass pen, raw ceramic cup with golden late-afternoon window shadows, Kinfolk calm negative space, zero text.'
+    },
+    {
+      title: 'Obsidian Optical Dial · 精密暗色数据面板',
+      preset: 'obsidian-metrics',
+      size: '27 KB WebP',
+      src: './assets/showcase/obsidian-instrument.webp',
+      prompt: 'Macro studio photo of matte-black anodized aluminum optical dial and smoked sapphire bezel floating over deep obsidian (#0b0d10), 1mm specular chamfer highlight, single tiny emerald reflection (#10b981), seamless dark edges, zero text.'
+    },
+    {
+      title: 'Travertine Klein Monolith · 建筑创意展示',
+      preset: 'human-md',
+      size: '61 KB WebP',
+      src: './assets/showcase/klein-monolith.webp',
+      prompt: 'Minimalist museum exhibition object: raw warm travertine stone arch balancing matte International Klein Blue (#0b41c2) pigment sphere and tiny vermilion (#fc4109) dowel, crisp gallery daylight shadows, mineral pores, zero text.'
+    }
+  ];
+
+  const RULER_SLIDES = [
+    { kicker: 'ANTI-SLOP · 01', heading: '先定 5 行 Design Brief，再写第一行代码', desc: '锁定场景象限、70/20/10 准确色值、版面骨架与本页唯一 1–2 个微交互焦点，从源头避免盲目堆料。' },
+    { kicker: 'DEPTH GRAMMAR · 02', heading: '只选一种层次表达，告别阴影毛玻璃乱炖', desc: '优先用 1px 细线边框与相邻明度阶梯塑造质感；只在主焦点处释放克制的高光或视差。' },
+    { kicker: 'CJK RHYTHM · 03', heading: '中英文排版彻底解耦，不再直接套用负字距', desc: '中文正文 34–40 字栏宽配 1.82–1.85 行高，数字与代码开启 tabular-nums，长文阅读零压迫感。' },
+    { kicker: 'MOTION BUDGET · 04', heading: '整页只保留 1–2 处惊喜微交互', desc: '聚光灯、弹簧分段器、光学刻度尺与数字滚轮均原生支持键盘操作与 prefers-reduced-motion。' },
+    { kicker: 'AI ASSET STUDIO · 05', heading: '用风格化美术指导生成 100% 原创视觉', desc: '锁定材质、光向与融底背景，压缩至 20–80KB WebP 并放进双层图影分离舞台，彻底去掉空壳感。' }
+  ];
+
+  const KPI_SNAPSHOTS = {
+    v2: [
+      ['Presets', '13'],
+      ['Core Primitives', '14'],
+      ['Motion Details', '08'],
+      ['Motion Engine', '9.4 KB']
+    ],
+    perf: [
+      ['Zero Deps', '0 KB'],
+      ['Asset Pack (4x)', '179 KB'],
+      ['Hover Latency', '120 ms'],
+      ['Reduced Motion', '100%']
+    ],
+    scale: [
+      ['Product Originals', '03'],
+      ['Measured Sites', '10'],
+      ['Layout Archetypes', '06'],
+      ['CJK Guardrails', '04']
+    ]
+  };
+
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = 0;
+  function showToast(msg) {
+    const el = $('scToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.setAttribute('data-show', 'true');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.setAttribute('data-show', 'false'), 2000);
+  }
+
+  let currentPreset = PRESETS.find((p) => p.slug === 'studio-light') || PRESETS[0];
+
+  function applyPreset(slug, silent) {
+    const found = PRESETS.find((p) => p.slug === slug) || PRESETS[0];
+    if (!found) return;
+    currentPreset = found;
+    document.documentElement.setAttribute('data-taste', found.slug);
+    const picker = $('presetPicker');
+    if (picker && picker.value !== found.slug) picker.value = found.slug;
+
+    const eyebrow = $('heroEyebrow');
+    if (eyebrow) eyebrow.textContent = `${(found.mode || 'PRESET').toUpperCase()} · ${(found.archetype || found.name).toUpperCase()}`;
+    if ($('metaSlug')) $('metaSlug').textContent = found.slug;
+    if ($('metaFonts')) $('metaFonts').textContent = found.fonts || 'Open-license Fonts';
+    if ($('swGround') && found.swatch) $('swGround').style.background = found.swatch[0];
+    if ($('swAccent') && found.swatch) $('swAccent').style.background = found.swatch[1];
+
+    const asset = HERO_ASSET_BY_PRESET[found.slug] || HERO_ASSET_BY_PRESET['studio-light'];
+    if ($('heroAssetImg')) $('heroAssetImg').src = asset.src;
+    if ($('heroAssetCaption')) $('heroAssetCaption').textContent = asset.caption;
+
+    // Update spec drawer
+    if ($('drawerTitle')) $('drawerTitle').textContent = `${found.name} (${found.slug})`;
+    if ($('drawerArch')) $('drawerArch').textContent = `${found.archetypeZh || found.archetype} · ${found.fonts}`;
+    if ($('drawerRules')) {
+      $('drawerRules').innerHTML = '';
+      (found.rules || []).forEach((r) => {
+        const li = document.createElement('li');
+        li.textContent = r;
+        $('drawerRules').appendChild(li);
+      });
+    }
+    if ($('drawerSnippet')) {
+      $('drawerSnippet').textContent =
+        `<html lang="zh-CN" data-taste="${found.slug}">\n` +
+        `  <link rel="stylesheet" href="tokens.css" />\n` +
+        `  <link rel="stylesheet" href="surfaces.css" />\n` +
+        `  <link rel="stylesheet" href="components.css" />\n` +
+        `  <script src="motion.js" defer><\/script>\n` +
+        `</html>`;
+    }
+
+    if (!silent) showToast(`已切换风格：${found.name}`);
+  }
+
+  // Populate compact preset select
+  const picker = $('presetPicker');
+  if (picker) {
+    PRESETS.forEach((p) => {
+      const opt = document.createElement('option');
+      opt.value = p.slug;
+      opt.textContent = `${p.name} — ${p.archetypeZh || p.archetype}`;
+      picker.appendChild(opt);
+    });
+    picker.addEventListener('change', () => applyPreset(picker.value));
+  }
+
+  async function copyText(text, okMsg) {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      showToast('当前环境不支持自动复制，请手动复制');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg);
+    } catch {
+      showToast('复制失败，请检查剪贴板权限');
+    }
+  }
+
+  function scrollTopSafe() {
+    const reduced =
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      document.documentElement.getAttribute('data-lofi') === 'true';
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  // Build Cmd+K commands (pure DOM textContent — zero HTML injection surface)
+  const cmdkList = $('cmdkList');
+  if (cmdkList) {
+    PRESETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ft-cmdk-item';
+      btn.dataset.keywords = `${p.slug} ${p.name} ${p.archetype} ${p.archetypeZh || ''}`;
+
+      const left = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.textContent = p.name;
+      const sub = document.createElement('span');
+      sub.style.opacity = '0.68';
+      sub.style.marginLeft = '6px';
+      sub.textContent = p.archetypeZh || p.archetype || '';
+      left.append(strong, sub);
+
+      const right = document.createElement('span');
+      right.className = 'ft-mono';
+      right.style.fontSize = '11px';
+      right.style.opacity = '0.68';
+      right.textContent = p.slug;
+
+      btn.append(left, right);
+      btn.addEventListener('click', () => applyPreset(p.slug));
+      cmdkList.appendChild(btn);
+    });
+
+    const lofiCmd = document.createElement('button');
+    lofiCmd.type = 'button';
+    lofiCmd.className = 'ft-cmdk-item';
+    lofiCmd.dataset.keywords = 'lofi quiet flat reading 纯净模式';
+    const lofiLabel = document.createElement('strong');
+    lofiLabel.textContent = '切换 LO-FI 纯净阅读模式';
+    const lofiKbd = document.createElement('kbd');
+    lofiKbd.className = 'ft-kbd';
+    lofiKbd.textContent = 'LO-FI';
+    lofiCmd.append(lofiLabel, lofiKbd);
+    lofiCmd.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-lofi') !== 'true';
+      window.FangoMotion?.setLofi(next);
+      showToast(next ? '已开启 LO-FI 纯净模式' : '已恢复完整视觉动效');
+    });
+    cmdkList.appendChild(lofiCmd);
+  }
+
+  // Build AI Asset Studio cards (pure DOM textContent)
+  const assetGrid = $('assetGrid');
+  if (assetGrid) {
+    AI_ASSETS.forEach((item) => {
+      const card = document.createElement('article');
+      card.className = 'ft-card ft-spotlight sc-asset-card';
+      card.setAttribute('data-ft-reveal', '');
+
+      const stage = document.createElement('div');
+      stage.className = 'ft-stage-media sc-asset-media';
+      stage.setAttribute('data-ft-parallax', '10');
+      const shadow = document.createElement('span');
+      shadow.className = 'ft-stage-media-shadow';
+      shadow.setAttribute('aria-hidden', 'true');
+      const img = document.createElement('img');
+      img.src = item.src;
+      img.alt = item.title;
+      img.loading = 'lazy';
+      stage.append(shadow, img);
+
+      const header = document.createElement('div');
+      header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
+      const titleEl = document.createElement('strong');
+      titleEl.style.fontSize = '15px';
+      titleEl.textContent = item.title;
+      const badge = document.createElement('span');
+      badge.className = 'ft-badge';
+      const dot = document.createElement('i');
+      dot.className = 'ft-badge-dot';
+      badge.append(dot, document.createTextNode(item.size));
+      header.append(titleEl, badge);
+
+      const promptEl = document.createElement('p');
+      promptEl.className = 'sc-asset-prompt';
+      promptEl.textContent = item.prompt;
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'ft-btn ft-btn-ghost ft-btn-sm';
+      applyBtn.textContent = '套用匹配风格';
+      applyBtn.addEventListener('click', () => {
+        applyPreset(item.preset);
+        scrollTopSafe();
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'ft-btn ft-btn-ghost ft-btn-sm';
+      copyBtn.textContent = '复制生图配方';
+      copyBtn.addEventListener('click', () => copyText(item.prompt, '已复制美术指导 Prompt 配方'));
+
+      actions.append(applyBtn, copyBtn);
+      card.append(stage, header, promptEl, actions);
+      assetGrid.appendChild(card);
+    });
+  }
+
+  // KPI Odometer snapshot switcher
+  $('quarterSwitch')?.addEventListener('ft:change', (e) => {
+    const snap = KPI_SNAPSHOTS[e.detail.value] || KPI_SNAPSHOTS.v2;
+    snap.forEach(([label, val], i) => {
+      const lEl = $('kpiLabel' + i);
+      const vEl = $('kpiVal' + i);
+      if (lEl) lEl.textContent = label;
+      if (vEl && window.FangoMotion) window.FangoMotion.updateOdometer(vEl, val);
+    });
+  });
+
+  // Row filter & active selection
+  $('rowFilter')?.addEventListener('ft:change', (e) => {
+    const cat = e.detail.value;
+    document.querySelectorAll('#rowList .ft-row').forEach((row) => {
+      row.hidden = cat !== 'all' && row.dataset.cat !== cat;
+    });
+  });
+  document.querySelectorAll('#rowList .ft-row').forEach((row) => {
+    row.addEventListener('click', () => {
+      document.querySelectorAll('#rowList .ft-row').forEach((r) => r.setAttribute('aria-current', 'false'));
+      row.setAttribute('aria-current', 'true');
+      window.FangoMotion?.playTick(660, 0.015);
+    });
+  });
+
+  // Optical tick ruler binding
+  $('demoRuler')?.addEventListener('ft:scrub', (e) => {
+    const idx = Number(e.detail.index) || 0;
+    const slide = RULER_SLIDES[idx] || RULER_SLIDES[0];
+    if ($('rulerIndex')) $('rulerIndex').textContent = `${String(idx + 1).padStart(2, '0')} / 0${RULER_SLIDES.length}`;
+    if ($('rulerKicker')) $('rulerKicker').textContent = slide.kicker;
+    if ($('rulerHeading')) $('rulerHeading').textContent = slide.heading;
+    if ($('rulerDesc')) $('rulerDesc').textContent = slide.desc;
+  });
+
+  // Quick paper jump
+  $('jumpPaperBtn')?.addEventListener('click', () => applyPreset('editorial-paper'));
+
+  // Sound toggle (muted by default)
+  $('soundToggle')?.addEventListener('click', () => {
+    const next = !window.FangoMotion?.isSoundEnabled();
+    window.FangoMotion?.setSound(next);
+    $('soundToggle').setAttribute('aria-pressed', next ? 'true' : 'false');
+    if ($('soundLabel')) $('soundLabel').textContent = next ? '音效开' : '静音';
+    showToast(next ? '已开启轻触机械音效' : '已关闭音效');
+  });
+
+  // Copy AI brief button in drawer
+  $('copyPromptBtn')?.addEventListener('click', () => {
+    const txt = `Use $fango-taste with preset "${currentPreset.slug}" (${currentPreset.archetype}).\nRules:\n- ${(currentPreset.rules || []).join('\n- ')}`;
+    copyText(txt, '已复制当前风格施工指令');
+  });
+
+  // URL param support (?taste=<slug>)
+  const urlTaste = new URLSearchParams(window.location.search).get('taste');
+  applyPreset(urlTaste || 'studio-light', true);
+
+  window.FangoMotion?.init();
+})();
+</script>
+</body>
+</html>

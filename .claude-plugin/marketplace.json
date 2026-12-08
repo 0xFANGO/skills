@@ -29,7 +29,7 @@
     },
     {
       "name": "fango-taste",
-      "description": "Curated frontend aesthetic system with 10 measured & REA-dissected website presets, reusable CSS tokens, motion/layer craft recipes, and an online Taste Atlas.",
+      "description": "Decision-first frontend aesthetic system with anti-slop guardrails, layout skeletons, Chinese typography, 13 presets, a 14-primitive component & 8-motion kit, AI original visual asset studio, and online Taste Atlas & Showcase.",
       "version": "0.1.0",
       "source": "./",
       "skills": [

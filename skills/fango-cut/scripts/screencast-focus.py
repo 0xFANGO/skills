@@ -627,8 +627,11 @@ def main() -> None:
                 cmd += ["-i", str(vid_path), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "copy"]
             else:
                 cmd += ["-map", "0:v:0"]
+            gop = max(1, int(round(fps)))
             cmd += [
-                "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-pix_fmt", "yuv420p",
+                "-c:v", "libx264", "-preset", "fast", "-profile:v", "high",
+                "-b:v", "10000k", "-maxrate", "16000k", "-bufsize", "20000k",
+                "-g", str(gop), "-keyint_min", str(gop), "-pix_fmt", "yuv420p",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                 "-movflags", "+faststart",
                 str(render_target),

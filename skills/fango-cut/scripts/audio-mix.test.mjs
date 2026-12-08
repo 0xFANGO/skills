@@ -176,22 +176,45 @@ function createTempAudioLibrary(rootDir) {
   return libDir;
 }
 
-test('theme acoustic defaults set -14 LUFS portrait / -16 LUFS landscape and map zero SFX onto A-roll speaker jump cuts', () => {
+test('theme acoustic defaults set -14 LUFS portrait / -16 LUFS landscape, keep auto SFX off by default, and map zero SFX onto A-roll speaker jump cuts when opted in', () => {
   const fip = loadTheme('framed-ip').theme;
 
   const pCfg = resolveAudioConfig({ theme: 'framed-ip' }, fip, 'portrait').config;
   assert.equal(pCfg.targetLufs, -14);
-  assert.equal(pCfg.sfxPack, 'framed-editorial');
-  assert.equal(pCfg.sfxDensity, 'normal');
+  assert.equal(pCfg.sfxPack, 'off');
+  assert.equal(pCfg.sfxDensity, 'off');
 
   const lCfg = resolveAudioConfig({ theme: 'framed-ip', orientation: 'landscape' }, fip, 'landscape').config;
   assert.equal(lCfg.targetLufs, -16);
-  assert.equal(lCfg.sfxPack, 'landscape-screencast');
+  assert.equal(lCfg.sfxPack, 'off');
+  assert.equal(lCfg.sfxDensity, 'off');
 
-  // Verify pure A-roll speaker jump cuts get ZERO SFX, while visual components get precise cues
+  // Default voice-first episode emits ZERO automatic template SFX
+  const defaultEp = {
+    theme: 'framed-ip',
+    scenes: [
+      { id: 'S01', from: 0, to: 5, mode: 'speaker' },
+      { id: 'S02', from: 5, to: 12, mode: 'speaker', template: 'cornerNote', badge: '原则 1', notes: ['先备份'] },
+      { id: 'S03', from: 12, to: 20, mode: 'speaker', template: 'frostedBeat', num: '01.', title: '核心分水岭' },
+    ],
+  };
+  const defPlan = planSceneSfxEvents(defaultEp, pCfg, { duration: 20 });
+  assert.deepEqual(defPlan.errors, []);
+  assert.equal(defPlan.events.length, 0);
+
+  // Explicit opt-in via audio.sfx: true resolves theme pack & density automatically
+  const pOptIn = resolveAudioConfig({ theme: 'framed-ip', audio: { sfx: true } }, fip, 'portrait').config;
+  assert.equal(pOptIn.sfxPack, 'framed-editorial');
+  assert.equal(pOptIn.sfxDensity, 'normal');
+  const lOptIn = resolveAudioConfig({ theme: 'framed-ip', orientation: 'landscape', audio: { sfx: true } }, fip, 'landscape').config;
+  assert.equal(lOptIn.sfxPack, 'landscape-screencast');
+  assert.equal(lOptIn.sfxDensity, 'minimal');
+
+  // Verify pure A-roll speaker jump cuts get ZERO SFX, while visual components get precise cues when opted in
   const ep = {
     theme: 'framed-ip',
     audio: {
+      sfxPack: 'framed-editorial',
       muteRanges: [[24.8, 25.4], { from: 40.0, to: 41.0, reason: '反转留白', snap: true }],
     },
     scenes: [
@@ -432,6 +455,7 @@ test('framed-ip framed-editorial pack enforces moodPresets, cold dry hook, autoM
       audio: {
         libraryDir: libDir,
         mood: 'story',
+        sfxPack: 'framed-editorial',
       },
       scenes: [
         { id: 'S01', from: 0, to: 5, mode: 'speaker' },
@@ -473,12 +497,15 @@ test('framed-ip framed-editorial pack enforces moodPresets, cold dry hook, autoM
 });
 
 
-test('catalog sha256 tampering is rejected and landscape framed-ip falls back to -16 LUFS landscape-screencast', () => {
+test('catalog sha256 tampering is rejected and landscape framed-ip defaults to -16 LUFS clean audio with opt-in landscape-screencast', () => {
   const fip = loadTheme('framed-ip').theme;
   const ls = resolveAudioConfig({}, fip, 'landscape');
   assert.equal(ls.config.targetLufs, -16);
-  assert.equal(ls.config.sfxPack, 'landscape-screencast');
-  assert.equal(ls.config.sfxDensity, 'minimal');
+  assert.equal(ls.config.sfxPack, 'off');
+  assert.equal(ls.config.sfxDensity, 'off');
+  const lsOpt = resolveAudioConfig({ audio: { sfx: true } }, fip, 'landscape');
+  assert.equal(lsOpt.config.sfxPack, 'landscape-screencast');
+  assert.equal(lsOpt.config.sfxDensity, 'minimal');
 
   const dir = mkdtempSync(join(tmpdir(), 'audio-sha-'));
   try {
@@ -593,8 +620,8 @@ test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and fra
   const fip = loadTheme('framed-ip').theme;
   const lsCfg = resolveAudioConfig({ theme: 'framed-ip', orientation: 'landscape' }, fip, 'landscape').config;
   assert.equal(lsCfg.bgm, 'focus-tech/lofi-rhodes-boombap-86bpm');
-  assert.equal(lsCfg.sfxPack, 'landscape-screencast');
-  assert.equal(lsCfg.sfxDensity, 'minimal');
+  assert.equal(lsCfg.sfxPack, 'off');
+  assert.equal(lsCfg.sfxDensity, 'off');
   assert.equal(lsCfg.targetLufs, -16);
   assert.equal(lsCfg.bgmUnderVoiceDb, -16.5);
 
@@ -619,7 +646,7 @@ test('LUFS-compensated SFX leveling, cornerNote/frostedBeat paired cues, and fra
 
     const epPortrait = {
       theme: 'framed-ip',
-      audio: { libraryDir: libDir, bgmEnterAt: 1.9 },
+      audio: { libraryDir: libDir, bgmEnterAt: 1.9, sfxPack: 'framed-editorial' },
       scenes: [
         { id: 'S01', from: 0, to: 2.5, mode: 'speaker' },
         { id: 'S02', from: 2.5, to: 8.6, mode: 'speaker', template: 'cornerNote', badge: '关键判断', notes: ['小项目', '单 AI 更快'] },
@@ -732,7 +759,7 @@ test('broadcast-chime SFX pack schedules ding-metric on 1-2-3 enumerations and U
 
 
 test('a removed sound stays out of the mix without promoting a different automatic cue', () => {
-  const episode = { scenes: [0, 3, 6, 9].map((from, i) => ({
+  const episode = { audio: { sfxPack: 'framed-editorial' }, scenes: [0, 3, 6, 9].map((from, i) => ({
     id: 'S' + i, from, to: from + 3, mode: 'speaker', template: 'cornerNote',
   })) };
   const { config } = resolveAudioConfig(episode, { id: 'framed-ip' });
@@ -827,7 +854,7 @@ test('removing and replacing one use of a sound preserves the other use and spee
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source]);
   const episode = {
     video: 'voice.mp4', videoPrecomposed: true, duration: 4, fps: 20, theme: 'framed-ip',
-    audio: { libraryDir, bgm: 'upbeat-groove/rhodes-workbench-96bpm', bgmEnterAt: 0, bgmFadeInSec: 0, bgmFadeOutSec: 0 },
+    audio: { libraryDir, bgm: 'upbeat-groove/rhodes-workbench-96bpm', bgmEnterAt: 0, bgmFadeInSec: 0, bgmFadeOutSec: 0, sfxPack: 'framed-editorial' },
     scenes: [
       { id: 'intro', from: 0, to: 1, mode: 'speaker' },
       { id: 'note', from: 1, to: 4, mode: 'speaker', template: 'cornerNote',

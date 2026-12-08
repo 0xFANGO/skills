@@ -87,7 +87,8 @@ test('scaffoldTalkingHeadEpisode creates valid framed-ip episode passing checkEp
     assert.equal(ep.backgroundBokeh, true);
     assert.equal(ep.backgroundStyle, 'studio-warm');
     assert.equal(ep.audio.mood, 'story');
-    assert.equal(ep.audio.sfxPack, 'framed-editorial');
+    assert.equal(ep.audio.sfxPack, 'off');
+    assert.equal(ep.audio.sfxDensity, 'off');
     assert.equal(ep.scenes.some(s => s.template === 'frostedBeat' && s.bgmPause === true), true);
 
     const chk = await checkEpisode(res.epPath);

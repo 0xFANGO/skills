@@ -1,5 +1,5 @@
 {
-  "$comment": "Standardized vertical talking-head episode template (framed-ip + studio-warm bokeh + framed-editorial restrained audio). Scaffold with: node scripts/init-talking-head.mjs <talk.mp4> --out-dir <episode-dir>",
+  "$comment": "Standardized vertical talking-head episode template (framed-ip + studio-warm bokeh + voice-first clean audio; opt in to sfxPack if needed). Scaffold with: node scripts/init-talking-head.mjs <talk.mp4> --out-dir <episode-dir>",
   "title": "在这里写 14~18 字以内的主标题",
   "theme": "framed-ip",
   "orientation": "portrait",
@@ -21,8 +21,8 @@
     "bgmUnderVoiceDb": -15.5,
     "duckingDb": 4.0,
     "autoMuteOnBeats": true,
-    "sfxPack": "framed-editorial",
-    "sfxDensity": "normal",
+    "sfxPack": "off",
+    "sfxDensity": "off",
     "sfxMasterGainDb": -1.5,
     "targetLufs": -14,
     "truePeakDb": -1.5

@@ -342,6 +342,10 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
     }
   }
 
+  if (episode.videoEncode !== undefined) {
+    errors.push(...validateVideoEncodeConfig(episode.videoEncode));
+  }
+
   const scenes = Array.isArray(episode.scenes) ? episode.scenes : [];
   if (!scenes.length) errors.push('episode.scenes must be a non-empty array');
   else errors.push(...openingErrors(episode, epDir));
@@ -1241,6 +1245,94 @@ export function resolvePortraitFaceBox(videoPath, dur, cacheDir, { enabled = tru
   } catch {
     return null;
   }
+}
+
+const VALID_VIDEO_ENCODE_MODES = new Set(['abr', 'crf']);
+const VALID_X264_PRESETS = new Set([
+  'ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow',
+]);
+
+function validateVideoEncodeConfig(cfg) {
+  const errors = [];
+  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+    return ['videoEncode must be an object'];
+  }
+  if (cfg.mode !== undefined) {
+    const m = typeof cfg.mode === 'string' ? cfg.mode.trim().toLowerCase() : '';
+    if (!VALID_VIDEO_ENCODE_MODES.has(m)) {
+      errors.push(`videoEncode.mode "${cfg.mode}" invalid (expected abr|crf)`);
+    }
+  }
+  if (cfg.preset !== undefined) {
+    const p = typeof cfg.preset === 'string' ? cfg.preset.trim() : '';
+    if (!VALID_X264_PRESETS.has(p)) {
+      errors.push(`videoEncode.preset "${cfg.preset}" invalid`);
+    }
+  }
+  if (cfg.crf !== undefined && (!Number.isFinite(Number(cfg.crf)) || Number(cfg.crf) < 0 || Number(cfg.crf) > 51)) {
+    errors.push(`videoEncode.crf must be in [0, 51] (got ${cfg.crf})`);
+  }
+  for (const field of ['bitrateKbps', 'maxrateKbps', 'bufsizeKbps']) {
+    if (cfg[field] !== undefined && (!Number.isFinite(Number(cfg[field])) || Number(cfg[field]) < 500)) {
+      errors.push(`videoEncode.${field} must be >= 500 (got ${cfg[field]})`);
+    }
+  }
+  if (cfg.gop !== undefined && (!Number.isFinite(Number(cfg.gop)) || Number(cfg.gop) < 1)) {
+    errors.push(`videoEncode.gop must be >= 1 (got ${cfg.gop})`);
+  }
+  return errors;
+}
+
+export function resolveVideoEncodeArgs(episode = {}, { width = 1920, height = 1080, fps = 30 } = {}) {
+  const cfg = episode?.videoEncode && typeof episode.videoEncode === 'object' ? episode.videoEncode : {};
+  const mode = typeof cfg.mode === 'string' ? cfg.mode.trim().toLowerCase() : 'abr';
+  const preset = typeof cfg.preset === 'string' && VALID_X264_PRESETS.has(cfg.preset.trim())
+    ? cfg.preset.trim()
+    : 'medium';
+  const safeFps = Number.isFinite(Number(fps)) && Number(fps) > 0 ? Math.round(Number(fps)) : 30;
+  const gop = Number.isFinite(Number(cfg.gop)) && Number(cfg.gop) >= 1
+    ? Math.round(Number(cfg.gop))
+    : safeFps;
+
+  if (mode === 'crf') {
+    const crf = Number.isFinite(Number(cfg.crf)) ? Math.max(0, Math.min(51, Number(cfg.crf))) : 18;
+    return [
+      '-c:v', 'libx264',
+      '-crf', String(crf),
+      '-preset', preset,
+      '-profile:v', 'high',
+      '-g', String(gop),
+      '-keyint_min', String(gop),
+      '-pix_fmt', 'yuv420p',
+    ];
+  }
+
+  // Default VBV ABR scaled proportionally by pixel area (1080p -> 10000k target / 16000k maxrate / 20000k bufsize)
+  // with a 1s GOP so static-heavy screencasts avoid <2 Mbps bitrate collapse without CBR filler bloat.
+  const pixels = Math.max(1, (Number(width) || 1920) * (Number(height) || 1080));
+  const areaRatio = pixels / (1920 * 1080);
+  const autoBitrate = Math.round(Math.max(1500, Math.min(24000, 10000 * areaRatio)) / 100) * 100;
+  const bitrateKbps = Number.isFinite(Number(cfg.bitrateKbps)) && Number(cfg.bitrateKbps) >= 500
+    ? Math.round(Number(cfg.bitrateKbps))
+    : autoBitrate;
+  const maxrateKbps = Number.isFinite(Number(cfg.maxrateKbps)) && Number(cfg.maxrateKbps) >= bitrateKbps
+    ? Math.round(Number(cfg.maxrateKbps))
+    : Math.round(bitrateKbps * 1.6);
+  const bufsizeKbps = Number.isFinite(Number(cfg.bufsizeKbps)) && Number(cfg.bufsizeKbps) >= maxrateKbps
+    ? Math.round(Number(cfg.bufsizeKbps))
+    : Math.round(bitrateKbps * 2.0);
+
+  return [
+    '-c:v', 'libx264',
+    '-b:v', `${bitrateKbps}k`,
+    '-maxrate', `${maxrateKbps}k`,
+    '-bufsize', `${bufsizeKbps}k`,
+    '-preset', preset,
+    '-profile:v', 'high',
+    '-g', String(gop),
+    '-keyint_min', String(gop),
+    '-pix_fmt', 'yuv420p',
+  ];
 }
 
 export function resolveBeautyMode(episode, themePack = null) {
@@ -2641,7 +2733,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
       }
       if (cuts) {
         if (probeVideo(remuxSrcPath).duration < DUR - 1 / FPS) throw new Error('剪段后重混需要指定完整时长的 --remux-from 底片');
-        muxArgs.splice(muxArgs.indexOf('-c:v'), 2, '-vf', cutVideoFilter(cuts, FPS), '-c:v', 'libx264', '-crf', '18');
+        muxArgs.splice(muxArgs.indexOf('-c:v'), 2, '-vf', cutVideoFilter(cuts, FPS), ...resolveVideoEncodeArgs(ep, { width: W, height: H, fps: FPS }));
         if (audioMixResult?.masterWav || dryVidInfo.audio) applyAudioCuts(muxArgs, cuts);
       }
       muxArgs.push('-movflags', '+faststart', '-t', String(outputDuration), muxTarget);
@@ -3057,7 +3149,7 @@ export async function renderEpisode(episodePath, outPath, { alphaOut = null, ski
       ...ffInputs,
       '-filter_complex', filterParts.join(';'),
       '-map', '[vfinal]',
-      '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-profile:v', 'high',
+      ...resolveVideoEncodeArgs(ep, { width: W, height: H, fps: FPS }),
       ...audioArgs,
       '-movflags', '+faststart',
       '-t', String(outputDuration),

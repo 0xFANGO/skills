@@ -168,14 +168,42 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
     ? (isAbsolute(merged.libraryDir) ? merged.libraryDir : resolve(epDir, merged.libraryDir))
     : DEFAULT_AUDIO_LIBRARY_DIR;
 
-  const sfxDisabled = merged.sfx === false;
-  const sfxDensity = sfxDisabled ? 'off' : (merged.sfxDensity ?? (themeJson?.id === 'warm-grid' ? 'minimal' : 'normal'));
+  const epObj = epAudio && typeof epAudio === 'object' ? epAudio : null;
+  const explicitSfxOff = Boolean(
+    merged.sfx === false ||
+    (epObj && (epObj.sfx === false || epObj.sfxPack === false || epObj.sfxPack === 'off' || epObj.sfxDensity === 'off'))
+  );
+  const defaultPack = defaultPackForTheme(themeJson, orientation);
+  const epWantsSfxPack = Boolean(epObj && typeof epObj.sfxPack === 'string' && epObj.sfxPack !== 'off');
+  const epWantsSfxDensity = Boolean(epObj && typeof epObj.sfxDensity === 'string' && epObj.sfxDensity !== 'off');
+  const epWantsSfx = Boolean(epObj && (epObj.sfx === true || epWantsSfxPack || epWantsSfxDensity));
+
+  let sfxPack;
+  let sfxDensity;
+  if (explicitSfxOff) {
+    sfxPack = 'off';
+    sfxDensity = 'off';
+  } else if (epWantsSfx) {
+    const rawPack = epObj.sfxPack !== undefined
+      ? epObj.sfxPack
+      : (merged.sfxPack && merged.sfxPack !== 'off' ? merged.sfxPack : defaultPack);
+    sfxPack = rawPack === false ? 'off' : rawPack;
+    const fallbackDensity = (sfxPack === 'landscape-screencast' || themeJson?.id === 'warm-grid') ? 'minimal' : 'normal';
+    sfxDensity = epObj.sfxDensity !== undefined
+      ? epObj.sfxDensity
+      : (merged.sfxDensity && merged.sfxDensity !== 'off' ? merged.sfxDensity : fallbackDensity);
+  } else {
+    // Voice-first clean default: automatic SFX stays off unless episode or theme explicitly enables a pack.
+    const themePack = merged.sfxPack === false ? 'off' : (merged.sfxPack ?? 'off');
+    const fallbackDensity = (themePack === 'landscape-screencast' || themeJson?.id === 'warm-grid') ? 'minimal' : 'normal';
+    const themeDensity = merged.sfxDensity ?? (themePack === 'off' ? 'off' : fallbackDensity);
+    sfxPack = themeDensity === 'off' ? 'off' : themePack;
+    sfxDensity = sfxPack === 'off' ? 'off' : themeDensity;
+  }
+
   if (!VALID_SFX_DENSITIES.has(sfxDensity)) {
     errors.push(`audio.sfxDensity "${sfxDensity}" invalid (expected normal|minimal|off)`);
   }
-
-  const defaultPack = defaultPackForTheme(themeJson, orientation);
-  const sfxPack = (sfxDisabled || merged.sfxPack === false) ? 'off' : (merged.sfxPack ?? defaultPack);
   if (!VALID_SFX_PACKS.has(sfxPack)) {
     errors.push(`audio.sfxPack "${sfxPack}" invalid (expected zine-foley|warm-minimal|framed-editorial|broadcast-chime|landscape-screencast|tactile-explainer|variety-emotion|studio-tactile|off)`);
   }
@@ -269,6 +297,7 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
       duckingDb,
       autoMuteOnBeats,
       muteRanges,
+      explicitSfxOff,
       sfxPack: sfxDensity === 'off' ? 'off' : sfxPack,
       sfxDensity,
       sfxMasterGainDb: Number.isFinite(Number(merged.sfxMasterGainDb)) ? Number(merged.sfxMasterGainDb) : 0,
@@ -298,9 +327,10 @@ function asTimes(val) {
 function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
   const errors = [];
   const scenes = Array.isArray(episode?.scenes) ? episode.scenes : [];
-  if (!audioCfg?.enabled || audioCfg.sfxDensity === 'off' || audioCfg.sfxPack === 'off') {
+  if (!audioCfg?.enabled || audioCfg.explicitSfxOff) {
     return { events: [], errors };
   }
+  const autoSfxEnabled = audioCfg.sfxDensity !== 'off' && audioCfg.sfxPack !== 'off';
 
   const maxT = duration ?? Math.max(0, ...scenes.map(s => Number(s?.to || 0)));
   const rawEvents = [];
@@ -368,6 +398,8 @@ function selectSceneSfxEvents(episode, audioCfg, { duration = null } = {}) {
       }
       if (sc.sfxReplace === true) continue;
     }
+
+    if (!autoSfxEnabled) continue;
 
     // Opening keyPoints card (floatVisual overlaid on S01)
     if (i === 0 && sc.opening?.card && typeof sc.opening.card.from === 'number') {
@@ -1923,7 +1955,7 @@ export function planScreencastSfxEvents(shotsCfg, { duration = null } = {}) {
     return { events: [], errors };
   }
   const audioObj = rawAudio && typeof rawAudio === 'object' ? rawAudio : {};
-  const sfxOff = audioObj.sfxDensity === 'off' || audioObj.sfxPack === false || audioObj.sfxPack === 'off';
+  const sfxOff = audioObj.sfx === false || audioObj.sfxDensity === 'off' || audioObj.sfxPack === false || audioObj.sfxPack === 'off';
   if (sfxOff) {
     return { events: [], errors };
   }

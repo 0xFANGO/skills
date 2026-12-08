@@ -10,10 +10,11 @@ Curated frontend taste & prompt system built on live measurements of 10 distinct
 ## Reuse Scopes (Match User Intent)
 
 1. **Full Style (`模板站点`)** — adopt one site's full visual system (`templates/presets/<slug>.css`, open fonts, palette shares, corner grammar). Never blend two opposing site palettes.
-2. **Type & Color Only (`字体配色`)** — preserve the user's existing layout and apply only the measured typography + color pairing with WCAG AA contrast.
-3. **Single Detail / Canvas Specimen (`交互细节`)** — preserve the user's existing page style and recreate only one specific interaction, visual layer, or 1:1 canvas specimen using original geometry and copy.
-4. **Universal Baseline (`通用规则`)** — apply the aesthetic and web craft standards below even without selecting a reference site.
-5. **Absorb a New Site** (`$fango-taste absorb <url>`) — measure any public HTTPS site into a standalone CSS preset, 1:1 canvas, and Taste Atlas entry.
+2. **Typography Only (`字体`)** — preserve the user's existing layout and colors, and apply only the measured display/body/mono font hierarchy and scale rhythm.
+3. **Colors Only (`配色`)** — preserve the user's existing layout and typography, and apply only the measured ground/surface/accent color ratios with WCAG AA contrast.
+4. **Single Detail / Canvas Specimen (`交互细节`)** — preserve the user's existing page style and recreate only one specific interaction, visual layer, or 1:1 canvas specimen using original geometry and copy.
+5. **Universal Baseline (`通用规则`)** — apply the aesthetic and web craft standards below even without selecting a reference site.
+6. **Absorb a New Site** (`$fango-taste absorb <url>`) — measure any public HTTPS site into a standalone CSS preset, 1:1 canvas, and Taste Atlas entry.
 
 ---
 

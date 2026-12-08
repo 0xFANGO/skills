@@ -544,9 +544,9 @@
     }
 
     /* ============================================================================
-     * VIEW 2: TYPE & COLOR (字体配色)
+     * VIEW 2: TYPOGRAPHY (字体)
      * ============================================================================ */
-    .type-card {
+    .typo-card {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
@@ -554,63 +554,234 @@
       display: flex;
       flex-direction: column;
       box-shadow: var(--shadow-card);
+      transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+    }
+    .typo-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card-hover);
+      border-color: var(--line-strong);
     }
 
-    .type-preview {
-      padding: 22px 22px 18px;
+    .typo-sheet {
+      padding: 20px 22px 18px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--line);
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      min-height: 152px;
+      gap: 12px;
+      min-height: 206px;
       justify-content: space-between;
-      border-bottom: 1px solid var(--line);
     }
 
-    .type-preview-top {
+    .typo-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       font-family: var(--font-mono);
       font-size: 11px;
-      opacity: 0.78;
+      color: var(--ink-muted);
+    }
+    .typo-site-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: var(--ink);
     }
 
-    .type-specimen-head {
-      font-size: clamp(24px, 2.4vw, 31px);
-      line-height: 1.08;
-      letter-spacing: -0.025em;
+    .typo-hero-row {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .typo-glyph {
+      font-size: 46px;
+      line-height: 0.92;
       font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+      flex-shrink: 0;
+      user-select: none;
     }
 
-    .type-specimen-body {
-      font-size: 13.5px;
-      line-height: 1.45;
-      opacity: 0.86;
-    }
-
-    .type-meta {
-      padding: 14px 20px;
+    .typo-headline-wrap {
+      min-width: 0;
+      flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 4px;
+    }
+
+    .typo-headline {
+      font-size: clamp(22px, 2.2vw, 28px);
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .typo-body-sample {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+
+    .typo-mono-sample {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+      padding-top: 8px;
+      border-top: 1px dashed var(--line-strong);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .typo-meta {
+      padding: 14px 20px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       flex: 1;
     }
 
-    .font-tags {
+    .font-role-list {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
     }
 
-    .font-tag {
+    .font-role-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .font-role-k {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .font-role-v {
+      font-weight: 600;
+    }
+
+    /* ============================================================================
+     * VIEW 3: COLORS (配色)
+     * ============================================================================ */
+    .color-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-card);
+      transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+    }
+    .color-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card-hover);
+      border-color: var(--line-strong);
+    }
+
+    .color-stage {
+      padding: 18px 20px 16px;
+      min-height: 164px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .color-stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .color-stage-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .color-stage-tag {
       font-family: var(--font-mono);
       font-size: 11px;
       padding: 3px 8px;
-      border-radius: 6px;
-      background: var(--surface-alt);
-      color: var(--ink-soft);
-      border: 1px solid var(--line);
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .color-surface-card {
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid rgba(127, 127, 127, 0.22);
+    }
+
+    .color-surface-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .color-surface-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .color-surface-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      opacity: 0.78;
+    }
+
+    .color-accent-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+      letter-spacing: 0.01em;
+    }
+
+    .palette-bar.color-ratio-bar {
+      height: 20px;
+    }
+
+    .color-meta {
+      padding: 14px 20px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
     }
 
     .hex-chips {
@@ -631,8 +802,9 @@
       font-size: 11px;
       color: var(--ink-soft);
       cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
     }
-    .hex-chip:hover { border-color: var(--ink); color: var(--ink); }
+    .hex-chip:hover { border-color: var(--ink); color: var(--ink); background: var(--surface-alt); }
 
     .hex-dot {
       width: 11px;
@@ -642,8 +814,14 @@
       flex-shrink: 0;
     }
 
+    .hex-role {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      opacity: 0.65;
+    }
+
     /* ============================================================================
-     * VIEW 3: DETAILS / INTERACTIONS (交互细节)
+     * VIEW 4: DETAILS / INTERACTIONS (交互细节 — Live Visual Interactive Stages)
      * ============================================================================ */
     .detail-card {
       background: var(--surface);
@@ -653,13 +831,753 @@
       display: flex;
       flex-direction: column;
       box-shadow: var(--shadow-card);
+      transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+    }
+    .detail-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card-hover);
+      border-color: var(--line-strong);
     }
 
-    .detail-card-body {
-      padding: 20px;
+    .detail-stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 184px;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
+      user-select: none;
+    }
+
+    .detail-play-cue {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 4;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(12, 13, 16, 0.64);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      opacity: 0.88;
+      transition: opacity 180ms ease;
+    }
+    .detail-stage-wrap:hover .detail-play-cue { opacity: 0.45; }
+
+    .dstage {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 1. HUMAN.md: Sticky Markdown Chapter + Vermilion Pulse */
+    .dstage-human-md {
+      background: #0b41c2;
+      color: #f4efe8;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 18px 16px;
+    }
+    .dstage-human-md .ds-sticky {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      background: rgba(11, 65, 194, 0.72);
+      border: 1px solid rgba(244, 239, 232, 0.25);
+      font-family: 'Cutive Mono', monospace;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .dstage-human-md .ds-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fc4109;
+      margin-right: 6px;
+    }
+    .dstage-human-md .ds-index-pill {
+      background: #ffabc8;
+      color: #201e1f;
+      border: 0;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dstage-human-md .ds-index-pill:hover { transform: scale(1.08); }
+    .dstage-human-md .ds-chapters {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dstage-human-md .ds-ch-btn {
+      border: 1px solid rgba(244, 239, 232, 0.32);
+      background: rgba(244, 239, 232, 0.08);
+      color: #f4efe8;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-family: 'Cutive Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+    .dstage-human-md .ds-ch-btn.active,
+    .dstage-human-md .ds-ch-btn:hover {
+      background: #d1c2af;
+      color: #201e1f;
+      border-color: #d1c2af;
+    }
+    .dstage-human-md .ds-pulse-track {
+      position: absolute;
+      right: 22px;
+      bottom: 16px;
+      width: 3px;
+      height: 58px;
+      background: rgba(244, 239, 232, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .dstage-human-md .ds-pulse-bar {
+      width: 100%;
+      height: 100%;
+      background: #fc4109;
+      transform-origin: top center;
+      animation: ds-scroll-pulse 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+    @keyframes ds-scroll-pulse {
+      0% { transform: scaleY(0); transform-origin: top; }
+      48% { transform: scaleY(1); transform-origin: top; }
+      52% { transform: scaleY(1); transform-origin: bottom; }
+      100% { transform: scaleY(0); transform-origin: bottom; }
+    }
+
+    /* 2. Trevor Noah: Peeling-Corner Sticker Card */
+    .dstage-trevor-noah {
+      background: radial-gradient(circle at 20% 20%, #2a345c, #1d2440 72%);
+      color: #f9fcf4;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+    .dstage-trevor-noah .ds-peel-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dstage-trevor-noah .ds-tilt-pill {
+      position: absolute;
+      top: -12px;
+      left: -14px;
+      z-index: 2;
+      background: #ff9bb4;
+      color: #1d2440;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      transform: rotate(-6deg);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .dstage-trevor-noah .ds-peel-card {
+      position: relative;
+      width: 248px;
+      padding: 18px 20px 22px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 155, 180, 0.35);
+      background: linear-gradient(135deg, #43223b 0%, #232a49 100%);
+      color: #f9fcf4;
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+    }
+    .dstage-trevor-noah .ds-peel-card::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 24px;
+      height: 24px;
+      background: linear-gradient(315deg, #1d2440 50%, #f9fcf4 50%);
+      box-shadow: -3px -3px 8px rgba(0, 0, 0, 0.28);
+      transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dstage-trevor-noah .ds-peel-wrap:hover .ds-peel-card,
+    .dstage-trevor-noah .ds-peel-wrap.peeled .ds-peel-card {
+      transform: translateY(-5px);
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.45);
+    }
+    .dstage-trevor-noah .ds-peel-wrap:hover .ds-peel-card::after,
+    .dstage-trevor-noah .ds-peel-wrap.peeled .ds-peel-card::after {
+      width: 44px;
+      height: 44px;
+    }
+    .dstage-trevor-noah .ds-peel-wrap:hover .ds-tilt-pill,
+    .dstage-trevor-noah .ds-peel-wrap.peeled .ds-tilt-pill {
+      transform: rotate(0deg) translateY(-4px);
+    }
+
+    /* 3. LAX SPACE: Concrete HUD + Sharp Inversion Rows */
+    .dstage-lax-space {
+      background: #cbcbcb;
+      color: #000000;
+      padding: 36px 18px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .dstage-lax-space .ds-hud {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: rgba(0, 0, 0, 0.72);
+    }
+    .dstage-lax-space .ds-bridge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+    }
+    .dstage-lax-space .ds-bridge-line {
+      flex: 1;
+      height: 2px;
+      background: #000000;
+    }
+    .dstage-lax-space .ds-rows {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid #000000;
+    }
+    .dstage-lax-space .ds-inv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border: 0;
+      border-bottom: 1px solid #000000;
+      background: transparent;
+      color: #000000;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background-color 180ms ease-in-out, color 180ms ease-in-out, padding-left 180ms ease-in-out;
+    }
+    .dstage-lax-space .ds-inv-row:hover,
+    .dstage-lax-space .ds-inv-row.active {
+      background: #000000;
+      color: #ffffff;
+      padding-left: 16px;
+    }
+
+    /* 4. ITom: Counter-Rotating Dashed Rings + Vinyl Stickers */
+    .dstage-itom {
+      background: #fafafa;
+      color: #0a0a0a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 16px 20px;
+    }
+    .dstage-itom .ds-rings {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .dstage-itom .ds-rings svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .dstage-itom .ring-cw {
+      transform-origin: 48px 48px;
+      animation: ds-spin-cw 10s linear infinite;
+    }
+    .dstage-itom .ring-ccw {
+      transform-origin: 48px 48px;
+      animation: ds-spin-ccw 4s linear infinite;
+    }
+    @keyframes ds-spin-cw { to { transform: rotate(360deg); } }
+    @keyframes ds-spin-ccw { to { transform: rotate(-360deg); } }
+    .dstage-itom .ds-ring-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .dstage-itom .ds-stickers {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .dstage-itom .ds-stk {
+      border: 1.5px solid #0a0a0a;
+      border-radius: 7px;
+      padding: 5px 12px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 2px 3px 0 #0a0a0a;
+      transition: transform 200ms ease-out, box-shadow 200ms ease-out;
+    }
+    .dstage-itom .ds-stk-1 { background: #facc15; color: #0a0a0a; transform: rotate(-4deg); }
+    .dstage-itom .ds-stk-2 { background: #ef4444; color: #ffffff; transform: rotate(3deg); }
+    .dstage-itom .ds-stk-3 { background: #2563eb; color: #ffffff; transform: rotate(-2deg); }
+    .dstage-itom .ds-stk:hover,
+    .dstage-itom .ds-stk.popped {
+      transform: rotate(0deg) translateY(-3px) scale(1.06);
+      box-shadow: 4px 6px 0 #0a0a0a;
+    }
+
+    /* 5. Felix Rieseberg: VHS Spine Selector + LO-FI Toggle */
+    .dstage-felix-rieseberg {
+      background: radial-gradient(circle at 30% 40%, #232a47 0%, #07080d 75%);
+      color: #efe9dc;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr 122px;
+      gap: 14px;
+      align-items: center;
+      transition: background 200ms ease;
+    }
+    .dstage-felix-rieseberg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 1px, transparent 1px, transparent 3px);
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
+    .dstage-felix-rieseberg.lofi {
+      background: #141218;
+    }
+    .dstage-felix-rieseberg.lofi::after { opacity: 0; }
+    .dstage-felix-rieseberg .ds-crt {
+      border: 1px solid rgba(239, 233, 220, 0.18);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: rgba(7, 8, 13, 0.58);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      z-index: 2;
+    }
+    .dstage-felix-rieseberg .ds-osd {
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      line-height: 1;
+      color: #82f0a8;
+      letter-spacing: 0.04em;
+    }
+    .dstage-felix-rieseberg.lofi .ds-osd {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #efe9dc;
+    }
+    .dstage-felix-rieseberg .ds-crt-title {
+      font-family: 'Archivo', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .dstage-felix-rieseberg .ds-lofi-btn {
+      align-self: flex-start;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(239, 233, 220, 0.28);
+      background: rgba(20, 18, 24, 0.8);
+      color: #efe9dc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .dstage-felix-rieseberg.lofi .ds-lofi-btn {
+      background: #efe9dc;
+      color: #07080d;
+    }
+    .dstage-felix-rieseberg .ds-tapes {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      position: relative;
+      z-index: 2;
+      padding-top: 14px;
+    }
+    .dstage-felix-rieseberg .ds-tape {
+      border: 1px solid rgba(239, 233, 220, 0.2);
+      background: #1a1b24;
+      color: #efe9dc;
+      border-radius: 5px;
+      padding: 6px 9px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 10.5px;
+      display: flex;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 200ms ease, border-color 200ms ease, background-color 200ms ease;
+    }
+    .dstage-felix-rieseberg .ds-tape:hover,
+    .dstage-felix-rieseberg .ds-tape.active {
+      transform: translateX(-10px);
+      border-color: #d97757;
+      background: #271f24;
+    }
+
+    /* 6. Lando Norris: Vertical Slot-Roll CTA + Notched Telemetry */
+    .dstage-lando-norris {
+      background: linear-gradient(135deg, #282c20 0%, #111112 100%);
+      color: #f4f4ed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 18px;
+    }
+    .dstage-lando-norris .ds-slot-btn {
+      border: 0;
+      background: #d2ff00;
+      color: #111112;
+      border-radius: 9px;
+      padding: 12px 22px;
+      cursor: pointer;
+      font-family: 'Anton', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 0 0 0 rgba(210, 255, 0, 0.4);
+      transition: box-shadow 240ms ease;
+    }
+    .dstage-lando-norris .ds-slot-window {
+      display: block;
+      height: 22px;
+      line-height: 22px;
+      overflow: hidden;
+    }
+    .dstage-lando-norris .ds-slot-track {
+      display: flex;
+      flex-direction: column;
+      transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dstage-lando-norris .ds-slot-btn:hover .ds-slot-track,
+    .dstage-lando-norris .ds-slot-btn.rolled .ds-slot-track {
+      transform: translateY(-50%);
+    }
+    .dstage-lando-norris .ds-slot-btn:hover {
+      box-shadow: 0 0 22px rgba(210, 255, 0, 0.35);
+    }
+    .dstage-lando-norris .ds-notch-card {
+      padding: 12px 16px;
+      background: rgba(244, 244, 237, 0.08);
+      border: 1px solid rgba(210, 255, 0, 0.45);
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .dstage-lando-norris .ds-notch-k {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      color: #d2ff00;
+    }
+    .dstage-lando-norris .ds-notch-v {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* 7. Charles Leclerc: 45-deg Chamfered Action Button + Chapter Toggle */
+    .dstage-charles-leclerc {
+      background: #000016;
+      color: #f1f1f1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 18px;
+    }
+    .dstage-charles-leclerc .ds-chamfer-btn {
+      border: 0;
+      padding: 12px 24px;
+      background: #8ec0ef;
+      color: #000016;
+      font-family: 'Big Shoulders Display', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1), color 180ms ease;
+    }
+    .dstage-charles-leclerc .ds-crosshair {
+      display: inline-block;
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .dstage-charles-leclerc .ds-chamfer-btn:hover,
+    .dstage-charles-leclerc .ds-chamfer-btn.active {
+      background: #f1f1f1;
+      color: #000016;
+    }
+    .dstage-charles-leclerc .ds-chamfer-btn:hover .ds-crosshair,
+    .dstage-charles-leclerc .ds-chamfer-btn.active .ds-crosshair {
+      transform: translateX(4px) rotate(90deg);
+    }
+    .dstage-charles-leclerc .ds-chapter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid rgba(241, 241, 241, 0.24);
+      background: #1a1a26;
+      color: #f1f1f1;
+      font-family: 'Manrope', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .dstage-charles-leclerc .ds-crimson {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e4032e;
+      transition: transform 180ms ease;
+    }
+    .dstage-charles-leclerc .ds-chapter-pill.flipped .ds-crimson {
+      transform: scale(1.45);
+    }
+
+    /* 8. Rauno: Interactive Tick-Ruler Scrubber + Peek Gallery */
+    .dstage-rauno {
+      background: #ededed;
+      color: #171717;
+      padding: 36px 18px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+    .dstage-rauno .ds-ruler {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 22px;
+    }
+    .dstage-rauno .ds-tick {
+      width: 4px;
+      height: 16px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dstage-rauno .ds-tick span {
+      display: block;
+      width: 1.5px;
+      height: 12px;
+      background: #8f8f8f;
+      border-radius: 1px;
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms ease, background-color 200ms ease, border 200ms ease;
+    }
+    .dstage-rauno .ds-tick[aria-current="true"] {
+      width: 28px;
+    }
+    .dstage-rauno .ds-tick[aria-current="true"] span {
+      width: 26px;
+      height: 16px;
+      background: #ffffff;
+      border: 1.5px solid #171717;
+      border-radius: 3px;
+    }
+    .dstage-rauno .ds-gallery-track {
+      display: flex;
+      gap: 10px;
+      flex: 1;
+      transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dstage-rauno .ds-slide {
+      flex: 0 0 82%;
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 8px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .dstage-rauno .ds-sun {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffff02;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    .dstage-rauno .ds-plus {
+      color: #056ff7;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    /* 9. Linear: Keyboard Command Row + Hairline Illumination */
+    .dstage-linear {
+      background: #08090a;
+      color: #f7f8f8;
+      padding: 36px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .dstage-linear .ds-cmd-list {
+      background: #0f1011;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .dstage-linear .ds-cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: transparent;
+      color: #d0d6e0;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 120ms ease-out, color 120ms ease-out;
+    }
+    .dstage-linear .ds-cmd-row:last-child { border-bottom: 0; }
+    .dstage-linear .ds-cmd-row:hover,
+    .dstage-linear .ds-cmd-row.active {
+      background: rgba(255, 255, 255, 0.055);
+      color: #f7f8f8;
+      box-shadow: inset 2px 0 0 #5e6ad2;
+    }
+    .dstage-linear .ds-cmd-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      color: #62666d;
+      margin-right: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dstage-linear .ds-kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #8a8f98;
+      opacity: 0.65;
+      transition: opacity 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+    }
+    .dstage-linear .ds-cmd-row:hover .ds-kbd,
+    .dstage-linear .ds-cmd-row.active .ds-kbd {
+      opacity: 1;
+      border-color: rgba(94, 106, 210, 0.65);
+      color: #c8ceff;
+    }
+
+    /* 10. Daylight: Warm Amber Border Focus + Paper Card */
+    .dstage-daylight {
+      background: radial-gradient(circle at 80% 15%, #373a20 0%, #18190f 75%);
+      color: #faf5f2;
+      padding: 38px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .dstage-daylight .ds-paper-bar {
+      background: #e8ded8;
+      color: #18190f;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-family: 'Instrument Serif', serif;
+      font-size: 17px;
+      line-height: 1.1;
+    }
+    .dstage-daylight .ds-amber-card {
+      background: rgba(39, 40, 25, 0.88);
+      border: 1.5px solid rgba(255, 157, 0, 0.72);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dstage-daylight .ds-amber-card:hover,
+    .dstage-daylight .ds-amber-card.lit {
+      border-color: #ff9d00;
+      box-shadow: 0 0 22px rgba(255, 157, 0, 0.25);
+      transform: translateY(-2px);
+    }
+    .dstage-daylight .ds-order-btn {
+      border: 0;
+      background: #ff9d00;
+      color: #18190f;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 160ms ease, transform 140ms ease;
+    }
+    .dstage-daylight .ds-order-btn:hover { filter: brightness(1.08); }
+    .dstage-daylight .ds-order-btn:active { transform: scale(0.97); }
+
+    /* Generic fallback detail stage */
+    .dstage-generic {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .detail-card-body {
+      padding: 16px 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
       flex: 1;
     }
 
@@ -689,7 +1607,7 @@
 
     .detail-title {
       margin: 0;
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.3;
@@ -697,26 +1615,19 @@
 
     .detail-summary {
       margin: 0;
-      font-size: 13.5px;
+      font-size: 13px;
       color: var(--ink-soft);
-      line-height: 1.55;
-    }
-
-    .detail-recipe {
-      margin: 0;
-      padding: 11px 13px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-alt);
-      border: 1px solid var(--line);
-      font-size: 12.5px;
-      line-height: 1.55;
-      color: var(--ink);
+      line-height: 1.5;
     }
 
     .detail-timing {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 58%;
     }
 
     /* ============================================================================
@@ -1172,17 +2083,19 @@
         margin-bottom: 18px;
       }
 
-      /* 4 categories fit cleanly on ONE row without wrapping */
+      /* 5 categories fit cleanly on ONE row without wrapping or clipping */
       .cat-tabs {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         width: 100%;
         padding: 3px;
         gap: 2px;
       }
       .cat-tab {
-        padding: 8px 4px;
-        font-size: 12.5px;
+        flex: 1 0 auto;
+        padding: 8px 6px;
+        font-size: 12px;
         justify-content: center;
       }
       .cat-count { display: none; }
@@ -1197,11 +2110,14 @@
       .card-body { padding: 14px 16px 12px; gap: 6px; }
       .card-title { font-size: 16.5px; }
       .card-foot { padding: 10px 16px 14px; }
-      .act-btn, .act-link { height: 34px; padding: 0 11px; font-size: 12.5px; }
+      .act-btn, .act-link { height: 34px; padding: 0 10px; font-size: 12px; }
 
-      .type-preview { padding: 18px 16px 14px; min-height: 132px; }
-      .type-meta { padding: 12px 16px; }
-      .detail-card-body { padding: 16px; }
+      .typo-sheet { padding: 16px 16px 14px; min-height: 184px; }
+      .typo-glyph { font-size: 38px; }
+      .typo-meta, .color-meta { padding: 12px 16px 8px; }
+      .color-stage { padding: 14px 16px; min-height: 148px; }
+      .detail-stage-wrap { height: 176px; }
+      .detail-card-body { padding: 14px 16px 10px; }
       .rule-pack { padding: 16px; }
       .rule-pack-head { flex-direction: column; align-items: stretch; }
 
@@ -1733,75 +2649,6 @@
   font-weight: 700;
 }
 
-    @media (max-width: 900px) {
-      .gallery-grid {
-        grid-template-columns: 1fr;
-      }
-      .intro {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .intro-meta {
-        text-align: left;
-      }
-    }
-
-    @media (max-width: 600px) {
-      .topbar-inner {
-        padding: 0 14px;
-        gap: 8px;
-      }
-      .brand {
-        font-size: 14px;
-      }
-      .nav-link,
-      .nav-btn {
-        padding: 0 8px;
-        font-size: 12.5px;
-      }
-      .shell {
-        padding: 22px 14px 56px;
-      }
-      .search-group {
-        width: 100%;
-        margin-left: 0;
-      }
-      .search-box {
-        flex: 1;
-      }
-      .search-input {
-        width: 100%;
-      }
-      .card-body {
-        padding: 16px;
-      }
-      .card-foot {
-        padding: 11px 16px;
-      }
-      .field-row {
-        grid-template-columns: 1fr;
-      }
-      .drawer-head,
-      .drawer-body {
-        padding-left: 16px;
-        padding-right: 16px;
-      }
-      .site-footer {
-        padding: 18px 14px 36px;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-      }
-    }
-    @media (max-width: 760px) {
-    .palette-bar { height: 24px; }
-  }
 
   </style>
 </head>
@@ -1971,18 +2818,22 @@
       zh: {
         absorbBtn: '+ 收录',
         heroTitle: '网页审美与复用指令库',
-        heroLead: '看清好设计的配色、字体与细节，一键复制给 Agent 复用。',
+        heroLead: '直观查看好设计的站点、字体、配色与交互细节，一键复制给 Agent 复用。',
         metaCount: SITES.length + ' 站 · ' + (SITES.length * 7) + ' 标本',
         catSites: '模板站点',
-        catPalette: '字体配色',
+        catFonts: '字体',
+        catColors: '配色',
         catDetails: '交互细节',
         catRules: '通用规则',
         searchSites: '搜索站点、色号、字体或技法…',
-        searchPalette: '搜索字体名、色号或站点…',
+        searchFonts: '搜索字体家族或站点…',
+        searchColors: '搜索色号、色调或站点…',
         searchDetails: '搜索交互、动效或视觉细节…',
         stageHint: '查看详情 →',
+        playCue: '悬停 / 点击试玩',
         copyStyle: '复制指令',
-        copyPalette: '复制字体配色',
+        copyFonts: '复制字体指令',
+        copyColors: '复制配色指令',
         copyDetail: '复制细节指令',
         copyRule: '复制规范指令',
         copyStarter: '复制完整指令',
@@ -1993,7 +2844,8 @@
         emptyText: '没有匹配结果，清空关键词试试。',
         resetFilter: '清空搜索',
         scopeStyle: '整页风格',
-        scopePalette: '字体配色',
+        scopeFonts: '仅字体',
+        scopeColors: '仅配色',
         scopeDetail: '单借细节',
         secPrompt: '复用指令',
         secPalette: '色板与字体',
@@ -2005,6 +2857,13 @@
         moreEvidence: '展开采样说明',
         avoidPrefix: '避免：',
         copied: '已复制',
+        copyFailed: '复制失败，请手动选中复制',
+        roleDisplay: '标题',
+        roleSerif: '衬线',
+        roleSans: '无衬线',
+        roleBody: '正文',
+        roleMono: '等宽',
+        surfaceLabel: '内容层 Surface',
         absorbTitle: '收录新站点',
         absorbPromptTitle: '发给 Agent 的指令',
         absorbCliTitle: '本地命令行',
@@ -2015,29 +2874,34 @@
       en: {
         absorbBtn: '+ Add',
         heroTitle: 'Web Taste & Prompt Atlas',
-        heroLead: 'Inspect real color, type, and craft — copy tight prompts straight to your agent.',
+        heroLead: 'Inspect real sites, typography, colors, and live craft details — copy tight prompts to your agent.',
         metaCount: SITES.length + ' sites · ' + (SITES.length * 7) + ' specimens',
         catSites: 'Sites',
-        catPalette: 'Type & Color',
+        catFonts: 'Type',
+        catColors: 'Colors',
         catDetails: 'Details',
         catRules: 'Rules',
         searchSites: 'Search site, hex, font, or craft…',
-        searchPalette: 'Search font family, hex, or site…',
+        searchFonts: 'Search font family or site…',
+        searchColors: 'Search hex, tone, or site…',
         searchDetails: 'Search interaction or visual craft…',
         stageHint: 'Inspect →',
+        playCue: 'Hover / Click',
         copyStyle: 'Copy Prompt',
-        copyPalette: 'Copy Type & Color',
-        copyDetail: 'Copy Detail Prompt',
+        copyFonts: 'Copy Type Prompt',
+        copyColors: 'Copy Color Prompt',
+        copyDetail: 'Copy Detail',
         copyRule: 'Copy Rule Prompt',
         copyStarter: 'Copy Starter Prompt',
-        openSite: 'Inspect Site',
+        openSite: 'Inspect',
         canvasLink: '1:1 Canvas',
         demoLink: 'Demo',
         sourceLink: 'Source ↗',
         emptyText: 'No matching entries. Clear the search query.',
         resetFilter: 'Clear search',
         scopeStyle: 'Full Style',
-        scopePalette: 'Type & Color',
+        scopeFonts: 'Type Only',
+        scopeColors: 'Colors Only',
         scopeDetail: 'Craft Detail',
         secPrompt: 'Reuse Prompt',
         secPalette: 'Palette & Type',
@@ -2049,6 +2913,13 @@
         moreEvidence: 'Capture notes',
         avoidPrefix: 'Avoid: ',
         copied: 'Copied',
+        copyFailed: 'Copy failed — select and copy manually',
+        roleDisplay: 'Display',
+        roleSerif: 'Serif',
+        roleSans: 'Sans',
+        roleBody: 'Body',
+        roleMono: 'Mono',
+        surfaceLabel: 'Surface Card',
         absorbTitle: 'Absorb a New Site',
         absorbPromptTitle: 'Agent Prompt',
         absorbCliTitle: 'Local CLI',
@@ -2086,6 +2957,18 @@
       return clean + ', ' + fallback;
     }
 
+    function pickContrastInk(hex, lightInk, darkInk) {
+      const clean = safeHexColor(hex, '#141416').slice(1);
+      const full = clean.length === 3
+        ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+        : clean.slice(0, 6);
+      const r = parseInt(full.slice(0, 2), 16) || 0;
+      const g = parseInt(full.slice(2, 4), 16) || 0;
+      const b = parseInt(full.slice(4, 6), 16) || 0;
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return lum > 0.58 ? (darkInk || '#121316') : (lightInk || '#f7f8f8');
+    }
+
     let toastTimer = null;
     function showToast(msg) {
       const el = $('toast');
@@ -2097,7 +2980,9 @@
 
     function copyText(text, label) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(label || t('copied'))).catch(() => fallbackCopy(text, label));
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(label || t('copied')))
+          .catch(() => fallbackCopy(text, label));
       } else {
         fallbackCopy(text, label);
       }
@@ -2109,8 +2994,10 @@
       ta.style.cssText = 'position:fixed;opacity:0';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); showToast(label || t('copied')); } catch {}
+      let ok = false;
+      try { ok = Boolean(document.execCommand('copy')); } catch {}
       document.body.removeChild(ta);
+      showToast(ok ? (label || t('copied')) : t('copyFailed'));
     }
 
     function getSiteFonts(site) {
@@ -2118,26 +3005,57 @@
       return [...new Set(raw)];
     }
 
-    // Concise, human-readable 1-2 sentence prompts grouped cleanly by user intent
+    function getFontRoleEntries(site) {
+      const f = site.fonts || {};
+      const entries = [];
+      if (f.display) entries.push({ role: t('roleDisplay'), family: f.display, fallback: 'sans-serif' });
+      if (f.serif && f.serif !== f.display) entries.push({ role: t('roleSerif'), family: f.serif, fallback: 'serif' });
+      if (f.body && f.body !== f.display) entries.push({ role: t('roleBody'), family: f.body, fallback: 'sans-serif' });
+      else if (f.sans && f.sans !== f.display) entries.push({ role: t('roleSans'), family: f.sans, fallback: 'sans-serif' });
+      if (f.mono) entries.push({ role: t('roleMono'), family: f.mono, fallback: 'monospace' });
+      return entries;
+    }
+
+    const TYPO_SPECIMENS = {
+      'human-md': { headline: 'Manifesto & Craft', italic: 'human.md', bodyZh: '粗几何标题配斜体衬线，等宽注脚撑起清晰编辑秩序。', bodyEn: 'Bold grotesque paired with italic serif and mono annotations.', mono: '## 01 · Bricolage 800 / Instrument Italic' },
+      'trevor-noah': { headline: 'STAGE LIVE NOW', bodyZh: '紧凑几何标题自带舞台张力，圆润无衬线正文轻松易读。', bodyEn: 'Tight geometric headlines paired with warm editorial sans copy.', mono: 'Space Grotesk 700 · DM Sans 500 · 1.05em' },
+      'lax-space': { headline: 'DESIGN — CODE', bodyZh: '轻盈建筑无衬线配等宽遥测字，克制利落不喧哗。', bodyEn: 'Architectural sans with crisp mono telemetry markers.', mono: 'FPS 060 · Plus Jakarta 400 / Space Mono' },
+      'itom': { headline: 'Sketch Studio', bodyZh: '手绘草图标题制造手作亲切感，中性正文保证可读性。', bodyEn: 'Hand-drawn sketch display balanced by crisp Inter UI copy.', mono: 'Cabin Sketch 700 · Inter 600' },
+      'felix-rieseberg': { headline: 'ANALOG ARCHIVE', bodyZh: '厚重档案标题配像素与打字机字体，呈现复古终端气质。', bodyEn: 'Heavy archival display paired with CRT pixel and typewriter faces.', mono: 'CH 04 · VT323 / Courier Prime 400' },
+      'lando-norris': { headline: '04 RACING LINE', bodyZh: '高压缩大写竞速标题极具冲击力，清晰无衬线稳住信息层。', bodyEn: 'Compressed uppercase motorsport headlines with crisp DM Sans copy.', mono: 'Anton 400 · DM Sans 700 · -0.02em' },
+      'charles-leclerc': { headline: 'MONACO CHAPTER', bodyZh: '修长窄体标题拉出速度感，现代无衬线承接长文与导航。', bodyEn: 'Tall condensed racing display paired with clean Manrope UI text.', mono: 'Big Shoulders 800 · Manrope 600' },
+      'rauno': { headline: 'Quiet Craft Lab', bodyZh: '极简中性无衬线靠字重与字距微调说话，等宽字标注参数。', bodyEn: 'Neutral neo-grotesque guided by subtle weight and optical spacing.', mono: 'Inter 500 · JetBrains Mono · 0.01em' },
+      'linear': { headline: 'Precision Issues', bodyZh: '收紧字距的高密度产品字体，配合等宽编号与对齐数字。', bodyEn: 'Tightly tracked product typography with tabular mono issue IDs.', mono: 'ENG-926 · Inter 500 · tabular-nums' },
+      'daylight': { headline: 'A calmer computer', italic: 'for deep thought', bodyZh: '优雅细衬线营造纸感静谧，温和无衬线负责清晰界面说明。', bodyEn: 'Editorial serif warmth balanced by clean, quiet sans UI labels.', mono: 'Instrument Serif 400 · Plus Jakarta 500' }
+    };
+
+    // Concise, human-readable prompts matched 1-to-1 to user intent
     function buildScopedPrompt(site, scope) {
       const fonts = getSiteFonts(site).join(' / ');
       const craft = site.craft || {};
       const detailSummary = state.lang === 'zh'
         ? (craft.summaryZh || site.interaction.nameZh)
         : (craft.summary || site.interaction.name);
-      const colors = (site.palette || []).slice(0, 4).map((p) => p.hex).join('、');
-      const colorsEn = (site.palette || []).slice(0, 4).map((p) => p.hex).join(', ');
+      const colors = (site.palette || []).map((p) => p.hex + ' (' + p.share + '%)').join('、');
+      const colorsEn = (site.palette || []).map((p) => p.hex + ' (' + p.share + '%)').join(', ');
 
-      if (scope === 'palette') {
+      if (scope === 'fonts') {
         if (state.lang === 'zh') {
-          return '保留我当前页面的布局，只套用 $fango-taste 里 ' + site.slug + ' 的字体与配色组合（字体：' + fonts + '；色板：' + colors + '），确保对比度清晰。';
+          return '保留我当前页面的布局与配色，只套用 $fango-taste 里 ' + site.slug + ' 的字体层级与排版节奏（' + fonts + '），拉开标题、正文与标注字重对比。';
         }
-        return 'Preserve my current layout and apply only the $fango-taste "' + site.slug + '" typography & color pairing (fonts: ' + fonts + '; palette: ' + colorsEn + ') with clear contrast.';
+        return 'Preserve my current layout and palette, and apply only the $fango-taste "' + site.slug + '" typography pairing (' + fonts + ') with crisp display/body/mono hierarchy.';
+      }
+
+      if (scope === 'colors' || scope === 'palette') {
+        if (state.lang === 'zh') {
+          return '保留我当前页面的布局与字体，只套用 $fango-taste 里 ' + site.slug + ' 的配色比例（' + colors + '），确保正文与次要文字满足 WCAG AA 对比度。';
+        }
+        return 'Preserve my current layout and typography, and apply only the $fango-taste "' + site.slug + '" color system (' + colorsEn + ') with WCAG AA contrast.';
       }
 
       if (scope === 'detail') {
         if (state.lang === 'zh') {
-          return '保留我当前页面的整体风格，只借用 $fango-taste 里 ' + site.slug + ' 的核心细节：' + detailSummary + '（' + (craft.recreationRecipeZh || site.interaction.reuseRecipe) + '），全部使用原创图形。';
+          return '保留我当前页面的整体风格，只借用 $fango-taste 里 ' + site.slug + ' 的交互细节：' + detailSummary + '（' + (craft.recreationRecipeZh || site.interaction.reuseRecipe) + '），全部使用原创图形。';
         }
         return 'Preserve my existing page style and borrow only the "' + site.slug + '" craft detail from $fango-taste: ' + detailSummary + ' (' + (craft.recreationRecipe || site.interaction.reuseRecipe) + '), built with original geometry only.';
       }
@@ -2265,25 +3183,235 @@
       }
     }
 
-    function applyStaticI18n() {
-      document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
-      document.documentElement.setAttribute('data-lang', state.lang);
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const key = el.getAttribute('data-i18n');
-        if (I18N[state.lang][key]) el.textContent = I18N[state.lang][key];
-      });
-      document.getElementById('searchInput').placeholder = t('searchPlaceholder');
-      document.getElementById('langToggle').textContent = state.lang === 'zh' ? 'EN' : '中文';
+
+    function renderDetailStage(site) {
+      switch (site.slug) {
+        case 'human-md':
+          return '<div class="dstage dstage-human-md">' +
+            '<div class="ds-sticky"><span><span class="ds-dot"></span>HUMAN.md · <strong class="ds-active-ch">## 01 manifesto</strong></span><button type="button" class="ds-index-pill">Index</button></div>' +
+            '<div class="ds-chapters">' +
+              '<button type="button" class="ds-ch-btn active" data-ch="## 01 manifesto">## 01</button>' +
+              '<button type="button" class="ds-ch-btn" data-ch="## 02 rhythm">## 02</button>' +
+              '<button type="button" class="ds-ch-btn" data-ch="## 03 craft">## 03</button>' +
+            '</div>' +
+            '<div class="ds-pulse-track" aria-hidden="true"><div class="ds-pulse-bar"></div></div>' +
+          '</div>';
+        case 'trevor-noah':
+          return '<div class="dstage dstage-trevor-noah">' +
+            '<div class="ds-peel-wrap">' +
+              '<span class="ds-tilt-pill">Latest</span>' +
+              '<button type="button" class="ds-peel-card" aria-label="Toggle corner peel">' +
+                '<div style="font-family:\'Space Grotesk\',sans-serif;font-size:16px;font-weight:700;margin-bottom:4px">Peeling Sticker Card</div>' +
+                '<div style="font-family:\'DM Sans\',sans-serif;font-size:12px;opacity:0.78;padding-right:34px">Hover or click to peel</div>' +
+              '</button>' +
+            '</div>' +
+          '</div>';
+        case 'lax-space':
+          return '<div class="dstage dstage-lax-space">' +
+            '<div class="ds-hud"><span>HUD · 0PX GRID</span><span>FPS 060 · ORBIT</span></div>' +
+            '<div class="ds-bridge"><span>DESIGN</span><span class="ds-bridge-line"></span><span>CODE</span></div>' +
+            '<div class="ds-rows">' +
+              '<button type="button" class="ds-inv-row active"><span>01 / SPATIAL STUDIO</span><span>↗</span></button>' +
+              '<button type="button" class="ds-inv-row"><span>02 / MONO INDEX</span><span>↗</span></button>' +
+            '</div>' +
+          '</div>';
+        case 'itom':
+          return '<div class="dstage dstage-itom">' +
+            '<div class="ds-rings">' +
+              '<svg viewBox="0 0 96 96" aria-hidden="true">' +
+                '<circle class="ring-cw" cx="48" cy="48" r="42" fill="none" stroke="#0a0a0a" stroke-width="1.6" stroke-dasharray="6 5"/>' +
+                '<circle class="ring-ccw" cx="48" cy="48" r="30" fill="none" stroke="#0a0a0a" stroke-width="1.4" stroke-dasharray="4 6"/>' +
+              '</svg>' +
+              '<span class="ds-ring-pct">84%</span>' +
+            '</div>' +
+            '<div class="ds-stickers">' +
+              '<button type="button" class="ds-stk ds-stk-1">JS</button>' +
+              '<button type="button" class="ds-stk ds-stk-2">React</button>' +
+              '<button type="button" class="ds-stk ds-stk-3">CSS</button>' +
+            '</div>' +
+          '</div>';
+        case 'felix-rieseberg':
+          return '<div class="dstage dstage-felix-rieseberg">' +
+            '<div class="ds-crt">' +
+              '<div class="ds-osd">CH 01 · DESK</div>' +
+              '<div class="ds-crt-title">CRT Phosphor View</div>' +
+              '<button type="button" class="ds-lofi-btn" aria-pressed="false">LO-FI OFF</button>' +
+            '</div>' +
+            '<div class="ds-tapes">' +
+              '<button type="button" class="ds-tape active" data-ch="CH 01 · DESK" data-title="CRT Phosphor View"><span>01</span><span>DESK</span></button>' +
+              '<button type="button" class="ds-tape" data-ch="CH 02 · APPS" data-title="Desktop Archive"><span>02</span><span>APPS</span></button>' +
+              '<button type="button" class="ds-tape" data-ch="CH 03 · LAB" data-title="Retro Demos"><span>03</span><span>LAB</span></button>' +
+            '</div>' +
+          '</div>';
+        case 'lando-norris':
+          return '<div class="dstage dstage-lando-norris">' +
+            '<button type="button" class="ds-slot-btn" aria-label="Toggle slot roll">' +
+              '<span class="ds-slot-window"><span class="ds-slot-track"><span>STORE ↗</span><span>SHOP NOW →</span></span></span>' +
+            '</button>' +
+            '<div class="ds-notch-card">' +
+              '<span class="ds-notch-k">NEXT GP · 04</span>' +
+              '<span class="ds-notch-v">MONACO CIRCUIT</span>' +
+            '</div>' +
+          '</div>';
+        case 'charles-leclerc':
+          return '<div class="dstage dstage-charles-leclerc">' +
+            '<button type="button" class="ds-chamfer-btn"><span class="ds-crosshair">+</span><span>KNOW THE MAN</span></button>' +
+            '<button type="button" class="ds-chapter-pill"><span class="ds-crimson"></span><span class="ds-ch-lbl">CHAPTER 01 · MONACO</span></button>' +
+          '</div>';
+        case 'rauno':
+          return '<div class="dstage dstage-rauno">' +
+            '<div class="ds-ruler" role="group" aria-label="Exhibition tick scrubber">' +
+              '<button type="button" class="ds-tick" data-idx="0" aria-current="true" aria-label="Slide 1"><span></span></button>' +
+              '<button type="button" class="ds-tick" data-idx="1" aria-current="false" aria-label="Slide 2"><span></span></button>' +
+              '<button type="button" class="ds-tick" data-idx="2" aria-current="false" aria-label="Slide 3"><span></span></button>' +
+              '<button type="button" class="ds-tick" data-idx="3" aria-current="false" aria-label="Slide 4"><span></span></button>' +
+            '</div>' +
+            '<div class="ds-gallery-track">' +
+              '<div class="ds-slide"><div class="ds-sun"></div><span class="ds-plus">+</span><span style="font-family:\'JetBrains Mono\',monospace;font-size:11px;color:#6f6f6f">01 / Spring</span></div>' +
+              '<div class="ds-slide"><div style="width:28px;height:28px;border-radius:6px;background:#171717"></div><span class="ds-plus">+</span><span style="font-family:\'JetBrains Mono\',monospace;font-size:11px;color:#6f6f6f">02 / Dock</span></div>' +
+              '<div class="ds-slide"><div style="width:32px;height:14px;border-radius:999px;background:#056ff7"></div><span class="ds-plus">+</span><span style="font-family:\'JetBrains Mono\',monospace;font-size:11px;color:#6f6f6f">03 / Dial</span></div>' +
+              '<div class="ds-slide"><div style="width:28px;height:28px;border-radius:50%;border:2px solid #171717"></div><span class="ds-plus">+</span><span style="font-family:\'JetBrains Mono\',monospace;font-size:11px;color:#6f6f6f">04 / Grid</span></div>' +
+            '</div>' +
+          '</div>';
+        case 'linear':
+          return '<div class="dstage dstage-linear">' +
+            '<div class="ds-cmd-list">' +
+              '<button type="button" class="ds-cmd-row active"><span><span class="ds-cmd-id">ENG-926</span>Hairline focus illumination</span><span class="ds-kbd">⌘K</span></button>' +
+              '<button type="button" class="ds-cmd-row"><span><span class="ds-cmd-id">ENG-884</span>Zero-shift keyboard focus</span><span class="ds-kbd">↵</span></button>' +
+              '<button type="button" class="ds-cmd-row"><span><span class="ds-cmd-id">ENG-941</span>Tabular token alignment</span><span class="ds-kbd">G I</span></button>' +
+            '</div>' +
+          '</div>';
+        case 'daylight':
+          return '<div class="dstage dstage-daylight">' +
+            '<div class="ds-paper-bar">A calmer computer for deep thought.</div>' +
+            '<div class="ds-amber-card">' +
+              '<div><div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12.5px;font-weight:700">DC-1 · Sunlight Display</div><div style="font-size:10.5px;opacity:0.72">2px amber glow focus</div></div>' +
+              '<button type="button" class="ds-order-btn">ORDER NOW</button>' +
+            '</div>' +
+          '</div>';
+        default: {
+          const tk = site.tokens || {};
+          const g = safeHexColor(tk['--taste-ground'] || site.palette?.[0]?.hex, '#141416');
+          const ink = pickContrastInk(g);
+          const acc = safeHexColor(tk['--taste-accent'] || site.palette?.[site.palette.length - 1]?.hex, '#fc4109');
+          const accInk = pickContrastInk(acc);
+          return '<div class="dstage dstage-generic" style="background:' + g + ';color:' + ink + '">' +
+            '<div style="font-family:var(--font-mono);font-size:11px;opacity:0.75">' + escHtml(site.name) + '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+              '<strong style="font-size:15px">' + escHtml(site.interaction?.name || site.archetype) + '</strong>' +
+              '<span style="background:' + acc + ';color:' + accInk + ';padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700">Craft</span>' +
+            '</div>' +
+          '</div>';
+        }
+      }
     }
 
-    function applyRoom() {
-      document.documentElement.setAttribute('data-room', state.room);
-      const icon = document.getElementById('roomIcon');
-      if (state.room === 'light') {
-        icon.innerHTML = '<path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>';
-      } else {
-        icon.innerHTML = '<circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>';
-      }
+    function bindDetailStageInteractions(host) {
+      // 1. human-md chapter swap
+      host.querySelectorAll('.dstage-human-md').forEach((stage) => {
+        const label = stage.querySelector('.ds-active-ch');
+        stage.querySelectorAll('.ds-ch-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            stage.querySelectorAll('.ds-ch-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            if (label) label.textContent = btn.dataset.ch;
+          });
+        });
+      });
+
+      // 2. trevor-noah click-toggle peel (great for mobile touch!)
+      host.querySelectorAll('.dstage-trevor-noah .ds-peel-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          btn.closest('.ds-peel-wrap')?.classList.toggle('peeled');
+        });
+      });
+
+      // 3. lax-space row select
+      host.querySelectorAll('.dstage-lax-space').forEach((stage) => {
+        stage.querySelectorAll('.ds-inv-row').forEach((row) => {
+          row.addEventListener('click', () => {
+            stage.querySelectorAll('.ds-inv-row').forEach((r) => r.classList.remove('active'));
+            row.classList.add('active');
+          });
+        });
+      });
+
+      // 4. itom sticker click pop
+      host.querySelectorAll('.dstage-itom .ds-stk').forEach((btn) => {
+        btn.addEventListener('click', () => btn.classList.toggle('popped'));
+      });
+
+      // 5. felix VHS tape channel switch + LO-FI toggle
+      host.querySelectorAll('.dstage-felix-rieseberg').forEach((stage) => {
+        const osd = stage.querySelector('.ds-osd');
+        const title = stage.querySelector('.ds-crt-title');
+        const lofiBtn = stage.querySelector('.ds-lofi-btn');
+        stage.querySelectorAll('.ds-tape').forEach((tape) => {
+          tape.addEventListener('click', () => {
+            stage.querySelectorAll('.ds-tape').forEach((x) => x.classList.remove('active'));
+            tape.classList.add('active');
+            if (osd) osd.textContent = tape.dataset.ch;
+            if (title) title.textContent = tape.dataset.title;
+          });
+        });
+        if (lofiBtn) {
+          lofiBtn.addEventListener('click', () => {
+            const on = stage.classList.toggle('lofi');
+            lofiBtn.setAttribute('aria-pressed', String(on));
+            lofiBtn.textContent = on ? 'LO-FI ON' : 'LO-FI OFF';
+          });
+        }
+      });
+
+      // 6. lando slot-roll click toggle
+      host.querySelectorAll('.dstage-lando-norris .ds-slot-btn').forEach((btn) => {
+        btn.addEventListener('click', () => btn.classList.toggle('rolled'));
+      });
+
+      // 7. charles-leclerc chamfer + chapter toggle
+      host.querySelectorAll('.dstage-charles-leclerc').forEach((stage) => {
+        const btn = stage.querySelector('.ds-chamfer-btn');
+        if (btn) btn.addEventListener('click', () => btn.classList.toggle('active'));
+        const ch = stage.querySelector('.ds-chapter-pill');
+        const lbl = stage.querySelector('.ds-ch-lbl');
+        if (ch && lbl) {
+          ch.addEventListener('click', () => {
+            const flipped = ch.classList.toggle('flipped');
+            lbl.textContent = flipped ? 'CHAPTER 02 · SCUDERIA' : 'CHAPTER 01 · MONACO';
+          });
+        }
+      });
+
+      // 8. rauno tick scrubber
+      host.querySelectorAll('.dstage-rauno').forEach((stage) => {
+        const track = stage.querySelector('.ds-gallery-track');
+        const ticks = stage.querySelectorAll('.ds-tick');
+        ticks.forEach((tick) => {
+          tick.addEventListener('click', () => {
+            const idx = Number(tick.dataset.idx || 0);
+            ticks.forEach((x) => x.setAttribute('aria-current', String(x === tick)));
+            if (track) track.style.transform = 'translateX(' + (-idx * 42) + '%)';
+          });
+        });
+      });
+
+      // 9. linear command row focus
+      host.querySelectorAll('.dstage-linear').forEach((stage) => {
+        const rows = stage.querySelectorAll('.ds-cmd-row');
+        rows.forEach((row) => {
+          row.addEventListener('click', () => {
+            rows.forEach((r) => r.classList.remove('active'));
+            row.classList.add('active');
+          });
+        });
+      });
+
+      // 10. daylight amber focus toggle
+      host.querySelectorAll('.dstage-daylight .ds-order-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          btn.closest('.ds-amber-card')?.classList.toggle('lit');
+        });
+      });
     }
 
     function syncCatTabSelection() {
@@ -2295,7 +3423,8 @@
     function renderCatTabs() {
       const tabs = [
         { id: 'sites', label: t('catSites'), count: SITES.length },
-        { id: 'palette', label: t('catPalette'), count: SITES.length },
+        { id: 'fonts', label: t('catFonts'), count: SITES.length },
+        { id: 'colors', label: t('catColors'), count: SITES.length },
         { id: 'details', label: t('catDetails'), count: SITES.length },
         { id: 'rules', label: t('catRules'), count: 2 }
       ];
@@ -2320,7 +3449,8 @@
       const box = $('searchBox');
       const input = $('searchInput');
       box.hidden = state.category === 'rules';
-      if (state.category === 'palette') input.placeholder = t('searchPalette');
+      if (state.category === 'fonts') input.placeholder = t('searchFonts');
+      else if (state.category === 'colors') input.placeholder = t('searchColors');
       else if (state.category === 'details') input.placeholder = t('searchDetails');
       else input.placeholder = t('searchSites');
     }
@@ -2337,7 +3467,7 @@
           craft.visualLayers, craft.visualLayersZh,
           site.interaction?.name, site.interaction?.nameZh,
           ...getSiteFonts(site),
-          ...(site.palette || []).map((p) => p.hex)
+          ...(site.palette || []).map((p) => p.hex + ' ' + (p.role || ''))
         ].filter(Boolean).join(' ').toLowerCase();
         return hay.includes(q);
       });
@@ -2348,9 +3478,9 @@
       host.innerHTML =
         '<div class="empty-state">' +
           '<div>' + escHtml(t('emptyText')) + '</div>' +
-          '<button type="button" id="resetEmptyBtn">' + escHtml(t('resetFilter')) + '</button>' +
+          '<button type="button" id="emptyResetBtn">' + escHtml(t('resetFilter')) + '</button>' +
         '</div>';
-      $('resetEmptyBtn').addEventListener('click', () => {
+      $('emptyResetBtn').addEventListener('click', () => {
         state.query = '';
         $('searchInput').value = '';
         $('searchClear').classList.remove('visible');
@@ -2364,25 +3494,23 @@
       host.className = 'gallery-grid';
       host.innerHTML = list.map((site) => {
         const archetype = state.lang === 'zh' ? (site.archetypeZh || site.archetype) : site.archetype;
-        const feels = state.lang === 'zh' ? (site.feelsZh || site.feels) : site.feels;
-        const swatches = (site.palette || []).map((p) =>
-          '<button type="button" class="swatch-seg" data-hex="' + escHtml(p.hex) + '" style="flex:' + Number(p.share || 10) + ';background:' + safeCssVal(p.hex, '#141416') + '" title="' + escHtml(p.hex + ' · ' + p.share + '%') + '" aria-label="Copy ' + escHtml(p.hex) + '"></button>'
+        const bar = (site.palette || []).map((p) =>
+          '<button type="button" class="swatch-seg" data-hex="' + escHtml(p.hex) + '" style="flex:0 0 ' + Number(p.share || 10) + '%;background:' + safeCssVal(p.hex, '#141416') + '" title="' + escHtml(p.hex + ' · ' + p.role + ' (' + p.share + '%)') + '" aria-label="Copy ' + escHtml(p.hex) + '"></button>'
         ).join('');
 
         return (
-          '<article class="site-card" data-slug="' + escHtml(site.slug) + '">' +
-            '<button type="button" class="stage-trigger" data-open="' + escHtml(site.slug) + '" aria-label="' + escHtml(site.name) + '">' +
+          '<article class="site-card">' +
+            '<button type="button" class="stage-trigger" data-open="' + escHtml(site.slug) + '" data-scope="style" aria-label="Inspect ' + escHtml(site.name) + '">' +
               '<div class="stage-frame">' + renderMiniStage(site) + '</div>' +
               '<span class="stage-hint">' + escHtml(t('stageHint')) + '</span>' +
             '</button>' +
-            '<div class="palette-bar">' + swatches + '</div>' +
+            '<div class="palette-bar">' + bar + '</div>' +
             '<div class="card-body">' +
               '<div class="card-head">' +
                 '<h3 class="card-title">' + escHtml(site.name) + '</h3>' +
-                '<a class="card-domain" href="' + escHtml(site.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(site.displayUrl) + '</a>' +
+                '<span class="card-domain">' + escHtml(site.displayUrl) + '</span>' +
               '</div>' +
               '<p class="card-archetype">' + escHtml(archetype) + '</p>' +
-              '<p class="card-feels">' + escHtml(feels) + '</p>' +
             '</div>' +
             '<div class="card-foot">' +
               '<button type="button" class="act-btn primary" data-copy-style="' + escHtml(site.slug) + '">' + escHtml(t('copyStyle')) + '</button>' +
@@ -2398,89 +3526,198 @@
       bindCommonCardEvents(host);
     }
 
-    function renderPaletteView(host) {
+    function renderFontsView(host) {
       const list = filterSites();
       if (!list.length) return renderEmpty(host);
       host.className = 'gallery-grid';
-      host.innerHTML = '';
+      host.textContent = '';
 
       list.forEach((site) => {
-        const ground = safeHexColor(site.tokens?.['--taste-ground'] || site.palette?.[0]?.hex, '#f6f6f3');
-        const ink = safeHexColor(site.tokens?.['--taste-ink'], '#121316');
-        const accent = safeHexColor(site.tokens?.['--taste-accent'], '#0b41c2');
-        const displayName = site.fonts?.display || site.fonts?.serif || site.fonts?.sans || site.fonts?.body || '';
-        const bodyName = site.fonts?.body || site.fonts?.sans || site.fonts?.display || '';
-        const dispFont = safeFontStack(displayName, /serif/i.test(displayName) ? 'Georgia, serif' : 'system-ui, sans-serif');
-        const bodyFont = safeFontStack(bodyName, 'system-ui, sans-serif');
-        const archetype = state.lang === 'zh' ? (site.archetypeZh || site.archetype) : site.archetype;
+        const spec = TYPO_SPECIMENS[site.slug] || {
+          headline: site.name,
+          bodyZh: '标题定气场，正文保可读，等宽用于编号与微标注。',
+          bodyEn: 'Display sets tone, body ensures readability, mono carries precision metadata.',
+          mono: getSiteFonts(site).join(' · ')
+        };
+        const dispFamily = safeFontStack(site.fonts?.display, 'sans-serif');
+        const serifFamily = safeFontStack(site.fonts?.serif, 'serif');
+        const bodyFamily = safeFontStack(site.fonts?.body || site.fonts?.sans || site.fonts?.display, 'sans-serif');
+        const monoFamily = safeFontStack(site.fonts?.mono || 'JetBrains Mono', 'monospace');
+        const accentHex = safeHexColor(site.tokens?.['--taste-accent'] || site.palette?.[0]?.hex, '#0b41c2');
 
         const article = document.createElement('article');
-        article.className = 'type-card';
+        article.className = 'typo-card';
 
-        const preview = document.createElement('div');
-        preview.className = 'type-preview';
-        preview.style.backgroundColor = ground;
-        preview.style.color = ink;
+        const sheet = document.createElement('div');
+        sheet.className = 'typo-sheet';
 
-        const topRow = document.createElement('div');
-        topRow.className = 'type-preview-top';
-        const siteSpan = document.createElement('span');
-        siteSpan.textContent = site.name;
+        const top = document.createElement('div');
+        top.className = 'typo-top';
+        const siteLabel = document.createElement('span');
+        siteLabel.className = 'typo-site-name';
+        const dot = document.createElement('span');
+        dot.className = 'detail-dot';
+        dot.style.backgroundColor = accentHex;
+        const nameTxt = document.createElement('span');
+        nameTxt.textContent = site.name;
+        siteLabel.append(dot, nameTxt);
+        const countTag = document.createElement('span');
+        countTag.textContent = getSiteFonts(site).length + ' faces';
+        top.append(siteLabel, countTag);
+
+        const heroRow = document.createElement('div');
+        heroRow.className = 'typo-hero-row';
+        const glyph = document.createElement('div');
+        glyph.className = 'typo-glyph';
+        glyph.style.fontFamily = dispFamily;
+        if (site.slug === 'daylight') glyph.style.fontWeight = '400';
+        glyph.textContent = 'Aa';
+
+        const headlineWrap = document.createElement('div');
+        headlineWrap.className = 'typo-headline-wrap';
+        const headline = document.createElement('div');
+        headline.className = 'typo-headline';
+        headline.style.fontFamily = dispFamily;
+        if (site.slug === 'daylight') headline.style.fontWeight = '400';
+        headline.textContent = spec.headline;
+        if (spec.italic) {
+          const em = document.createElement('em');
+          em.style.fontFamily = site.fonts?.serif ? serifFamily : dispFamily;
+          em.style.fontWeight = '400';
+          em.style.marginLeft = '6px';
+          em.textContent = spec.italic;
+          headline.appendChild(em);
+        }
+        headlineWrap.appendChild(headline);
+        heroRow.append(glyph, headlineWrap);
+
+        const bodySample = document.createElement('p');
+        bodySample.className = 'typo-body-sample';
+        bodySample.style.fontFamily = bodyFamily;
+        bodySample.textContent = state.lang === 'zh' ? spec.bodyZh : spec.bodyEn;
+
+        const monoSample = document.createElement('div');
+        monoSample.className = 'typo-mono-sample';
+        monoSample.style.fontFamily = monoFamily;
+        monoSample.textContent = spec.mono;
+
+        sheet.append(top, heroRow, bodySample, monoSample);
+
+        const meta = document.createElement('div');
+        meta.className = 'typo-meta';
+        const roleList = document.createElement('div');
+        roleList.className = 'font-role-list';
+        getFontRoleEntries(site).forEach((entry) => {
+          const pill = document.createElement('span');
+          pill.className = 'font-role-pill';
+          const k = document.createElement('span');
+          k.className = 'font-role-k';
+          k.textContent = entry.role;
+          const v = document.createElement('span');
+          v.className = 'font-role-v';
+          v.style.fontFamily = safeFontStack(entry.family, entry.fallback);
+          v.textContent = entry.family;
+          pill.append(k, v);
+          roleList.appendChild(pill);
+        });
+        meta.appendChild(roleList);
+
+        const foot = document.createElement('div');
+        foot.className = 'card-foot';
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'act-btn primary';
+        copyBtn.dataset.copyFonts = site.slug;
+        copyBtn.textContent = t('copyFonts');
+        const group = document.createElement('div');
+        group.className = 'action-group';
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'act-btn';
+        openBtn.dataset.open = site.slug;
+        openBtn.dataset.scope = 'fonts';
+        openBtn.textContent = t('openSite');
+        group.appendChild(openBtn);
+        foot.append(copyBtn, group);
+
+        article.append(sheet, meta, foot);
+        host.appendChild(article);
+      });
+
+      bindCommonCardEvents(host);
+    }
+
+    function renderColorsView(host) {
+      const list = filterSites();
+      if (!list.length) return renderEmpty(host);
+      host.className = 'gallery-grid';
+      host.textContent = '';
+
+      list.forEach((site) => {
+        const tk = site.tokens || {};
+        const ground = safeHexColor(tk['--taste-ground'] || site.palette?.[0]?.hex, '#141416');
+        const surface = safeHexColor(tk['--taste-surface'] || site.palette?.[1]?.hex, '#20222a');
+        const accent = safeHexColor(tk['--taste-accent'] || site.palette?.[site.palette.length - 1]?.hex, '#0b41c2');
+        const groundInk = pickContrastInk(ground);
+        const surfaceInk = pickContrastInk(surface);
+        const accentInk = safeHexColor(tk['--taste-accent-ink'], '') || pickContrastInk(accent);
+        const primaryShare = site.palette?.[0]?.share || 50;
+
+        const article = document.createElement('article');
+        article.className = 'color-card';
+
+        const stage = document.createElement('div');
+        stage.className = 'color-stage';
+        stage.style.backgroundColor = ground;
+        stage.style.color = groundInk;
+
+        const top = document.createElement('div');
+        top.className = 'color-stage-top';
+        const title = document.createElement('span');
+        title.className = 'color-stage-title';
+        title.textContent = site.name;
+        const tag = document.createElement('span');
+        tag.className = 'color-stage-tag';
+        tag.textContent = ground.toUpperCase() + ' · ' + primaryShare + '%';
+        top.append(title, tag);
+
+        const surfaceCard = document.createElement('div');
+        surfaceCard.className = 'color-surface-card';
+        surfaceCard.style.backgroundColor = surface;
+        surfaceCard.style.color = surfaceInk;
+
+        const surfInfo = document.createElement('div');
+        surfInfo.className = 'color-surface-info';
+        const surfLabel = document.createElement('span');
+        surfLabel.className = 'color-surface-label';
+        surfLabel.textContent = t('surfaceLabel');
+        const surfSub = document.createElement('span');
+        surfSub.className = 'color-surface-sub';
+        surfSub.textContent = surface.toUpperCase() + ' / ' + surfaceInk.toUpperCase();
+        surfInfo.append(surfLabel, surfSub);
+
         const accPill = document.createElement('span');
-        accPill.style.display = 'inline-flex';
-        accPill.style.alignItems = 'center';
-        accPill.style.gap = '5px';
-        accPill.style.padding = '2px 8px';
-        accPill.style.borderRadius = '999px';
-        accPill.style.backgroundColor = 'color-mix(in srgb, currentColor 12%, transparent)';
-        const accDot = document.createElement('span');
-        accDot.style.width = '8px';
-        accDot.style.height = '8px';
-        accDot.style.borderRadius = '50%';
-        accDot.style.backgroundColor = accent;
-        accDot.style.display = 'inline-block';
-        accDot.style.border = '1px solid rgba(255,255,255,0.4)';
-        const accLbl = document.createElement('span');
-        accLbl.textContent = accent;
-        accPill.append(accDot, accLbl);
-        topRow.append(siteSpan, accPill);
+        accPill.className = 'color-accent-pill';
+        accPill.style.backgroundColor = accent;
+        accPill.style.color = accentInk;
+        accPill.textContent = accent.toUpperCase();
 
-        const headEl = document.createElement('div');
-        headEl.className = 'type-specimen-head';
-        headEl.style.fontFamily = dispFont;
-        headEl.textContent = site.name + ' · Aa Bb';
+        surfaceCard.append(surfInfo, accPill);
+        stage.append(top, surfaceCard);
 
-        const bodyEl = document.createElement('div');
-        bodyEl.className = 'type-specimen-body';
-        bodyEl.style.fontFamily = bodyFont;
-        bodyEl.textContent = archetype;
-
-        preview.append(topRow, headEl, bodyEl);
-
-        // Non-interactive proportional bar (hex chips below own the single copy action per color)
         const bar = document.createElement('div');
-        bar.className = 'palette-bar';
+        bar.className = 'palette-bar color-ratio-bar';
         bar.setAttribute('aria-hidden', 'true');
         (site.palette || []).forEach((p) => {
           const seg = document.createElement('div');
           seg.className = 'palette-seg-static';
-          seg.style.flex = String(Number(p.share || 10));
+          seg.style.flex = '0 0 ' + Number(p.share || 10) + '%';
           seg.style.backgroundColor = safeHexColor(p.hex, '#141416');
           bar.appendChild(seg);
         });
 
         const meta = document.createElement('div');
-        meta.className = 'type-meta';
-
-        const fontTags = document.createElement('div');
-        fontTags.className = 'font-tags';
-        getSiteFonts(site).forEach((f) => {
-          const tag = document.createElement('span');
-          tag.className = 'font-tag';
-          tag.textContent = f;
-          fontTags.appendChild(tag);
-        });
-
+        meta.className = 'color-meta';
         const hexChips = document.createElement('div');
         hexChips.className = 'hex-chips';
         (site.palette || []).forEach((p) => {
@@ -2494,33 +3731,32 @@
           const hexTxt = document.createElement('span');
           hexTxt.textContent = p.hex;
           const pctTxt = document.createElement('span');
-          pctTxt.style.opacity = '0.65';
+          pctTxt.className = 'hex-role';
           pctTxt.textContent = p.share + '%';
           chip.append(dot, hexTxt, pctTxt);
           hexChips.appendChild(chip);
         });
-
-        meta.append(fontTags, hexChips);
+        meta.appendChild(hexChips);
 
         const foot = document.createElement('div');
         foot.className = 'card-foot';
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className = 'act-btn primary';
-        copyBtn.dataset.copyPalette = site.slug;
-        copyBtn.textContent = t('copyPalette');
+        copyBtn.dataset.copyColors = site.slug;
+        copyBtn.textContent = t('copyColors');
         const group = document.createElement('div');
         group.className = 'action-group';
         const openBtn = document.createElement('button');
         openBtn.type = 'button';
         openBtn.className = 'act-btn';
         openBtn.dataset.open = site.slug;
-        openBtn.dataset.scope = 'palette';
+        openBtn.dataset.scope = 'colors';
         openBtn.textContent = t('openSite');
         group.appendChild(openBtn);
         foot.append(copyBtn, group);
 
-        article.append(preview, bar, meta, foot);
+        article.append(stage, bar, meta, foot);
         host.appendChild(article);
       });
 
@@ -2535,20 +3771,22 @@
         const craft = site.craft || {};
         const title = state.lang === 'zh' ? (site.interaction?.nameZh || site.interaction?.name) : site.interaction?.name;
         const summary = state.lang === 'zh' ? (craft.summaryZh || craft.summary) : craft.summary;
-        const recipe = state.lang === 'zh' ? (craft.recreationRecipeZh || site.interaction?.reuseRecipe) : (craft.recreationRecipe || site.interaction?.reuseRecipe);
         const accent = safeHexColor(site.tokens?.['--taste-accent'] || site.palette?.[0]?.hex, '#0b41c2');
-        const motion = state.lang === 'zh' ? (craft.motionEngineZh || craft.motionEngine) : craft.motionEngine;
+        const timing = site.interaction?.timing || craft.motionEngine || '';
 
         return (
           '<article class="detail-card">' +
+            '<div class="detail-stage-wrap">' +
+              '<span class="detail-play-cue">' + escHtml(t('playCue')) + '</span>' +
+              renderDetailStage(site) +
+            '</div>' +
             '<div class="detail-card-body">' +
               '<div class="detail-top">' +
                 '<span class="detail-source"><span class="detail-dot" style="background:' + accent + '"></span>' + escHtml(site.name) + '</span>' +
-                '<span class="detail-timing">' + escHtml(motion || site.interaction?.timing || '') + '</span>' +
+                '<span class="detail-timing" title="' + escHtml(timing) + '">' + escHtml(timing) + '</span>' +
               '</div>' +
               '<h3 class="detail-title">' + escHtml(title) + '</h3>' +
               '<p class="detail-summary">' + escHtml(summary) + '</p>' +
-              '<p class="detail-recipe">' + escHtml(recipe) + '</p>' +
             '</div>' +
             '<div class="card-foot">' +
               '<button type="button" class="act-btn primary" data-copy-detail="' + escHtml(site.slug) + '">' + escHtml(t('copyDetail')) + '</button>' +
@@ -2561,6 +3799,7 @@
         );
       }).join('');
 
+      bindDetailStageInteractions(host);
       bindCommonCardEvents(host);
     }
 
@@ -2614,10 +3853,16 @@
           if (site) copyText(buildScopedPrompt(site, 'style'), t('copied') + ' · ' + site.name);
         });
       });
-      host.querySelectorAll('[data-copy-palette]').forEach((btn) => {
+      host.querySelectorAll('[data-copy-fonts]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const site = SITES.find((s) => s.slug === btn.dataset.copyPalette);
-          if (site) copyText(buildScopedPrompt(site, 'palette'), t('copied') + ' · ' + site.name);
+          const site = SITES.find((s) => s.slug === btn.dataset.copyFonts);
+          if (site) copyText(buildScopedPrompt(site, 'fonts'), t('copied') + ' · ' + site.name);
+        });
+      });
+      host.querySelectorAll('[data-copy-colors]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const site = SITES.find((s) => s.slug === btn.dataset.copyColors);
+          if (site) copyText(buildScopedPrompt(site, 'colors'), t('copied') + ' · ' + site.name);
         });
       });
       host.querySelectorAll('[data-copy-detail]').forEach((btn) => {
@@ -2630,7 +3875,8 @@
 
     function renderActiveView() {
       const host = $('viewHost');
-      if (state.category === 'palette') renderPaletteView(host);
+      if (state.category === 'fonts') renderFontsView(host);
+      else if (state.category === 'colors') renderColorsView(host);
       else if (state.category === 'details') renderDetailsView(host);
       else if (state.category === 'rules') renderRulesView(host);
       else renderSitesView(host);
@@ -2713,7 +3959,8 @@
             '<div class="prompt-top">' +
               '<div class="scope-pills" role="group" aria-label="Prompt scope">' +
                 '<button type="button" class="scope-pill" data-scope="style" aria-pressed="' + (state.drawerScope === 'style') + '">' + escHtml(t('scopeStyle')) + '</button>' +
-                '<button type="button" class="scope-pill" data-scope="palette" aria-pressed="' + (state.drawerScope === 'palette') + '">' + escHtml(t('scopePalette')) + '</button>' +
+                '<button type="button" class="scope-pill" data-scope="fonts" aria-pressed="' + (state.drawerScope === 'fonts') + '">' + escHtml(t('scopeFonts')) + '</button>' +
+                '<button type="button" class="scope-pill" data-scope="colors" aria-pressed="' + (state.drawerScope === 'colors') + '">' + escHtml(t('scopeColors')) + '</button>' +
                 '<button type="button" class="scope-pill" data-scope="detail" aria-pressed="' + (state.drawerScope === 'detail') + '">' + escHtml(t('scopeDetail')) + '</button>' +
               '</div>' +
               '<button type="button" class="act-btn primary" id="copyDrawerPrompt">' + escHtml(t('copyBtn')) + '</button>' +

@@ -74,7 +74,10 @@ if (fs.existsSync(atlasTplPath)) {
       js.match(/function escHtml\([\s\S]*?\n    \}/)?.[0],
       js.match(/function shellSingleQuote\([\s\S]*?\n    \}/)?.[0],
       js.match(/function safeCssVal\([\s\S]*?\n    \}/)?.[0],
-      js.match(/function renderMiniStage\([\s\S]*?\n    \}/)?.[0]
+      js.match(/function safeHexColor\([\s\S]*?\n    \}/)?.[0],
+      js.match(/function pickContrastInk\([\s\S]*?\n    \}/)?.[0],
+      js.match(/function renderMiniStage\([\s\S]*?\n    \}/)?.[0],
+      js.match(/function renderDetailStage\([\s\S]*?\n    \}/)?.[0]
     ].filter(Boolean).join('\n');
     const ctx = vm.createContext({});
     vm.runInContext(fnBlock, ctx);
@@ -102,6 +105,8 @@ if (fs.existsSync(atlasTplPath)) {
       try {
         const rendered = ctx.renderMiniStage(syntheticSite);
         assert(typeof rendered === 'string' && rendered.includes('Studio $&amp; Co'), 'Generic renderMiniStage failed for 11th site');
+        const detailRendered = ctx.renderDetailStage(syntheticSite);
+        assert(typeof detailRendered === 'string' && detailRendered.includes('Studio $&amp; Co'), 'Generic renderDetailStage failed for 11th site');
       } catch (err) {
         errors.push(`Generic renderMiniStage threw on 11th site: ${err.message}`);
       }

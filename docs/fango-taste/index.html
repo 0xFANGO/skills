@@ -435,6 +435,7 @@
     }
 
     .swatch-seg:hover { filter: brightness(1.08); }
+    .palette-seg-static { height: 100%; }
 
     .card-body {
       padding: 18px 20px 14px;
@@ -451,20 +452,14 @@
       gap: 10px;
     }
 
-    .card-title-btn {
-      border: 0;
-      background: transparent;
-      padding: 0;
+    .card-title {
       margin: 0;
       font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.25;
-      text-align: left;
-      cursor: pointer;
       color: var(--ink);
     }
-    .card-title-btn:hover { color: var(--accent); }
 
     .card-domain {
       font-family: var(--font-mono);
@@ -1200,7 +1195,7 @@
       .search-input { height: 38px; font-size: 13.5px; }
 
       .card-body { padding: 14px 16px 12px; gap: 6px; }
-      .card-title-btn { font-size: 16.5px; }
+      .card-title { font-size: 16.5px; }
       .card-foot { padding: 10px 16px 14px; }
       .act-btn, .act-link { height: 34px; padding: 0 11px; font-size: 12.5px; }
 
@@ -1856,7 +1851,7 @@
 
   <!-- Specimen Drawer -->
   <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
-  <aside class="drawer" id="craftDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" tabindex="-1">
+  <aside class="drawer" id="craftDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" tabindex="-1" inert>
     <div class="drawer-head">
       <div>
         <h2 class="drawer-title" id="drawerTitle"></h2>
@@ -1868,7 +1863,7 @@
   </aside>
 
   <!-- Absorb Site Modal -->
-  <div class="modal-backdrop" id="absorbModal" role="dialog" aria-modal="true" aria-labelledby="absorbTitle" aria-hidden="true">
+  <div class="modal-backdrop" id="absorbModal" role="dialog" aria-modal="true" aria-labelledby="absorbTitle" aria-hidden="true" inert>
     <div class="modal-card">
       <div class="modal-head">
         <h2 id="absorbTitle" data-i18n="absorbTitle">收录新站点</h2>
@@ -2076,8 +2071,19 @@
 
     function safeCssVal(val, fallback) {
       const s = String(val ?? '').trim();
-      if (!s || /[<>{};"'()]|expression|url\s*\(/i.test(s)) return fallback;
+      if (!s || /[<>{};"'()&\r\n]|\/\*|\*\/|expression|url\s*\(|@import/i.test(s)) return fallback;
       return s;
+    }
+
+    function safeHexColor(val, fallback) {
+      const s = String(val ?? '').trim();
+      return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+    }
+
+    function safeFontStack(name, fallback) {
+      const clean = String(name ?? '').replace(/['"]/g, '').trim();
+      if (!clean || !/^[A-Za-z0-9 ,_-]+$/.test(clean)) return fallback;
+      return clean + ', ' + fallback;
     }
 
     let toastTimer = null;
@@ -2108,7 +2114,8 @@
     }
 
     function getSiteFonts(site) {
-      return [site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.mono].filter(Boolean);
+      const raw = [site.fonts.display, site.fonts.serif, site.fonts.sans, site.fonts.body, site.fonts.mono].filter(Boolean);
+      return [...new Set(raw)];
     }
 
     // Concise, human-readable 1-2 sentence prompts grouped cleanly by user intent
@@ -2279,6 +2286,12 @@
       }
     }
 
+    function syncCatTabSelection() {
+      $('catTabs').querySelectorAll('.cat-tab').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.cat === state.category));
+      });
+    }
+
     function renderCatTabs() {
       const tabs = [
         { id: 'sites', label: t('catSites'), count: SITES.length },
@@ -2296,7 +2309,7 @@
       host.querySelectorAll('.cat-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.category = btn.dataset.cat;
-          renderCatTabs();
+          syncCatTabSelection();
           syncSearchBox();
           renderActiveView();
         });
@@ -2365,7 +2378,7 @@
             '<div class="palette-bar">' + swatches + '</div>' +
             '<div class="card-body">' +
               '<div class="card-head">' +
-                '<button type="button" class="card-title-btn" data-open="' + escHtml(site.slug) + '">' + escHtml(site.name) + '</button>' +
+                '<h3 class="card-title">' + escHtml(site.name) + '</h3>' +
                 '<a class="card-domain" href="' + escHtml(site.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(site.displayUrl) + '</a>' +
               '</div>' +
               '<p class="card-archetype">' + escHtml(archetype) + '</p>' +
@@ -2389,46 +2402,127 @@
       const list = filterSites();
       if (!list.length) return renderEmpty(host);
       host.className = 'gallery-grid';
-      host.innerHTML = list.map((site) => {
-        const ground = safeCssVal(site.tokens?.['--taste-ground'] || site.palette?.[0]?.hex, '#f6f6f3');
-        const ink = safeCssVal(site.tokens?.['--taste-ink'] || '#121316', '#121316');
-        const accent = safeCssVal(site.tokens?.['--taste-accent'] || '#0b41c2', '#0b41c2');
-        const dispFont = safeCssVal(String(site.tokens?.['--taste-display'] || site.tokens?.['--taste-sans'] || '').replace(/['"]/g, ''), 'var(--font-display)');
-        const bodyFont = safeCssVal(String(site.tokens?.['--taste-sans'] || '').replace(/['"]/g, ''), 'var(--font-sans)');
-        const archetype = state.lang === 'zh' ? (site.archetypeZh || site.archetype) : site.archetype;
-        const swatches = (site.palette || []).map((p) =>
-          '<button type="button" class="swatch-seg" data-hex="' + escHtml(p.hex) + '" style="flex:' + Number(p.share || 10) + ';background:' + safeCssVal(p.hex, '#141416') + '" title="' + escHtml(p.hex) + '" aria-label="Copy ' + escHtml(p.hex) + '"></button>'
-        ).join('');
-        const fontTags = getSiteFonts(site).map((f) => '<span class="font-tag">' + escHtml(f) + '</span>').join('');
-        const hexChips = (site.palette || []).map((p) =>
-          '<button type="button" class="hex-chip" data-hex="' + escHtml(p.hex) + '">' +
-            '<span class="hex-dot" style="background:' + safeCssVal(p.hex, '#141416') + '"></span>' +
-            '<span>' + escHtml(p.hex) + '</span>' +
-            '<span style="opacity:.65">' + escHtml(p.share) + '%</span>' +
-          '</button>'
-        ).join('');
+      host.innerHTML = '';
 
-        return (
-          '<article class="type-card">' +
-            '<div class="type-preview" style="background:' + ground + ';color:' + ink + '">' +
-              '<div class="type-preview-top"><span>' + escHtml(site.name) + '</span><span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, currentColor 12%, transparent)"><span style="width:8px;height:8px;border-radius:50%;background:' + accent + ';display:inline-block;border:1px solid rgba(255,255,255,0.4)"></span><span>' + escHtml(accent) + '</span></span></div>' +
-              '<div class="type-specimen-head" style="font-family:' + dispFont + '">' + escHtml(site.name) + ' · Aa Bb</div>' +
-              '<div class="type-specimen-body" style="font-family:' + bodyFont + '">' + escHtml(archetype) + '</div>' +
-            '</div>' +
-            '<div class="palette-bar">' + swatches + '</div>' +
-            '<div class="type-meta">' +
-              '<div class="font-tags">' + fontTags + '</div>' +
-              '<div class="hex-chips">' + hexChips + '</div>' +
-            '</div>' +
-            '<div class="card-foot">' +
-              '<button type="button" class="act-btn primary" data-copy-palette="' + escHtml(site.slug) + '">' + escHtml(t('copyPalette')) + '</button>' +
-              '<div class="action-group">' +
-                '<button type="button" class="act-btn" data-open="' + escHtml(site.slug) + '" data-scope="palette">' + escHtml(t('openSite')) + '</button>' +
-              '</div>' +
-            '</div>' +
-          '</article>'
-        );
-      }).join('');
+      list.forEach((site) => {
+        const ground = safeHexColor(site.tokens?.['--taste-ground'] || site.palette?.[0]?.hex, '#f6f6f3');
+        const ink = safeHexColor(site.tokens?.['--taste-ink'], '#121316');
+        const accent = safeHexColor(site.tokens?.['--taste-accent'], '#0b41c2');
+        const displayName = site.fonts?.display || site.fonts?.serif || site.fonts?.sans || site.fonts?.body || '';
+        const bodyName = site.fonts?.body || site.fonts?.sans || site.fonts?.display || '';
+        const dispFont = safeFontStack(displayName, /serif/i.test(displayName) ? 'Georgia, serif' : 'system-ui, sans-serif');
+        const bodyFont = safeFontStack(bodyName, 'system-ui, sans-serif');
+        const archetype = state.lang === 'zh' ? (site.archetypeZh || site.archetype) : site.archetype;
+
+        const article = document.createElement('article');
+        article.className = 'type-card';
+
+        const preview = document.createElement('div');
+        preview.className = 'type-preview';
+        preview.style.backgroundColor = ground;
+        preview.style.color = ink;
+
+        const topRow = document.createElement('div');
+        topRow.className = 'type-preview-top';
+        const siteSpan = document.createElement('span');
+        siteSpan.textContent = site.name;
+        const accPill = document.createElement('span');
+        accPill.style.display = 'inline-flex';
+        accPill.style.alignItems = 'center';
+        accPill.style.gap = '5px';
+        accPill.style.padding = '2px 8px';
+        accPill.style.borderRadius = '999px';
+        accPill.style.backgroundColor = 'color-mix(in srgb, currentColor 12%, transparent)';
+        const accDot = document.createElement('span');
+        accDot.style.width = '8px';
+        accDot.style.height = '8px';
+        accDot.style.borderRadius = '50%';
+        accDot.style.backgroundColor = accent;
+        accDot.style.display = 'inline-block';
+        accDot.style.border = '1px solid rgba(255,255,255,0.4)';
+        const accLbl = document.createElement('span');
+        accLbl.textContent = accent;
+        accPill.append(accDot, accLbl);
+        topRow.append(siteSpan, accPill);
+
+        const headEl = document.createElement('div');
+        headEl.className = 'type-specimen-head';
+        headEl.style.fontFamily = dispFont;
+        headEl.textContent = site.name + ' · Aa Bb';
+
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'type-specimen-body';
+        bodyEl.style.fontFamily = bodyFont;
+        bodyEl.textContent = archetype;
+
+        preview.append(topRow, headEl, bodyEl);
+
+        // Non-interactive proportional bar (hex chips below own the single copy action per color)
+        const bar = document.createElement('div');
+        bar.className = 'palette-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        (site.palette || []).forEach((p) => {
+          const seg = document.createElement('div');
+          seg.className = 'palette-seg-static';
+          seg.style.flex = String(Number(p.share || 10));
+          seg.style.backgroundColor = safeHexColor(p.hex, '#141416');
+          bar.appendChild(seg);
+        });
+
+        const meta = document.createElement('div');
+        meta.className = 'type-meta';
+
+        const fontTags = document.createElement('div');
+        fontTags.className = 'font-tags';
+        getSiteFonts(site).forEach((f) => {
+          const tag = document.createElement('span');
+          tag.className = 'font-tag';
+          tag.textContent = f;
+          fontTags.appendChild(tag);
+        });
+
+        const hexChips = document.createElement('div');
+        hexChips.className = 'hex-chips';
+        (site.palette || []).forEach((p) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'hex-chip';
+          chip.dataset.hex = p.hex;
+          const dot = document.createElement('span');
+          dot.className = 'hex-dot';
+          dot.style.backgroundColor = safeHexColor(p.hex, '#141416');
+          const hexTxt = document.createElement('span');
+          hexTxt.textContent = p.hex;
+          const pctTxt = document.createElement('span');
+          pctTxt.style.opacity = '0.65';
+          pctTxt.textContent = p.share + '%';
+          chip.append(dot, hexTxt, pctTxt);
+          hexChips.appendChild(chip);
+        });
+
+        meta.append(fontTags, hexChips);
+
+        const foot = document.createElement('div');
+        foot.className = 'card-foot';
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'act-btn primary';
+        copyBtn.dataset.copyPalette = site.slug;
+        copyBtn.textContent = t('copyPalette');
+        const group = document.createElement('div');
+        group.className = 'action-group';
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'act-btn';
+        openBtn.dataset.open = site.slug;
+        openBtn.dataset.scope = 'palette';
+        openBtn.textContent = t('openSite');
+        group.appendChild(openBtn);
+        foot.append(copyBtn, group);
+
+        article.append(preview, bar, meta, foot);
+        host.appendChild(article);
+      });
 
       bindCommonCardEvents(host);
     }
@@ -2442,7 +2536,7 @@
         const title = state.lang === 'zh' ? (site.interaction?.nameZh || site.interaction?.name) : site.interaction?.name;
         const summary = state.lang === 'zh' ? (craft.summaryZh || craft.summary) : craft.summary;
         const recipe = state.lang === 'zh' ? (craft.recreationRecipeZh || site.interaction?.reuseRecipe) : (craft.recreationRecipe || site.interaction?.reuseRecipe);
-        const accent = safeCssVal(site.tokens?.['--taste-accent'] || site.palette?.[0]?.hex, '#0b41c2');
+        const accent = safeHexColor(site.tokens?.['--taste-accent'] || site.palette?.[0]?.hex, '#0b41c2');
         const motion = state.lang === 'zh' ? (craft.motionEngineZh || craft.motionEngine) : craft.motionEngine;
 
         return (
@@ -2668,8 +2762,10 @@
         btn.addEventListener('click', () => copyText(btn.dataset.hex, t('copied') + ' ' + btn.dataset.hex));
       });
 
+      $('drawerBody').scrollTop = 0;
       $('drawerBackdrop').classList.add('open');
       $('drawerBackdrop').setAttribute('aria-hidden', 'false');
+      $('craftDrawer').inert = false;
       $('craftDrawer').classList.add('open');
       $('craftDrawer').setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
@@ -2685,6 +2781,7 @@
       $('drawerBackdrop').setAttribute('aria-hidden', 'true');
       $('craftDrawer').classList.remove('open');
       $('craftDrawer').setAttribute('aria-hidden', 'true');
+      $('craftDrawer').inert = true;
       document.body.style.overflow = '';
       activeOverlay = null;
       setBackgroundInert(false);
@@ -2705,7 +2802,7 @@
         : 'Use $fango-taste to absorb ' + safeUrl + ': measure palette, typography, and signature craft, generate its standalone preset and 1:1 canvas, and rebuild Taste Atlas & Demo with zero source assets.';
       const cli = [
         'node skills/fango-taste/scripts/absorb-taste.mjs probe ' + shellSingleQuote(safeUrl) + ' --deep --out /tmp/site-spec.json',
-        'node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/site-spec.json --update'
+        'node skills/fango-taste/scripts/absorb-taste.mjs add /tmp/site-spec.json'
       ].join('\n');
       $('absorbPromptOut').textContent = prompt;
       $('absorbCliOut').textContent = cli;
@@ -2714,6 +2811,7 @@
     function openAbsorbModal(invoker) {
       lastInvoker = invoker || document.activeElement;
       updateAbsorbPreview();
+      $('absorbModal').inert = false;
       $('absorbModal').classList.add('open');
       $('absorbModal').setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
@@ -2725,6 +2823,7 @@
     function closeAbsorbModal() {
       $('absorbModal').classList.remove('open');
       $('absorbModal').setAttribute('aria-hidden', 'true');
+      $('absorbModal').inert = true;
       document.body.style.overflow = '';
       activeOverlay = null;
       setBackgroundInert(false);

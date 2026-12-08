@@ -1642,18 +1642,23 @@ body.xray-on [data-xray-zone] {
         const prompt = cur.slug === 'fango-default'
           ? '用 $fango-taste 默认暖纸编辑风格做这个页面：沿用它的配色、字体和版式节奏，保持简洁克制。'
           : '用 $fango-taste 的 ' + cur.slug + ' 风格做这个页面：沿用它的配色、字体与圆角节奏，使用原创文案和图形。';
-        const done = () => showDemoToast('Copied ' + cur.name + ' prompt');
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(prompt).then(done).catch(done);
-        } else {
+        const onOk = () => showDemoToast('Copied ' + cur.name + ' prompt');
+        const onFail = () => showDemoToast('Copy failed');
+        const fallback = () => {
           const ta = document.createElement('textarea');
           ta.value = prompt;
           ta.style.cssText = 'position:fixed;opacity:0';
           document.body.appendChild(ta);
           ta.select();
-          try { document.execCommand('copy'); } catch {}
+          let ok = false;
+          try { ok = Boolean(document.execCommand('copy')); } catch {}
           document.body.removeChild(ta);
-          done();
+          if (ok) onOk(); else onFail();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(prompt).then(onOk).catch(fallback);
+        } else {
+          fallback();
         }
       });
     }

@@ -787,13 +787,13 @@ async function cmdProbe(args) {
   if (flags.rea || flags.deep) {
     reaEvidence = await probeWithRea(resolved);
     if (reaEvidence && reaEvidence.scriptsExported > 0) {
-      method += '+rea';
+      method += '+deep';
       for (const [lib, hits] of Object.entries(reaEvidence.engineHits)) {
         if (!measured.signals.some((s) => s.item.toLowerCase() === lib.toLowerCase())) {
           measured.signals.push({
             item: lib,
             status: 'inferred',
-            evidence: `${hits} keyword signal(s) across ${reaEvidence.scriptsExported} REA-exported script(s); verify active call sites before promoting to confirmed`
+            evidence: `${hits} keyword signal(s) across ${reaEvidence.scriptsExported} exported script(s); verify active call sites before promoting to confirmed`
           });
         }
       }
@@ -815,7 +815,7 @@ async function cmdProbe(args) {
   const detectedEngines = reaEvidence ? Object.keys(reaEvidence.engineHits) : [];
   const motionEngine = detectedEngines.length
     ? detectedEngines.join(' + ')
-    : 'CSS Transitions (Refine after REA script inspection)';
+    : 'CSS Transitions (Refine after live script inspection)';
 
   const cleanTitle =
     String(measured.title || displayUrl)
@@ -879,10 +879,10 @@ async function cmdProbe(args) {
     },
     craft: {
       motionEngine,
-      summary: 'Distill 1-sentence motion and rendering architecture summary after REA bundle inspection.',
-      summaryZh: '完成 REA 脚本与资源解构后，补全一句动效与视觉渲染机制总结。',
+      summary: 'Distill 1-sentence motion and rendering architecture summary after live bundle inspection.',
+      summaryZh: '完成脚本与资源采样后，补全一句动效与视觉渲染机制总结。',
       visualLayers: reaEvidence?.notableAssets?.length
-        ? `REA observed ${reaEvidence.notableAssets.length} media/asset URL(s): ${reaEvidence.notableAssets
+        ? `Live capture observed ${reaEvidence.notableAssets.length} media/asset URL(s): ${reaEvidence.notableAssets
             .slice(0, 4)
             .map((u) => path.basename(u))
             .join(', ')}. Refine layer composition notes.`
@@ -893,8 +893,8 @@ async function cmdProbe(args) {
       recreationRecipe: 'Write an original zero-copyrighted-asset recreation recipe using CSS tokens, open fonts, and standard web APIs.',
       recreationRecipeZh: '写出不复用原站版权素材的原创复刻配方（CSS token + 开源字体 + 标准 Web 能力）。',
       evidence: reaEvidence
-        ? `REA probe (${method}): exported ${reaEvidence.scriptsExported} script(s); keyword signals: ${detectedEngines.join(', ') || 'none'}.`
-        : `Surface probe (${method}); run probe with --rea to capture live scripts and network assets.`,
+        ? `Deep probe (${method}): exported ${reaEvidence.scriptsExported} script(s); keyword signals: ${detectedEngines.join(', ') || 'none'}.`
+        : `Surface probe (${method}); run probe with --deep to capture live scripts and network assets.`,
       boundaries: 'Confirmed: live DOM/script signals only. Unconfirmed: source-side build graphs or private authoring projects not visible in minified bundles.',
       boundariesZh: '已确认：实时 DOM 与导出脚本信号。未确认：压缩构建中不可见的源码工程与外部制作工具。'
     },

@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="zh-CN" data-taste="studio-light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fango Taste v2 · Component, Motion &amp; AI Asset Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="__GOOGLE_FONTS_URL__" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" />
+<style>
+__TOKENS_CSS__
+__SURFACES_CSS__
+__COMPONENTS_CSS__
+
+/* Showcase layout refinements (strictly token-driven) */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; overflow-x: clip; }
+a { color: inherit; }
+
+.sc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+.sc-brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--taste-accent);
+  flex: none;
+}
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sc-select {
+  appearance: none;
+  background: var(--taste-surface);
+  color: var(--taste-ink-on-surface, var(--taste-ink));
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-btn-radius);
+  padding: 7px 28px 7px 11px;
+  font-family: var(--taste-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  max-width: min(270px, 56vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sc-select:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 2px;
+}
+
+.sc-section {
+  padding-block: clamp(40px, 6vw, 76px);
+  border-top: 1px solid var(--taste-line);
+}
+.sc-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.sc-section-title {
+  font-family: var(--taste-display);
+  font-size: clamp(1.35rem, 2.3vw, 1.95rem);
+  line-height: 1.24;
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.sc-muted {
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  font-size: 13.5px;
+  margin: 0;
+}
+.sc-hero-copy {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.sc-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.sc-meta-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--taste-line);
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+}
+.sc-swatch-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sc-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--taste-line);
+  display: inline-block;
+}
+.sc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.sc-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sc-ruler-stage {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: calc(var(--taste-radius) - 2px);
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sc-asset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.sc-asset-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+.sc-asset-media {
+  aspect-ratio: 4 / 3;
+}
+.sc-asset-prompt {
+  font-family: var(--taste-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  background: var(--taste-surface-alt);
+  border: 1px solid var(--taste-line);
+  border-radius: calc(var(--taste-radius) - 3px);
+  padding: 10px 12px;
+  margin: 0;
+}
+.sc-footer {
+  padding-block: 36px;
+  border-top: 1px solid var(--taste-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--taste-ink-soft);
+}
+.sc-token-pre {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 14px;
+  border-radius: var(--taste-radius);
+  border: 1px solid var(--taste-line);
+  background: var(--taste-surface-alt);
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.sc-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 120;
+  padding: 10px 14px;
+  border-radius: var(--taste-btn-radius);
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.sc-toast[data-show="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 760px) {
+  .sc-asset-grid { grid-template-columns: 1fr; }
+  .ft-nav-inner { padding-block: 8px; }
+  .sc-hide-sm { display: none; }
+  .sc-prose-split { grid-template-columns: 1fr !important; }
+  .sc-select { max-width: 175px; }
+  .ft-toolbar, .sc-toolbar { gap: 6px; }
+  .ft-card { padding: 18px; }
+}
+</style>
+</head>
+<body class="ft-surface ft-grain">
+
+<header class="ft-nav">
+  <div class="ft-shell ft-nav-inner">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <a class="sc-brand" href="./index.html">
+        <span class="sc-brand-dot" aria-hidden="true"></span>
+        <span>Fango Taste <span class="ft-mono" style="opacity:.65;font-weight:400">v2</span></span>
+      </a>
+      <a class="ft-btn ft-btn-ghost ft-btn-sm sc-hide-sm" href="./index.html">← Atlas</a>
+      <a class="ft-btn ft-btn-ghost ft-btn-sm sc-hide-sm" href="./example/podcast.html">Demo</a>
+    </div>
+
+    <div class="sc-toolbar">
+      <label for="presetPicker" class="sc-hide-sm ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">PRESET</label>
+      <select id="presetPicker" class="sc-select" aria-label="Select visual preset"></select>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-ft-cmdk-trigger title="Open Command Palette">
+        <span>命令</span><kbd class="ft-kbd">⌘K</kbd>
+      </button>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" id="soundToggle" aria-pressed="false" title="Toggle mechanical Web Audio ticks">
+        <span id="soundLabel">静音</span>
+      </button>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-ft-lofi-toggle aria-pressed="false">LO-FI</button>
+    </div>
+  </div>
+</header>
+
+<main class="ft-shell">
+  <!-- Band 1: Asymmetric Editorial Split Hero + Split-Parallax AI Asset -->
+  <section class="ft-hero-split">
+    <div class="sc-hero-copy">
+      <div class="ft-eyebrow">
+        <span class="ft-badge-dot" aria-hidden="true"></span>
+        <span id="heroEyebrow">OPERATE · SWISS DAYLIGHT WORKBENCH</span>
+      </div>
+      <h1 class="ft-display ft-display-zh" id="heroTitle">有骨架、有手感、有原创视觉的界面系统</h1>
+      <p class="ft-lead" id="heroLead">
+        用 1px 细线与明度阶梯取代廉价阴影堆叠；用 14 个零依赖原语、8 个克制微交互与风格化 AI 原创视觉，把通用界面直接拉升到产品级质感。
+      </p>
+      <div class="sc-actions">
+        <button type="button" class="ft-btn ft-btn-primary" data-ft-cmdk-trigger>
+          <span class="ft-slot-label">
+            <span class="ft-slot-track">
+              <span>打开命令面板</span>
+              <span>按 ⌘K 即刻切换 →</span>
+            </span>
+          </span>
+        </button>
+        <button type="button" class="ft-btn ft-btn-ghost" data-ft-drawer-trigger="specDrawer">查看当前施工单</button>
+      </div>
+      <div class="sc-meta-bar">
+        <span class="sc-swatch-inline">
+          <i class="sc-swatch-dot" id="swGround"></i>
+          <i class="sc-swatch-dot" id="swAccent"></i>
+          <span id="metaSlug">studio-light</span>
+        </span>
+        <span id="metaFonts">Inter · Noto Sans SC · JetBrains Mono</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="ft-stage-media" data-ft-parallax="12" style="aspect-ratio:4/3">
+        <span class="ft-stage-media-shadow" aria-hidden="true"></span>
+        <img id="heroAssetImg" src="./assets/showcase/hero-architecture.webp" alt="Original AI-directed architectural ceramic and brushed aluminum sculpture" />
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:12px;">
+        <span class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)" id="heroAssetCaption">AI ORIGINAL · SPLIT FOREGROUND / SHADOW PARALLAX</span>
+        <span class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">MOVE POINTER</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Band 2: Precision KPI Strip + Numeric Odometer Roll -->
+  <section class="sc-section">
+    <div class="sc-section-head" data-ft-reveal>
+      <div>
+        <div class="ft-eyebrow">01 / NUMERIC ODOMETER &amp; TABULAR METRICS</div>
+        <h2 class="sc-section-title">精密指标条与数字滚轮</h2>
+      </div>
+      <div class="ft-segmented" data-ft-segmented id="quarterSwitch" role="tablist" aria-label="Switch metric snapshot">
+        <button type="button" class="ft-segmented-btn" role="tab" aria-selected="true" data-value="v2">v2 基准</button>
+        <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="perf">性能实测</button>
+        <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="scale">组件规模</button>
+      </div>
+    </div>
+
+    <div class="ft-kpi-strip">
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel0">Presets</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal0" data-ft-odometer="13">13</div>
+      </div>
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel1">Core Primitives</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal1" data-ft-odometer="14">14</div>
+      </div>
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel2">Motion Details</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal2" data-ft-odometer="08">08</div>
+      </div>
+      <div class="ft-kpi-cell">
+        <div class="ft-kpi-label" id="kpiLabel3">Motion Engine</div>
+        <div class="ft-kpi-value ft-odometer" id="kpiVal3" data-ft-odometer="9.4 KB">9.4 KB</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Band 3: Asymmetric 1px Hairline Bento (7+5, then 5+7) with Pointer Border Spotlight -->
+  <section class="sc-section">
+    <div class="sc-section-head" data-ft-reveal>
+      <div>
+        <div class="ft-eyebrow">02 / 1PX SPOTLIGHT BENTO &amp; INTERACTION PRIMITIVES</div>
+        <h2 class="sc-section-title">自有组件与惊喜微交互实机演练</h2>
+      </div>
+      <p class="sc-muted">移动鼠标经过卡片边界感受 1px 细线聚光灯，零位移、零模糊光晕。</p>
+    </div>
+
+    <div class="ft-bento">
+      <!-- Cell A (7 cols): Segmented filter + Precision Data Rows -->
+      <article class="ft-card ft-spotlight ft-bento-span-7">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">精密指令行与弹簧分段器</h3>
+            <p class="sc-muted">120ms 零抖动细线高亮 + 物理弹簧切换，适用后台与工具面板。</p>
+          </div>
+          <div class="ft-segmented" data-ft-segmented id="rowFilter" role="tablist" aria-label="Filter primitives">
+            <button type="button" class="ft-segmented-btn" role="tab" aria-selected="true" data-value="all">全部</button>
+            <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="motion">微交互</button>
+            <button type="button" class="ft-segmented-btn" role="tab" aria-selected="false" data-value="layout">版面</button>
+          </div>
+        </div>
+
+        <div id="rowList">
+          <button type="button" class="ft-row" data-cat="motion" aria-current="true">
+            <span><strong style="font-weight:500">1px Pointer Border Spotlight</strong> <span class="sc-muted">· 细线边框聚光</span></span>
+            <span class="ft-badge"><i class="ft-badge-dot"></i>rAF 60fps</span>
+          </button>
+          <button type="button" class="ft-row" data-cat="motion">
+            <span><strong style="font-weight:500">Spring Segmented Control</strong> <span class="sc-muted">· 物理弹簧滑块</span></span>
+            <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">320ms</span>
+          </button>
+          <button type="button" class="ft-row" data-cat="layout">
+            <span><strong style="font-weight:500">Asymmetric Split Hero</strong> <span class="sc-muted">· 1.08fr / 0.92fr 构图</span></span>
+            <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">1140px</span>
+          </button>
+          <button type="button" class="ft-row" data-cat="motion">
+            <span><strong style="font-weight:500">Command Palette &amp; Roving Focus</strong> <span class="sc-muted">· 键盘优先漫游</span></span>
+            <kbd class="ft-kbd">⌘K</kbd>
+          </button>
+          <button type="button" class="ft-row" data-cat="layout">
+            <span><strong style="font-weight:500">CJK Monograph Column</strong> <span class="sc-muted">· 39em 黄金中文行宽</span></span>
+            <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">LH 1.85</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Cell B (5 cols): Optical Tick-Ruler Scrubber -->
+      <article class="ft-card ft-spotlight ft-bento-span-5">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">光学刻度尺切页器</h3>
+            <p class="sc-muted">支持点击与键盘 ← / → 切换，焦点处 1px 展开为 22px 取景框。</p>
+          </div>
+          <span class="ft-mono" id="rulerIndex" style="font-size:12px;color:var(--taste-ink-soft)">01 / 05</span>
+        </div>
+
+        <div class="ft-ruler" data-ft-ruler id="demoRuler" role="group" aria-label="Optical slide scrubber">
+          <button type="button" class="ft-tick" aria-current="true" aria-label="Rule 1" data-value="0"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 2" data-value="1"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 3" data-value="2"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 4" data-value="3"></button>
+          <button type="button" class="ft-tick" aria-current="false" aria-label="Rule 5" data-value="4"></button>
+        </div>
+
+        <div class="sc-ruler-stage" id="rulerStage">
+          <div class="ft-eyebrow" id="rulerKicker">ANTI-SLOP · 01</div>
+          <div>
+            <strong id="rulerHeading" style="display:block;font-size:15px;margin-bottom:6px;">先定 5 行 Design Brief，再写第一行代码</strong>
+            <p class="sc-muted" id="rulerDesc">锁定场景象限、70/20/10 准确色值、版面骨架与本页唯一 1–2 个微交互焦点，从源头避免盲目堆料。</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Cell C (5 cols): Peeling Corner, Chamfer & Quiet Empty State -->
+      <article class="ft-card ft-peel ft-bento-span-5">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">折耳贴纸、45° 切角与空状态</h3>
+            <p class="sc-muted">悬停本卡右下角观察 22px → 36px 折耳；不同流派保持严格几何文法。</p>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+          <button type="button" class="ft-btn ft-btn-primary ft-chamfer">45° 切角主操作</button>
+          <button type="button" class="ft-btn ft-btn-ghost">
+            <span class="ft-slot-label">
+              <span class="ft-slot-track">
+                <span>翻牌按钮</span>
+                <span>机械切换 →</span>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <div class="ft-empty">
+          <span class="ft-badge"><i class="ft-badge-dot"></i>EMPTY STATE</span>
+          <strong style="font-size:14px;color:var(--taste-ink-on-surface,var(--taste-ink))">暂无未处理任务</strong>
+          <span class="sc-muted">克制空状态只留一句话与一个明确入口，不堆砌廉价插画。</span>
+        </div>
+      </article>
+
+      <!-- Cell D (7 cols): Chinese Longform Reading + Timeline -->
+      <article class="ft-card ft-spotlight ft-bento-span-7">
+        <div class="sc-card-head">
+          <div>
+            <h3 class="sc-card-title">中文与中英混排排版样本</h3>
+            <p class="sc-muted">建议切到 <code>editorial-paper</code> 查看宣纸长文效果：行高 1.85、字距 0.012em、数字等宽。</p>
+          </div>
+          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" id="jumpPaperBtn">切换宣纸阅读风</button>
+        </div>
+
+        <div class="sc-prose-split" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,0.75fr);gap:24px;align-items:start;">
+          <div class="ft-prose-zh">
+            <p>
+              好界面的高级感，首先来自<strong>秩序与呼吸感</strong>。英文展示体常用的 <code>-0.04em</code> 紧字距一旦照搬到中文标题，笔画会立刻粘连打架；把中文正文行宽收束在 34–40 字、行高放宽至 1.82，阅读疲劳会明显下降。
+            </p>
+            <blockquote>
+              “删掉 20% 的边框、徽章与装饰图标后，如果页面反而更清晰，那就说明它们本不该存在。”
+            </blockquote>
+          </div>
+
+          <div class="ft-timeline">
+            <div class="ft-timeline-item">
+              <div class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">STEP 01</div>
+              <div style="font-size:13.5px;font-weight:600;margin-top:2px;">5 行定调</div>
+            </div>
+            <div class="ft-timeline-item">
+              <div class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">STEP 02</div>
+              <div style="font-size:13.5px;font-weight:600;margin-top:2px;">骨架与原语</div>
+            </div>
+            <div class="ft-timeline-item">
+              <div class="ft-mono" style="font-size:11px;color:var(--taste-ink-soft)">STEP 03</div>
+              <div style="font-size:13.5px;font-weight:600;margin-top:2px;">1440 / 390 自检</div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Band 4: AI Original Visual Asset Studio -->
+  <section class="sc-section">
+    <div class="sc-section-head" data-ft-reveal>
+      <div>
+        <div class="ft-eyebrow">03 / AI ORIGINAL ASSET STUDIO · ANTI-PLASTIC RECIPES</div>
+        <h2 class="sc-section-title">AI 原创视觉资产工坊</h2>
+      </div>
+      <p class="sc-muted">以下 4 张视觉资产均按 v2 美术指导配方现场生成并压缩为轻量 WebP（合计 179 KB），零版权依赖。</p>
+    </div>
+
+    <div class="sc-asset-grid" id="assetGrid"></div>
+  </section>
+</main>
+
+<footer class="ft-shell sc-footer">
+  <span>Fango Taste v2 · 零依赖组件原语、微交互引擎与 AI 原创视觉配方</span>
+  <div style="display:flex;gap:14px;">
+    <a href="./index.html">Taste Atlas</a>
+    <a href="./example/podcast.html">Podcast Demo</a>
+  </div>
+</footer>
+
+<!-- Cmd+K Command Palette -->
+<div class="ft-cmdk-backdrop" data-ft-cmdk role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="ft-cmdk">
+    <div class="ft-cmdk-head">
+      <span class="ft-mono" style="font-size:12px;color:var(--taste-ink-soft)">&gt;</span>
+      <input class="ft-cmdk-input" type="text" placeholder="搜索预设或快捷指令（如 studio、paper、obsidian、lofi）..." aria-label="Search commands" />
+      <kbd class="ft-kbd">ESC</kbd>
+    </div>
+    <div class="ft-cmdk-list" id="cmdkList"></div>
+    <div class="ft-cmdk-empty" hidden>没有匹配的预设或指令</div>
+  </div>
+</div>
+
+<!-- Spec Drawer -->
+<div class="ft-drawer-backdrop" id="specDrawer" role="dialog" aria-modal="true" aria-label="Active preset design brief">
+  <aside class="ft-drawer">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
+      <div>
+        <div class="ft-eyebrow">ACTIVE DESIGN SPEC</div>
+        <h2 id="drawerTitle" style="margin:6px 0 0;font-size:20px;">Studio Light</h2>
+      </div>
+      <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-ft-drawer-close>关闭</button>
+    </div>
+    <p class="sc-muted" id="drawerArch" style="margin-bottom:14px;"></p>
+    <h3 style="font-size:13px;margin:16px 0 8px;">核心施工规则</h3>
+    <ul id="drawerRules" style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:13.5px;line-height:1.55;"></ul>
+    <h3 style="font-size:13px;margin:18px 0 6px;">快速复用片段</h3>
+    <pre class="sc-token-pre" id="drawerSnippet"></pre>
+    <button type="button" class="ft-btn ft-btn-primary" id="copyPromptBtn" style="width:100%">复制 AI 施工指令</button>
+  </aside>
+</div>
+
+<div class="sc-toast" id="scToast" role="status" aria-live="polite"></div>
+
+<script>
+__MOTION_JS__
+</script>
+<script>
+(function () {
+  const PRESETS = __PRESETS_JSON__;
+  const HERO_ASSET_BY_PRESET = {
+    'studio-light': { src: './assets/showcase/hero-architecture.webp', caption: 'STUDIO LIGHT · ARCHITECTURAL CERAMIC & BRUSHED ALUMINUM (18 KB WEBP)' },
+    'rauno': { src: './assets/showcase/hero-architecture.webp', caption: 'SWISS GALLERY · DIFFUSED NORTH-WINDOW SCULPTURE (18 KB WEBP)' },
+    'lax-space': { src: './assets/showcase/hero-architecture.webp', caption: 'RAW CONCRETE · ARCHITECTURAL MONOLITH STUDY (18 KB WEBP)' },
+    'itom': { src: './assets/showcase/hero-architecture.webp', caption: 'STUDIO PAPER · TACTILE PLASTER FORM (18 KB WEBP)' },
+    'editorial-paper': { src: './assets/showcase/editorial-stilllife.webp', caption: 'EDITORIAL PAPER · COTTON RAG NOTEBOOK & BRASS PEN (73 KB WEBP)' },
+    'daylight': { src: './assets/showcase/editorial-stilllife.webp', caption: 'WARM DAYLIGHT · LATE-AFTERNOON SUNLIT DESK (73 KB WEBP)' },
+    'fango-default': { src: './assets/showcase/editorial-stilllife.webp', caption: 'WARM EDITORIAL · SUNLIT PAPER STILL LIFE (73 KB WEBP)' },
+    'obsidian-metrics': { src: './assets/showcase/obsidian-instrument.webp', caption: 'OBSIDIAN METRICS · MACHINED ANODIZED OPTICAL DIAL (27 KB WEBP)' },
+    'linear': { src: './assets/showcase/obsidian-instrument.webp', caption: 'PRECISION INSTRUMENT · LOW-KEY SAPPHIRE OPTICS (27 KB WEBP)' },
+    'felix-rieseberg': { src: './assets/showcase/obsidian-instrument.webp', caption: 'NOCTURNAL HARDWARE · MACRO RIM-LIT LENS (27 KB WEBP)' },
+    'lando-norris': { src: './assets/showcase/obsidian-instrument.webp', caption: 'TACTICAL TELEMETRY · DARK ANODIZED PRECISION (27 KB WEBP)' },
+    'charles-leclerc': { src: './assets/showcase/obsidian-instrument.webp', caption: 'MOTORSPORT CARBON · PRECISION RIM LIGHT (27 KB WEBP)' },
+    'human-md': { src: './assets/showcase/klein-monolith.webp', caption: 'KLEIN MONOLITH · TRAVERTINE ARCH & ULTRAMARINE SPHERE (61 KB WEBP)' },
+    'trevor-noah': { src: './assets/showcase/klein-monolith.webp', caption: 'EDITORIAL STAGE · SCULPTURAL COLOR PUNCTUATION (61 KB WEBP)' }
+  };
+
+  const AI_ASSETS = [
+    {
+      title: 'Swiss Architectural Plinth · 极简亮色工具',
+      preset: 'studio-light',
+      size: '18 KB WebP',
+      src: './assets/showcase/hero-architecture.webp',
+      prompt: 'Minimalist Swiss architectural ceramic and brushed aluminum geometric sculpture on matte off-white plaster plinth, soft north-window daylight, tiny cobalt anodized pin (#1d4ed8), generous negative space, zero text, no plastic gloss.'
+    },
+    {
+      title: 'Sunlit Cotton Monograph · 出版物中文阅读',
+      preset: 'editorial-paper',
+      size: '73 KB WebP',
+      src: './assets/showcase/editorial-stilllife.webp',
+      prompt: 'Overhead 3/4 editorial still life on warm handmade cotton rag paper (#f6f2ea), blank linen notebook, matte brass pen, raw ceramic cup with golden late-afternoon window shadows, Kinfolk calm negative space, zero text.'
+    },
+    {
+      title: 'Obsidian Optical Dial · 精密暗色数据面板',
+      preset: 'obsidian-metrics',
+      size: '27 KB WebP',
+      src: './assets/showcase/obsidian-instrument.webp',
+      prompt: 'Macro studio photo of matte-black anodized aluminum optical dial and smoked sapphire bezel floating over deep obsidian (#0b0d10), 1mm specular chamfer highlight, single tiny emerald reflection (#10b981), seamless dark edges, zero text.'
+    },
+    {
+      title: 'Travertine Klein Monolith · 建筑创意展示',
+      preset: 'human-md',
+      size: '61 KB WebP',
+      src: './assets/showcase/klein-monolith.webp',
+      prompt: 'Minimalist museum exhibition object: raw warm travertine stone arch balancing matte International Klein Blue (#0b41c2) pigment sphere and tiny vermilion (#fc4109) dowel, crisp gallery daylight shadows, mineral pores, zero text.'
+    }
+  ];
+
+  const RULER_SLIDES = [
+    { kicker: 'ANTI-SLOP · 01', heading: '先定 5 行 Design Brief，再写第一行代码', desc: '锁定场景象限、70/20/10 准确色值、版面骨架与本页唯一 1–2 个微交互焦点，从源头避免盲目堆料。' },
+    { kicker: 'DEPTH GRAMMAR · 02', heading: '只选一种层次表达，告别阴影毛玻璃乱炖', desc: '优先用 1px 细线边框与相邻明度阶梯塑造质感；只在主焦点处释放克制的高光或视差。' },
+    { kicker: 'CJK RHYTHM · 03', heading: '中英文排版彻底解耦，不再直接套用负字距', desc: '中文正文 34–40 字栏宽配 1.82–1.85 行高，数字与代码开启 tabular-nums，长文阅读零压迫感。' },
+    { kicker: 'MOTION BUDGET · 04', heading: '整页只保留 1–2 处惊喜微交互', desc: '聚光灯、弹簧分段器、光学刻度尺与数字滚轮均原生支持键盘操作与 prefers-reduced-motion。' },
+    { kicker: 'AI ASSET STUDIO · 05', heading: '用风格化美术指导生成 100% 原创视觉', desc: '锁定材质、光向与融底背景，压缩至 20–80KB WebP 并放进双层图影分离舞台，彻底去掉空壳感。' }
+  ];
+
+  const KPI_SNAPSHOTS = {
+    v2: [
+      ['Presets', '13'],
+      ['Core Primitives', '14'],
+      ['Motion Details', '08'],
+      ['Motion Engine', '9.4 KB']
+    ],
+    perf: [
+      ['Zero Deps', '0 KB'],
+      ['Asset Pack (4x)', '179 KB'],
+      ['Hover Latency', '120 ms'],
+      ['Reduced Motion', '100%']
+    ],
+    scale: [
+      ['Product Originals', '03'],
+      ['Measured Sites', '10'],
+      ['Layout Archetypes', '06'],
+      ['CJK Guardrails', '04']
+    ]
+  };
+
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = 0;
+  function showToast(msg) {
+    const el = $('scToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.setAttribute('data-show', 'true');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.setAttribute('data-show', 'false'), 2000);
+  }
+
+  let currentPreset = PRESETS.find((p) => p.slug === 'studio-light') || PRESETS[0];
+
+  function applyPreset(slug, silent) {
+    const found = PRESETS.find((p) => p.slug === slug) || PRESETS[0];
+    if (!found) return;
+    currentPreset = found;
+    document.documentElement.setAttribute('data-taste', found.slug);
+    const picker = $('presetPicker');
+    if (picker && picker.value !== found.slug) picker.value = found.slug;
+
+    const eyebrow = $('heroEyebrow');
+    if (eyebrow) eyebrow.textContent = `${(found.mode || 'PRESET').toUpperCase()} · ${(found.archetype || found.name).toUpperCase()}`;
+    if ($('metaSlug')) $('metaSlug').textContent = found.slug;
+    if ($('metaFonts')) $('metaFonts').textContent = found.fonts || 'Open-license Fonts';
+    if ($('swGround') && found.swatch) $('swGround').style.background = found.swatch[0];
+    if ($('swAccent') && found.swatch) $('swAccent').style.background = found.swatch[1];
+
+    const asset = HERO_ASSET_BY_PRESET[found.slug] || HERO_ASSET_BY_PRESET['studio-light'];
+    if ($('heroAssetImg')) $('heroAssetImg').src = asset.src;
+    if ($('heroAssetCaption')) $('heroAssetCaption').textContent = asset.caption;
+
+    // Update spec drawer
+    if ($('drawerTitle')) $('drawerTitle').textContent = `${found.name} (${found.slug})`;
+    if ($('drawerArch')) $('drawerArch').textContent = `${found.archetypeZh || found.archetype} · ${found.fonts}`;
+    if ($('drawerRules')) {
+      $('drawerRules').innerHTML = '';
+      (found.rules || []).forEach((r) => {
+        const li = document.createElement('li');
+        li.textContent = r;
+        $('drawerRules').appendChild(li);
+      });
+    }
+    if ($('drawerSnippet')) {
+      $('drawerSnippet').textContent =
+        `<html lang="zh-CN" data-taste="${found.slug}">\n` +
+        `  <link rel="stylesheet" href="tokens.css" />\n` +
+        `  <link rel="stylesheet" href="surfaces.css" />\n` +
+        `  <link rel="stylesheet" href="components.css" />\n` +
+        `  <script src="motion.js" defer><\/script>\n` +
+        `</html>`;
+    }
+
+    if (!silent) showToast(`已切换风格：${found.name}`);
+  }
+
+  // Populate compact preset select
+  const picker = $('presetPicker');
+  if (picker) {
+    PRESETS.forEach((p) => {
+      const opt = document.createElement('option');
+      opt.value = p.slug;
+      opt.textContent = `${p.name} — ${p.archetypeZh || p.archetype}`;
+      picker.appendChild(opt);
+    });
+    picker.addEventListener('change', () => applyPreset(picker.value));
+  }
+
+  // Build Cmd+K commands
+  const cmdkList = $('cmdkList');
+  if (cmdkList) {
+    PRESETS.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ft-cmdk-item';
+      btn.dataset.keywords = `${p.slug} ${p.name} ${p.archetype} ${p.archetypeZh || ''}`;
+      btn.innerHTML = `<span><strong>${p.name}</strong> <span style="opacity:.65;margin-left:6px;">${p.archetypeZh || p.archetype}</span></span><span class="ft-mono" style="font-size:11px;opacity:.65">${p.slug}</span>`;
+      btn.addEventListener('click', () => applyPreset(p.slug));
+      cmdkList.appendChild(btn);
+    });
+
+    const lofiCmd = document.createElement('button');
+    lofiCmd.type = 'button';
+    lofiCmd.className = 'ft-cmdk-item';
+    lofiCmd.dataset.keywords = 'lofi quiet flat reading 纯净模式';
+    lofiCmd.innerHTML = `<span><strong>切换 LO-FI 纯净阅读模式</strong></span><kbd class="ft-kbd">LO-FI</kbd>`;
+    lofiCmd.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-lofi') !== 'true';
+      window.FangoMotion?.setLofi(next);
+      showToast(next ? '已开启 LO-FI 纯净模式' : '已恢复完整视觉动效');
+    });
+    cmdkList.appendChild(lofiCmd);
+  }
+
+  // Build AI Asset Studio cards
+  const assetGrid = $('assetGrid');
+  if (assetGrid) {
+    AI_ASSETS.forEach((item) => {
+      const card = document.createElement('article');
+      card.className = 'ft-card ft-spotlight sc-asset-card';
+      card.setAttribute('data-ft-reveal', '');
+      card.innerHTML = `
+        <div class="ft-stage-media sc-asset-media" data-ft-parallax="10">
+          <span class="ft-stage-media-shadow" aria-hidden="true"></span>
+          <img src="${item.src}" alt="${item.title}" loading="lazy" />
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:15px;">${item.title}</strong>
+          <span class="ft-badge"><i class="ft-badge-dot"></i>${item.size}</span>
+        </div>
+        <p class="sc-asset-prompt">${item.prompt}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-apply-preset="${item.preset}">套用匹配风格</button>
+          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-copy-prompt>复制生图配方</button>
+        </div>
+      `;
+      card.querySelector('[data-apply-preset]').addEventListener('click', () => {
+        applyPreset(item.preset);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      card.querySelector('[data-copy-prompt]').addEventListener('click', () => {
+        navigator.clipboard?.writeText(item.prompt).catch(() => {});
+        showToast('已复制美术指导 Prompt 配方');
+      });
+      assetGrid.appendChild(card);
+    });
+  }
+
+  // KPI Odometer snapshot switcher
+  $('quarterSwitch')?.addEventListener('ft:change', (e) => {
+    const snap = KPI_SNAPSHOTS[e.detail.value] || KPI_SNAPSHOTS.v2;
+    snap.forEach(([label, val], i) => {
+      const lEl = $('kpiLabel' + i);
+      const vEl = $('kpiVal' + i);
+      if (lEl) lEl.textContent = label;
+      if (vEl && window.FangoMotion) window.FangoMotion.updateOdometer(vEl, val);
+    });
+  });
+
+  // Row filter & active selection
+  $('rowFilter')?.addEventListener('ft:change', (e) => {
+    const cat = e.detail.value;
+    document.querySelectorAll('#rowList .ft-row').forEach((row) => {
+      row.hidden = cat !== 'all' && row.dataset.cat !== cat;
+    });
+  });
+  document.querySelectorAll('#rowList .ft-row').forEach((row) => {
+    row.addEventListener('click', () => {
+      document.querySelectorAll('#rowList .ft-row').forEach((r) => r.setAttribute('aria-current', 'false'));
+      row.setAttribute('aria-current', 'true');
+      window.FangoMotion?.playTick(660, 0.015);
+    });
+  });
+
+  // Optical tick ruler binding
+  $('demoRuler')?.addEventListener('ft:scrub', (e) => {
+    const idx = Number(e.detail.index) || 0;
+    const slide = RULER_SLIDES[idx] || RULER_SLIDES[0];
+    if ($('rulerIndex')) $('rulerIndex').textContent = `${String(idx + 1).padStart(2, '0')} / 0${RULER_SLIDES.length}`;
+    if ($('rulerKicker')) $('rulerKicker').textContent = slide.kicker;
+    if ($('rulerHeading')) $('rulerHeading').textContent = slide.heading;
+    if ($('rulerDesc')) $('rulerDesc').textContent = slide.desc;
+  });
+
+  // Quick paper jump
+  $('jumpPaperBtn')?.addEventListener('click', () => applyPreset('editorial-paper'));
+
+  // Sound toggle (muted by default)
+  $('soundToggle')?.addEventListener('click', () => {
+    const next = !window.FangoMotion?.isSoundEnabled();
+    window.FangoMotion?.setSound(next);
+    $('soundToggle').setAttribute('aria-pressed', next ? 'true' : 'false');
+    if ($('soundLabel')) $('soundLabel').textContent = next ? '音效开' : '静音';
+    showToast(next ? '已开启轻触机械音效' : '已关闭音效');
+  });
+
+  // Copy AI brief button in drawer
+  $('copyPromptBtn')?.addEventListener('click', () => {
+    const txt = `Use $fango-taste with preset "${currentPreset.slug}" (${currentPreset.archetype}).\nRules:\n- ${(currentPreset.rules || []).join('\n- ')}`;
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    showToast('已复制当前风格施工指令');
+  });
+
+  // URL param support (?taste=<slug>)
+  const urlTaste = new URLSearchParams(window.location.search).get('taste');
+  applyPreset(urlTaste || 'studio-light', true);
+
+  window.FangoMotion?.init();
+})();
+</script>
+</body>
+</html>

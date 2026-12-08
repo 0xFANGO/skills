@@ -58,7 +58,7 @@ npx skills update
 | 你想做什么 | Skill | 安装命令 | 文档 |
 |---|---|---|---|
 | 竖版口播与横版 16:9 录屏全流程剪辑（Whisper 转写、去口腔杂音、`framed-ip` 画框底盘、录屏聚光、避让字幕、混音响度归一、导出 MP4/SRT） | [`fango-cut`](skills/fango-cut/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-cut` | [完整说明与效果对比](docs/fango-cut.zh-CN.md) · [English](docs/fango-cut.md) |
-| 复用 10 个真实高审美站点的色彩、字阶、CSS Token、签名微交互与在线可视审美图谱 | [`fango-taste`](skills/fango-taste/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-taste` | [在线审美图谱](https://0xfango.github.io/skills/) · [使用指南](docs/fango-taste.zh-CN.md) · [English](docs/fango-taste.md) |
+| 13 套高审美预设（3 套产品原创 + 10 个实测网站）、反 AI 味红线、中文排版、14 组件与 8 微交互库及 AI 原创视觉工坊 | [`fango-taste`](skills/fango-taste/SKILL.md) | `npx skills add 0xFANGO/skills --skill fango-taste` | [在线审美图谱](https://0xfango.github.io/skills/) · [使用指南](docs/fango-taste.zh-CN.md) · [English](docs/fango-taste.md) |
 | 以首次访客视角检查并打磨开源仓库（README、API、CI、发版、社区文件与质量自检） | [`open-source-polish`](skills/open-source-polish/SKILL.md) | `npx skills add 0xFANGO/skills --skill open-source-polish` | [说明](skills/open-source-polish/README.md) · [检查清单](skills/open-source-polish/references/checklist.md) |
 
 ### 认识 `fango-cut`
@@ -75,7 +75,7 @@ npx skills update
 
 ### 认识 `fango-taste`
 
-[打开在线画廊 Fango Taste Atlas](https://0xfango.github.io/skills/) · [打开在线 Demo](https://0xfango.github.io/skills/example/podcast.html)
+[打开在线画廊 Fango Taste Atlas](https://0xfango.github.io/skills/) · [v2 组件与微交互 Showcase](https://0xfango.github.io/skills/showcase.html) · [打开在线 Demo](https://0xfango.github.io/skills/example/podcast.html)
 
 `fango-taste` 基于真实 Chromium 实测与 **REA** 运行时逆向拆解，沉淀了 10 个高审美站点（HUMAN.md、Trevor Noah、LAX SPACE、ITom、Felix Rieseberg、Lando Norris、Charles Leclerc、Rauno Freiberg、Linear、Daylight Computer）的独立 CSS 预设（`templates/presets/<slug>.css`、`templates/tokens.css`）、无障碍组件（`templates/components.css`）、动效与视觉分层复刻配方，并提供在线视觉画廊、1:1 缩放画布与内置「吸收」命令（`$fango-taste 吸收 <url>`）。
 

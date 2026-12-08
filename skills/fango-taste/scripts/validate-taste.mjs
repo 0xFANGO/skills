@@ -24,12 +24,24 @@ const requiredSkillFiles = [
   'references/interactions.md',
   'references/tokens-and-components.md',
   'references/absorb-workflow.md',
+  'references/layout-archetypes.md',
+  'references/zh-typography.md',
+  'references/components-and-motion.md',
+  'references/ai-asset-studio.md',
   'scripts/absorb-taste.mjs',
   'scripts/render-site-artifacts.mjs',
   'templates/atlas.template.html',
   'templates/demo.template.html',
   'templates/tokens.css',
+  'templates/surfaces.css',
   'templates/components.css',
+  'templates/motion.js',
+  'templates/showcase.template.html',
+  'templates/react-adapters/useFangoMotion.ts',
+  'templates/react-adapters/FangoPrimitives.tsx',
+  'templates/presets/studio-light.css',
+  'templates/presets/editorial-paper.css',
+  'templates/presets/obsidian-metrics.css',
   'templates/podcast-example.html'
 ];
 
@@ -53,6 +65,50 @@ if (fs.existsSync(skillMdPath)) {
 // 3. tokens.css preset check
 const tokensCss = fs.readFileSync(path.join(skillRoot, 'templates/tokens.css'), 'utf8');
 assert(tokensCss.includes('[data-taste="fango-default"]'), 'templates/tokens.css missing [data-taste="fango-default"]');
+
+
+// 3b. Verify v2 original product presets, motion.js syntax, and SKILL.md <-> tokens.css color sync (anti-drift)
+for (const origSlug of ['studio-light', 'editorial-paper', 'obsidian-metrics']) {
+  assert(tokensCss.includes(`[data-taste="${origSlug}"]`), `templates/tokens.css missing [data-taste="${origSlug}"]`);
+}
+const motionJsPath = path.join(skillRoot, 'templates/motion.js');
+if (fs.existsSync(motionJsPath)) {
+  try {
+    new Function(fs.readFileSync(motionJsPath, 'utf8'));
+  } catch (err) {
+    errors.push(`JavaScript syntax error in templates/motion.js: ${err.message}`);
+  }
+}
+if (fs.existsSync(skillMdPath)) {
+  const skillMd = fs.readFileSync(skillMdPath, 'utf8');
+  const rowRe = /^\|\s*`([a-z0-9-]+)`\s*\|[^|]+\|\s*`(#[0-9a-fA-F]{3,8})`\s*->\s*`(#[0-9a-fA-F]{3,8})`\s*\|/gm;
+  let match;
+  let checkedRows = 0;
+  while ((match = rowRe.exec(skillMd)) !== null) {
+    const [, slug, docGround, docAccent] = match;
+    checkedRows++;
+    const blockRe = new RegExp(`\\[data-taste="${slug}"\\]\\s*\\{([\\s\\S]*?)\\}`);
+    const bm = tokensCss.match(blockRe);
+    assert(Boolean(bm), `SKILL.md preset "${slug}" missing in templates/tokens.css`);
+    if (bm) {
+      const gM = bm[1].match(/--taste-ground:\s*([^;]+);/);
+      const aM = bm[1].match(/--taste-accent:\s*([^;]+);/);
+      if (gM) {
+        assert(
+          gM[1].trim().toLowerCase() === docGround.toLowerCase(),
+          `SKILL.md drift for ${slug}: ground ${docGround} != tokens.css ${gM[1].trim()}`
+        );
+      }
+      if (aM) {
+        assert(
+          aM[1].trim().toLowerCase() === docAccent.toLowerCase(),
+          `SKILL.md drift for ${slug}: accent ${docAccent} != tokens.css ${aM[1].trim()}`
+        );
+      }
+    }
+  }
+  assert(checkedRows >= 13, `Expected >= 13 presets in SKILL.md table, found ${checkedRows}`);
+}
 
 // 4. Renderer safety regression test ($& substitution & </script> inline JSON escaping)
 const specialPayload = { name: 'Studio $& Co </script>', slug: 'dollar-test' };
@@ -199,6 +255,28 @@ if (fs.existsSync(sitesJsonPath)) {
     }
   }
 }
+
+
+  // Verify v2 Showcase HTML, inline scripts, and original WebP assets exist
+  const showcasePath = path.join(atlasDir, 'showcase.html');
+  assert(fs.existsSync(showcasePath), 'Missing v2 Showcase artifact: docs/fango-taste/showcase.html');
+  if (fs.existsSync(showcasePath)) {
+    const scHtml = fs.readFileSync(showcasePath, 'utf8');
+    assert(!/__[A-Z0-9_]+__/.test(scHtml), 'Unreplaced template placeholder found in docs/fango-taste/showcase.html');
+    const scripts = [...scHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert(scripts.length >= 2, 'Expected motion.js and showcase scripts in docs/fango-taste/showcase.html');
+    for (const [, code] of scripts) {
+      try {
+        new Function(code);
+      } catch (err) {
+        errors.push(`JavaScript syntax error in docs/fango-taste/showcase.html: ${err.message}`);
+      }
+    }
+    for (const assetName of ['hero-architecture.webp', 'editorial-stilllife.webp', 'obsidian-instrument.webp', 'klein-monolith.webp']) {
+      const assetFile = path.join(atlasDir, 'assets/showcase', assetName);
+      assert(fs.existsSync(assetFile), `Missing showcase AI asset: docs/fango-taste/assets/showcase/${assetName}`);
+    }
+  }
 
 // 7. Public boundary hygiene check (no local machine paths)
 const localPathPattern = /(\/Users\/[A-Za-z0-9._-]+\/|C:\\Users\\[A-Za-z0-9._-]+\\)/;

@@ -1,0 +1,104 @@
+/* fango-taste · Procedural Material & Atmosphere Surfaces (Zero External Assets)
+ * Lightweight inline-SVG grain, architectural grids, radial vignettes, mask fades,
+ * and a root [data-lofi="true"] escape hatch for distraction-free reading.
+ */
+
+/* Subtle organic paper / film grain overlay (apply to container or <body>) */
+.ft-grain {
+  position: relative;
+}
+
+.ft-grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: var(--ft-grain-opacity, 0.045);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+}
+
+/* Crisp 1px architectural drafting grid with soft radial fade */
+.ft-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--taste-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--taste-line) 1px, transparent 1px);
+  background-size: var(--ft-grid-size, 40px) var(--ft-grid-size, 40px);
+  background-position: top center;
+}
+
+.ft-grid-bg-masked {
+  position: relative;
+}
+
+.ft-grid-bg-masked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--taste-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--taste-line) 1px, transparent 1px);
+  background-size: var(--ft-grid-size, 40px) var(--ft-grid-size, 40px);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 10%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 10%, transparent 80%);
+  opacity: 0.7;
+}
+
+/* Precision dot matrix background */
+.ft-dots-bg {
+  background-image: radial-gradient(var(--taste-line) 1px, transparent 1px);
+  background-size: var(--ft-dot-size, 20px) var(--ft-dot-size, 20px);
+}
+
+/* Restrained studio vignette */
+.ft-vignette {
+  position: relative;
+}
+
+.ft-vignette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 35%, transparent 55%, rgba(0, 0, 0, 0.14) 100%);
+}
+
+/* Optical scroll horizon fades (inspired by Rauno & Linear) */
+.ft-fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+.ft-fade-y {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+
+/* Global LO-FI distraction-free escape hatch */
+[data-lofi="true"] .ft-grain::before,
+[data-lofi="true"] .ft-grid-bg-masked::before,
+[data-lofi="true"] .ft-vignette::after {
+  display: none !important;
+}
+
+[data-lofi="true"] .ft-grid-bg,
+[data-lofi="true"] .ft-dots-bg {
+  background-image: none !important;
+}
+
+[data-lofi="true"] *,
+[data-lofi="true"] *::before,
+[data-lofi="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-lofi="true"] .ft-card,
+[data-lofi="true"] .ft-stage-media {
+  box-shadow: none !important;
+}

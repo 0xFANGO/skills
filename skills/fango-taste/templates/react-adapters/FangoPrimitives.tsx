@@ -50,7 +50,7 @@ export function SlotButton({
 }
 
 /**
- * Spring Segmented Control with roving keyboard focus.
+ * Spring Segmented Control with roving tabIndex and Left/Right/Home/End keyboard selection.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -65,32 +65,59 @@ export function SegmentedControl<T extends string>({
 }) {
   const groupRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useLayoutEffect(() => {
-    const group = groupRef.current;
-    const thumb = thumbRef.current;
-    if (!group || !thumb) return;
-    const active = group.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-    if (!active) return;
-    thumb.style.width = `${active.offsetWidth}px`;
-    thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+    const syncThumb = () => {
+      const group = groupRef.current;
+      const thumb = thumbRef.current;
+      if (!group || !thumb) return;
+      const active = group.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+      if (!active) return;
+      thumb.style.width = `${active.offsetWidth}px`;
+      thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+    };
+    syncThumb();
+    window.addEventListener('resize', syncThumb);
+    return () => window.removeEventListener('resize', syncThumb);
   }, [value, options]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (!options.length) return;
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % options.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + options.length) % options.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = options.length - 1;
+    if (nextIdx === -1) return;
+    e.preventDefault();
+    onChange(options[nextIdx].value);
+    buttonRefs.current[nextIdx]?.focus();
+  };
 
   return (
     <div ref={groupRef} className="ft-segmented" role="tablist" aria-label={ariaLabel}>
       <span ref={thumbRef} className="ft-segmented-thumb" aria-hidden="true" />
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          role="tab"
-          aria-selected={opt.value === value}
-          className="ft-segmented-btn"
-          onClick={() => onChange(opt.value)}
-        >
-          {opt.label}
-        </button>
-      ))}
+      {options.map((opt, idx) => {
+        const selected = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            ref={(el) => {
+              buttonRefs.current[idx] = el;
+            }}
+            type="button"
+            role="tab"
+            tabIndex={selected ? 0 : -1}
+            aria-selected={selected}
+            className="ft-segmented-btn"
+            onClick={() => onChange(opt.value)}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

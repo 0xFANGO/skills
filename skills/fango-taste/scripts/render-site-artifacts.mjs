@@ -22,6 +22,8 @@ const BASE_GOOGLE_FONTS = [
 ];
 
 
+export const RESERVED_ORIGINAL_SLUGS = new Set(['fango-default', 'studio-light', 'editorial-paper', 'obsidian-metrics']);
+
 const ORIGINAL_PRODUCT_PRESETS = [
   {
     slug: 'studio-light',
@@ -510,6 +512,9 @@ export function buildAllArtifacts({ repoRoot, skillRoot, updatedSlug = null }) {
   const presetsDir = path.join(skillRoot, 'templates/presets');
   fs.mkdirSync(presetsDir, { recursive: true });
   for (const site of sites) {
+    if (RESERVED_ORIGINAL_SLUGS.has(site.slug)) {
+      throw new Error(`Slug "${site.slug}" is reserved for a built-in fango-taste preset. Choose a distinct slug.`);
+    }
     const overwrite = updatedSlug === site.slug;
     tokensCss = upsertSiteInTokensCss(tokensCss, site, { overwrite });
     const existingBlock = extractExistingTokenBlock(tokensCss, site.slug);

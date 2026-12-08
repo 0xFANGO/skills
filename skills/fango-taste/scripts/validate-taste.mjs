@@ -254,10 +254,8 @@ if (fs.existsSync(sitesJsonPath)) {
       }
     }
   }
-}
 
-
-  // Verify v2 Showcase HTML, inline scripts, and original WebP assets exist
+  // Verify v2 Showcase HTML, inline scripts, and original WebP assets exist (repo Atlas mode only)
   const showcasePath = path.join(atlasDir, 'showcase.html');
   assert(fs.existsSync(showcasePath), 'Missing v2 Showcase artifact: docs/fango-taste/showcase.html');
   if (fs.existsSync(showcasePath)) {
@@ -277,6 +275,7 @@ if (fs.existsSync(sitesJsonPath)) {
       assert(fs.existsSync(assetFile), `Missing showcase AI asset: docs/fango-taste/assets/showcase/${assetName}`);
     }
   }
+}
 
 // 7. Public boundary hygiene check (no local machine paths)
 const localPathPattern = /(\/Users\/[A-Za-z0-9._-]+\/|C:\\Users\\[A-Za-z0-9._-]+\\)/;

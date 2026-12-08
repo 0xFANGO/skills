@@ -1,9 +1,9 @@
 /*!
- * fango-taste v2 · Zero-Dependency Micro-Interaction Engine (<10 KB)
+ * fango-taste v2 · Zero-Dependency Micro-Interaction Engine (<12 KB)
  * Works as a plain <script src="motion.js"> (exposes window.FangoMotion) or ES module.
- * Features: 1px pointer border spotlight, spring segmented control, Cmd+K command palette,
- * numeric odometer roll, optical tick-ruler scrubber, split media parallax, mask-clip reveal,
- * drawer control, LO-FI toggle, and optional muted-by-default Web Audio tactile ticks.
+ * Features: 1px pointer border spotlight, spring segmented control, modal Cmd+K command palette
+ * & slide-over drawer with focus trap + focus restore, numeric odometer roll, optical tick-ruler,
+ * split media parallax, mask-clip reveal, LO-FI toggle, teardown handle, and muted-by-default ticks.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -20,6 +20,9 @@
   const isLofi = () =>
     typeof document !== 'undefined' &&
     document.documentElement.getAttribute('data-lofi') === 'true';
+
+  const FOCUSABLE_SEL =
+    'a[href], button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   let soundEnabled = false;
   let audioCtx = null;
@@ -45,30 +48,56 @@
     } catch {}
   }
 
-  function initSpotlights(scope = document) {
-    const els = scope.querySelectorAll('.ft-spotlight, [data-ft-spotlight]');
-    els.forEach((el) => {
+  function getFocusable(container) {
+    return [...container.querySelectorAll(FOCUSABLE_SEL)].filter(
+      (el) => !el.hidden && el.offsetParent !== null
+    );
+  }
+
+  function trapFocusKeydown(e, container) {
+    if (e.key !== 'Tab') return;
+    const focusables = getFocusable(container);
+    if (!focusables.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function initSpotlights(scope, signal) {
+    scope.querySelectorAll('.ft-spotlight, [data-ft-spotlight]').forEach((el) => {
       if (el.dataset.ftSpotlightBound) return;
       el.dataset.ftSpotlightBound = '1';
       let raf = 0;
-      el.addEventListener('pointermove', (e) => {
-        if (prefersReduced() || isLofi()) return;
-        const rect = el.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        if (raf) return;
-        raf = requestAnimationFrame(() => {
-          el.style.setProperty('--ft-mx', `${x.toFixed(1)}px`);
-          el.style.setProperty('--ft-my', `${y.toFixed(1)}px`);
-          raf = 0;
-        });
-      });
+      el.addEventListener(
+        'pointermove',
+        (e) => {
+          if (prefersReduced() || isLofi()) return;
+          const rect = el.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            el.style.setProperty('--ft-mx', `${x.toFixed(1)}px`);
+            el.style.setProperty('--ft-my', `${y.toFixed(1)}px`);
+            raf = 0;
+          });
+        },
+        { signal }
+      );
     });
   }
 
-  function initSegmented(scope = document) {
-    const groups = scope.querySelectorAll('[data-ft-segmented]');
-    groups.forEach((group) => {
+  function initSegmented(scope, signal) {
+    scope.querySelectorAll('[data-ft-segmented]').forEach((group) => {
       if (group.dataset.ftSegmentedBound) return;
       group.dataset.ftSegmentedBound = '1';
       let thumb = group.querySelector('.ft-segmented-thumb');
@@ -80,12 +109,16 @@
       }
       const buttons = [...group.querySelectorAll('.ft-segmented-btn')];
       const syncThumb = (btn) => {
-        if (!btn) return;
+        if (!btn || !group.isConnected) return;
         thumb.style.width = `${btn.offsetWidth}px`;
         thumb.style.transform = `translateX(${btn.offsetLeft - 3}px)`;
       };
       const select = (btn, emit = true) => {
-        buttons.forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.tabIndex = active ? 0 : -1;
+        });
         syncThumb(btn);
         if (emit) {
           playTick(720);
@@ -98,22 +131,37 @@
         }
       };
       buttons.forEach((btn, idx) => {
-        btn.addEventListener('click', () => select(btn, true));
-        btn.addEventListener('keydown', (e) => {
-          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-          e.preventDefault();
-          const next = buttons[(idx + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
-          next.focus();
-          select(next, true);
-        });
+        btn.addEventListener('click', () => select(btn, true), { signal });
+        btn.addEventListener(
+          'keydown',
+          (e) => {
+            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+            e.preventDefault();
+            let targetIdx = idx;
+            if (e.key === 'ArrowRight') targetIdx = (idx + 1) % buttons.length;
+            else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + buttons.length) % buttons.length;
+            else if (e.key === 'Home') targetIdx = 0;
+            else if (e.key === 'End') targetIdx = buttons.length - 1;
+            const next = buttons[targetIdx];
+            next.focus();
+            select(next, true);
+          },
+          { signal }
+        );
       });
       const initial = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
       if (initial) {
+        buttons.forEach((b) => (b.tabIndex = b === initial ? 0 : -1));
         requestAnimationFrame(() => syncThumb(initial));
-        window.addEventListener('resize', () => {
-          const cur = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
-          syncThumb(cur);
-        });
+        window.addEventListener(
+          'resize',
+          () => {
+            if (!group.isConnected) return;
+            const cur = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+            syncThumb(cur);
+          },
+          { signal }
+        );
       }
     });
   }
@@ -150,7 +198,7 @@
     }
   }
 
-  function initOdometers(scope = document) {
+  function initOdometers(scope) {
     scope.querySelectorAll('[data-ft-odometer]').forEach((el) => {
       if (el.dataset.ftOdoBound) return;
       el.dataset.ftOdoBound = '1';
@@ -158,7 +206,7 @@
     });
   }
 
-  function initRulers(scope = document) {
+  function initRulers(scope, signal) {
     scope.querySelectorAll('[data-ft-ruler]').forEach((ruler) => {
       if (ruler.dataset.ftRulerBound) return;
       ruler.dataset.ftRulerBound = '1';
@@ -175,49 +223,61 @@
         );
       };
       ticks.forEach((tick, idx) => {
-        tick.addEventListener('click', () => activate(idx));
-        tick.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            const n = (idx + 1) % ticks.length;
-            ticks[n].focus();
-            activate(n);
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            const p = (idx - 1 + ticks.length) % ticks.length;
-            ticks[p].focus();
-            activate(p);
-          }
-        });
+        tick.addEventListener('click', () => activate(idx), { signal });
+        tick.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              const n = (idx + 1) % ticks.length;
+              ticks[n].focus();
+              activate(n);
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              const p = (idx - 1 + ticks.length) % ticks.length;
+              ticks[p].focus();
+              activate(p);
+            }
+          },
+          { signal }
+        );
       });
     });
   }
 
-  function initParallax(scope = document) {
+  function initParallax(scope, signal) {
     scope.querySelectorAll('[data-ft-parallax]').forEach((stage) => {
       if (stage.dataset.ftParallaxBound) return;
       stage.dataset.ftParallaxBound = '1';
       const strength = Number(stage.dataset.ftParallax) || 10;
-      stage.addEventListener('pointermove', (e) => {
-        if (prefersReduced() || isLofi()) return;
-        const r = stage.getBoundingClientRect();
-        const nx = (e.clientX - r.left) / r.width - 0.5;
-        const ny = (e.clientY - r.top) / r.height - 0.5;
-        stage.style.setProperty('--ft-px', `${(-nx * strength).toFixed(1)}px`);
-        stage.style.setProperty('--ft-py', `${(-ny * strength).toFixed(1)}px`);
-        stage.style.setProperty('--ft-px-s', `${(nx * strength * 1.4).toFixed(1)}px`);
-        stage.style.setProperty('--ft-py-s', `${(ny * strength * 1.4).toFixed(1)}px`);
-      });
-      stage.addEventListener('pointerleave', () => {
-        stage.style.setProperty('--ft-px', '0px');
-        stage.style.setProperty('--ft-py', '0px');
-        stage.style.setProperty('--ft-px-s', '0px');
-        stage.style.setProperty('--ft-py-s', '0px');
-      });
+      stage.addEventListener(
+        'pointermove',
+        (e) => {
+          if (prefersReduced() || isLofi()) return;
+          const r = stage.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width - 0.5;
+          const ny = (e.clientY - r.top) / r.height - 0.5;
+          stage.style.setProperty('--ft-px', `${(-nx * strength).toFixed(1)}px`);
+          stage.style.setProperty('--ft-py', `${(-ny * strength).toFixed(1)}px`);
+          stage.style.setProperty('--ft-px-s', `${(nx * strength * 1.4).toFixed(1)}px`);
+          stage.style.setProperty('--ft-py-s', `${(ny * strength * 1.4).toFixed(1)}px`);
+        },
+        { signal }
+      );
+      stage.addEventListener(
+        'pointerleave',
+        () => {
+          stage.style.setProperty('--ft-px', '0px');
+          stage.style.setProperty('--ft-py', '0px');
+          stage.style.setProperty('--ft-px-s', '0px');
+          stage.style.setProperty('--ft-py-s', '0px');
+        },
+        { signal }
+      );
     });
   }
 
-  function initReveals(scope = document) {
+  function initReveals(scope, cleanups) {
     const els = [...scope.querySelectorAll('[data-ft-reveal]')];
     if (!els.length) return;
     if (prefersReduced() || isLofi() || typeof IntersectionObserver === 'undefined') {
@@ -236,37 +296,25 @@
       { threshold: 0.01, rootMargin: '80px 0px 80px 0px' }
     );
     els.forEach((el) => io.observe(el));
+    cleanups.push(() => io.disconnect());
   }
 
-  function initCmdk(scope = document) {
+  function initCmdk(scope, signal) {
     const backdrop = scope.querySelector('[data-ft-cmdk]');
     if (!backdrop || backdrop.dataset.ftCmdkBound) return;
     backdrop.dataset.ftCmdkBound = '1';
+    const panel = backdrop.querySelector('.ft-cmdk') || backdrop;
     const input = backdrop.querySelector('.ft-cmdk-input');
     const items = [...backdrop.querySelectorAll('.ft-cmdk-item')];
     const emptyEl = backdrop.querySelector('.ft-cmdk-empty');
     let activeIdx = 0;
+    let lastFocused = null;
 
     const visibleItems = () => items.filter((it) => !it.hidden);
     const highlight = (idx) => {
       const vis = visibleItems();
       activeIdx = vis.length ? ((idx % vis.length) + vis.length) % vis.length : 0;
       vis.forEach((it, i) => it.setAttribute('aria-selected', i === activeIdx ? 'true' : 'false'));
-    };
-
-    const open = () => {
-      backdrop.setAttribute('data-open', 'true');
-      playTick(680);
-      if (input) {
-        input.value = '';
-        filter('');
-        requestAnimationFrame(() => input.focus());
-      }
-      highlight(0);
-    };
-
-    const close = () => {
-      backdrop.setAttribute('data-open', 'false');
     };
 
     const filter = (q) => {
@@ -282,73 +330,153 @@
       highlight(0);
     };
 
+    const open = () => {
+      if (!backdrop.isConnected) return;
+      lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      backdrop.setAttribute('data-open', 'true');
+      playTick(680);
+      if (input) {
+        input.value = '';
+        filter('');
+        input.focus();
+      } else {
+        const f = getFocusable(panel)[0];
+        if (f) requestAnimationFrame(() => f.focus());
+      }
+      highlight(0);
+    };
+
+    const close = () => {
+      backdrop.setAttribute('data-open', 'false');
+      if (lastFocused && lastFocused.isConnected) {
+        lastFocused.focus();
+      }
+      lastFocused = null;
+    };
+
     if (input) {
-      input.addEventListener('input', () => filter(input.value));
-      input.addEventListener('keydown', (e) => {
-        const vis = visibleItems();
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          highlight(activeIdx + 1);
-          playTick(540, 0.012);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          highlight(activeIdx - 1);
-          playTick(540, 0.012);
-        } else if (e.key === 'Enter' && vis[activeIdx]) {
-          e.preventDefault();
-          vis[activeIdx].click();
-          close();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          close();
-        }
-      });
+      input.addEventListener('input', () => filter(input.value), { signal });
+      input.addEventListener(
+        'keydown',
+        (e) => {
+          const vis = visibleItems();
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            highlight(activeIdx + 1);
+            playTick(540, 0.012);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            highlight(activeIdx - 1);
+            playTick(540, 0.012);
+          } else if (e.key === 'Enter' && vis[activeIdx]) {
+            e.preventDefault();
+            vis[activeIdx].click();
+            close();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        },
+        { signal }
+      );
     }
 
+    backdrop.addEventListener(
+      'keydown',
+      (e) => {
+        if (backdrop.getAttribute('data-open') === 'true') trapFocusKeydown(e, panel);
+      },
+      { signal }
+    );
+
     items.forEach((it) => {
-      it.addEventListener('click', () => {
-        playTick(780);
-        close();
-      });
+      it.addEventListener(
+        'click',
+        () => {
+          playTick(780);
+          close();
+        },
+        { signal }
+      );
     });
 
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) close();
+    backdrop.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === backdrop) close();
+      },
+      { signal }
+    );
+
+    scope.querySelectorAll('[data-ft-cmdk-trigger]').forEach((btn) => {
+      btn.addEventListener('click', open, { signal });
     });
 
-    document.querySelectorAll('[data-ft-cmdk-trigger]').forEach((btn) => {
-      btn.addEventListener('click', open);
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        backdrop.getAttribute('data-open') === 'true' ? close() : open();
-      } else if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') {
-        close();
-      }
-    });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!backdrop.isConnected) return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          backdrop.getAttribute('data-open') === 'true' ? close() : open();
+        } else if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') {
+          close();
+        }
+      },
+      { signal }
+    );
   }
 
-  function initDrawers(scope = document) {
+  function initDrawers(scope, signal) {
     scope.querySelectorAll('[data-ft-drawer-trigger]').forEach((btn) => {
       if (btn.dataset.ftDrawerBound) return;
       btn.dataset.ftDrawerBound = '1';
       const targetId = btn.dataset.ftDrawerTrigger;
       const backdrop = document.getElementById(targetId);
       if (!backdrop) return;
-      const close = () => backdrop.setAttribute('data-open', 'false');
-      btn.addEventListener('click', () => {
+      const panel = backdrop.querySelector('.ft-drawer') || backdrop;
+      if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      let lastFocused = null;
+
+      const open = () => {
+        if (!backdrop.isConnected) return;
+        lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : btn;
         backdrop.setAttribute('data-open', 'true');
         playTick(620);
-      });
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) close();
-      });
-      backdrop.querySelectorAll('[data-ft-drawer-close]').forEach((c) => c.addEventListener('click', close));
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') close();
-      });
+        const firstFocus = panel.querySelector('[data-ft-drawer-close]') || getFocusable(panel)[0] || panel;
+        firstFocus.focus();
+      };
+
+      const close = () => {
+        backdrop.setAttribute('data-open', 'false');
+        if (lastFocused && lastFocused.isConnected) lastFocused.focus();
+        lastFocused = null;
+      };
+
+      btn.addEventListener('click', open, { signal });
+      backdrop.addEventListener(
+        'click',
+        (e) => {
+          if (e.target === backdrop) close();
+        },
+        { signal }
+      );
+      backdrop.addEventListener(
+        'keydown',
+        (e) => {
+          if (backdrop.getAttribute('data-open') === 'true') trapFocusKeydown(e, panel);
+        },
+        { signal }
+      );
+      backdrop.querySelectorAll('[data-ft-drawer-close]').forEach((c) => c.addEventListener('click', close, { signal }));
+      window.addEventListener(
+        'keydown',
+        (e) => {
+          if (!backdrop.isConnected) return;
+          if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') close();
+        },
+        { signal }
+      );
     });
   }
 
@@ -362,28 +490,41 @@
     }
   }
 
-  function initLofiToggles(scope = document) {
+  function initLofiToggles(scope, signal) {
     scope.querySelectorAll('[data-ft-lofi-toggle]').forEach((btn) => {
       if (btn.dataset.ftLofiBound) return;
       btn.dataset.ftLofiBound = '1';
-      btn.addEventListener('click', () => {
-        const next = !isLofi();
-        setLofi(next);
-        playTick(next ? 420 : 680);
-      });
+      btn.addEventListener(
+        'click',
+        () => {
+          const next = !isLofi();
+          setLofi(next);
+          playTick(next ? 420 : 680);
+        },
+        { signal }
+      );
     });
   }
 
   function init(scope = document) {
-    initSpotlights(scope);
-    initSegmented(scope);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const signal = controller ? controller.signal : undefined;
+    const cleanups = [];
+
+    initSpotlights(scope, signal);
+    initSegmented(scope, signal);
     initOdometers(scope);
-    initRulers(scope);
-    initParallax(scope);
-    initReveals(scope);
-    initCmdk(scope);
-    initDrawers(scope);
-    initLofiToggles(scope);
+    initRulers(scope, signal);
+    initParallax(scope, signal);
+    initReveals(scope, cleanups);
+    initCmdk(scope, signal);
+    initDrawers(scope, signal);
+    initLofiToggles(scope, signal);
+
+    return function destroy() {
+      if (controller) controller.abort();
+      cleanups.forEach((fn) => fn());
+    };
   }
 
   return {

@@ -38,7 +38,8 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: var(--taste-glass, var(--taste-ground));
+  background: var(--taste-ground);
+  background: color-mix(in srgb, var(--taste-ground) 86%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--taste-line);
@@ -265,7 +266,7 @@
   border-radius: 5px;
   border: 1px solid var(--taste-line);
   background: var(--taste-surface-alt);
-  color: var(--taste-ink-soft);
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
   font-family: var(--taste-mono);
   font-size: 11px;
   line-height: 1;
@@ -302,7 +303,7 @@
   z-index: 1;
   border: 0;
   background: transparent;
-  color: var(--taste-ink-soft);
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
   font-family: var(--taste-sans);
   font-size: 13px;
   font-weight: 500;
@@ -329,12 +330,13 @@
   -webkit-backdrop-filter: blur(6px);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 160ms ease, visibility 160ms ease;
+  transition: opacity 160ms ease, visibility 0s linear 160ms;
 }
 
 .ft-cmdk-backdrop[data-open="true"] {
   opacity: 1;
   visibility: visible;
+  transition: opacity 160ms ease, visibility 0s;
 }
 
 .ft-cmdk {
@@ -395,6 +397,11 @@
   transition: background-color 110ms ease;
 }
 
+.ft-cmdk-item[hidden],
+.ft-row[hidden] {
+  display: none !important;
+}
+
 .ft-cmdk-item[aria-selected="true"],
 .ft-cmdk-item:hover {
   background: rgba(127, 127, 127, 0.12);
@@ -415,12 +422,13 @@
   background: rgba(8, 9, 12, 0.45);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 200ms ease, visibility 200ms ease;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
 }
 
 .ft-drawer-backdrop[data-open="true"] {
   opacity: 1;
   visibility: visible;
+  transition: opacity 200ms ease, visibility 0s;
 }
 
 .ft-drawer {
@@ -686,19 +694,19 @@
 .ft-ruler {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
 }
 
 .ft-tick {
-  width: 9px;
-  height: 24px;
+  min-width: 28px;
+  min-height: 40px;
   border: 0;
   padding: 0;
   background: transparent;
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: width 200ms ease-in-out;
+  transition: min-width 200ms ease-in-out;
 }
 
 .ft-tick::before {
@@ -710,7 +718,7 @@
 }
 
 .ft-tick[aria-current="true"] {
-  width: 26px;
+  min-width: 36px;
 }
 
 .ft-tick[aria-current="true"]::before {
@@ -747,6 +755,14 @@
 }
 
 /* 13. Responsive Breakpoints */
+@media (pointer: coarse), (max-width: 760px) {
+  .ft-tick,
+  .ft-tick[aria-current="true"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 900px) {
   .ft-hero-split {
     grid-template-columns: 1fr;

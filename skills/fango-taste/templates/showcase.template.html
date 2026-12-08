@@ -139,12 +139,16 @@ a { color: inherit; }
   font-weight: 600;
   line-height: 1.35;
 }
+.sc-ruler-stage .sc-muted, .sc-ruler-stage .ft-eyebrow {
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
+}
 .sc-ruler-stage {
   margin-top: 18px;
   padding: 18px;
   border-radius: calc(var(--taste-radius) - 2px);
   border: 1px solid var(--taste-line);
   background: var(--taste-surface-alt);
+  color: var(--taste-ink-on-surface-alt, var(--taste-ink));
   min-height: 148px;
   display: flex;
   flex-direction: column;
@@ -168,7 +172,7 @@ a { color: inherit; }
   font-family: var(--taste-mono);
   font-size: 11.5px;
   line-height: 1.55;
-  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
   background: var(--taste-surface-alt);
   border: 1px solid var(--taste-line);
   border-radius: calc(var(--taste-radius) - 3px);
@@ -194,6 +198,7 @@ a { color: inherit; }
   border-radius: var(--taste-radius);
   border: 1px solid var(--taste-line);
   background: var(--taste-surface-alt);
+  color: var(--taste-ink-on-surface-alt, var(--taste-ink));
   overflow-x: auto;
   margin: 12px 0;
 }
@@ -685,7 +690,27 @@ __MOTION_JS__
     picker.addEventListener('change', () => applyPreset(picker.value));
   }
 
-  // Build Cmd+K commands
+  async function copyText(text, okMsg) {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      showToast('当前环境不支持自动复制，请手动复制');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg);
+    } catch {
+      showToast('复制失败，请检查剪贴板权限');
+    }
+  }
+
+  function scrollTopSafe() {
+    const reduced =
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      document.documentElement.getAttribute('data-lofi') === 'true';
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  // Build Cmd+K commands (pure DOM textContent — zero HTML injection surface)
   const cmdkList = $('cmdkList');
   if (cmdkList) {
     PRESETS.forEach((p) => {
@@ -693,7 +718,23 @@ __MOTION_JS__
       btn.type = 'button';
       btn.className = 'ft-cmdk-item';
       btn.dataset.keywords = `${p.slug} ${p.name} ${p.archetype} ${p.archetypeZh || ''}`;
-      btn.innerHTML = `<span><strong>${p.name}</strong> <span style="opacity:.65;margin-left:6px;">${p.archetypeZh || p.archetype}</span></span><span class="ft-mono" style="font-size:11px;opacity:.65">${p.slug}</span>`;
+
+      const left = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.textContent = p.name;
+      const sub = document.createElement('span');
+      sub.style.opacity = '0.68';
+      sub.style.marginLeft = '6px';
+      sub.textContent = p.archetypeZh || p.archetype || '';
+      left.append(strong, sub);
+
+      const right = document.createElement('span');
+      right.className = 'ft-mono';
+      right.style.fontSize = '11px';
+      right.style.opacity = '0.68';
+      right.textContent = p.slug;
+
+      btn.append(left, right);
       btn.addEventListener('click', () => applyPreset(p.slug));
       cmdkList.appendChild(btn);
     });
@@ -702,7 +743,12 @@ __MOTION_JS__
     lofiCmd.type = 'button';
     lofiCmd.className = 'ft-cmdk-item';
     lofiCmd.dataset.keywords = 'lofi quiet flat reading 纯净模式';
-    lofiCmd.innerHTML = `<span><strong>切换 LO-FI 纯净阅读模式</strong></span><kbd class="ft-kbd">LO-FI</kbd>`;
+    const lofiLabel = document.createElement('strong');
+    lofiLabel.textContent = '切换 LO-FI 纯净阅读模式';
+    const lofiKbd = document.createElement('kbd');
+    lofiKbd.className = 'ft-kbd';
+    lofiKbd.textContent = 'LO-FI';
+    lofiCmd.append(lofiLabel, lofiKbd);
     lofiCmd.addEventListener('click', () => {
       const next = document.documentElement.getAttribute('data-lofi') !== 'true';
       window.FangoMotion?.setLofi(next);
@@ -711,36 +757,61 @@ __MOTION_JS__
     cmdkList.appendChild(lofiCmd);
   }
 
-  // Build AI Asset Studio cards
+  // Build AI Asset Studio cards (pure DOM textContent)
   const assetGrid = $('assetGrid');
   if (assetGrid) {
     AI_ASSETS.forEach((item) => {
       const card = document.createElement('article');
       card.className = 'ft-card ft-spotlight sc-asset-card';
       card.setAttribute('data-ft-reveal', '');
-      card.innerHTML = `
-        <div class="ft-stage-media sc-asset-media" data-ft-parallax="10">
-          <span class="ft-stage-media-shadow" aria-hidden="true"></span>
-          <img src="${item.src}" alt="${item.title}" loading="lazy" />
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <strong style="font-size:15px;">${item.title}</strong>
-          <span class="ft-badge"><i class="ft-badge-dot"></i>${item.size}</span>
-        </div>
-        <p class="sc-asset-prompt">${item.prompt}</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-apply-preset="${item.preset}">套用匹配风格</button>
-          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-copy-prompt>复制生图配方</button>
-        </div>
-      `;
-      card.querySelector('[data-apply-preset]').addEventListener('click', () => {
+
+      const stage = document.createElement('div');
+      stage.className = 'ft-stage-media sc-asset-media';
+      stage.setAttribute('data-ft-parallax', '10');
+      const shadow = document.createElement('span');
+      shadow.className = 'ft-stage-media-shadow';
+      shadow.setAttribute('aria-hidden', 'true');
+      const img = document.createElement('img');
+      img.src = item.src;
+      img.alt = item.title;
+      img.loading = 'lazy';
+      stage.append(shadow, img);
+
+      const header = document.createElement('div');
+      header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
+      const titleEl = document.createElement('strong');
+      titleEl.style.fontSize = '15px';
+      titleEl.textContent = item.title;
+      const badge = document.createElement('span');
+      badge.className = 'ft-badge';
+      const dot = document.createElement('i');
+      dot.className = 'ft-badge-dot';
+      badge.append(dot, document.createTextNode(item.size));
+      header.append(titleEl, badge);
+
+      const promptEl = document.createElement('p');
+      promptEl.className = 'sc-asset-prompt';
+      promptEl.textContent = item.prompt;
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'ft-btn ft-btn-ghost ft-btn-sm';
+      applyBtn.textContent = '套用匹配风格';
+      applyBtn.addEventListener('click', () => {
         applyPreset(item.preset);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollTopSafe();
       });
-      card.querySelector('[data-copy-prompt]').addEventListener('click', () => {
-        navigator.clipboard?.writeText(item.prompt).catch(() => {});
-        showToast('已复制美术指导 Prompt 配方');
-      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'ft-btn ft-btn-ghost ft-btn-sm';
+      copyBtn.textContent = '复制生图配方';
+      copyBtn.addEventListener('click', () => copyText(item.prompt, '已复制美术指导 Prompt 配方'));
+
+      actions.append(applyBtn, copyBtn);
+      card.append(stage, header, promptEl, actions);
       assetGrid.appendChild(card);
     });
   }
@@ -796,8 +867,7 @@ __MOTION_JS__
   // Copy AI brief button in drawer
   $('copyPromptBtn')?.addEventListener('click', () => {
     const txt = `Use $fango-taste with preset "${currentPreset.slug}" (${currentPreset.archetype}).\nRules:\n- ${(currentPreset.rules || []).join('\n- ')}`;
-    navigator.clipboard?.writeText(txt).catch(() => {});
-    showToast('已复制当前风格施工指令');
+    copyText(txt, '已复制当前风格施工指令');
   });
 
   // URL param support (?taste=<slug>)

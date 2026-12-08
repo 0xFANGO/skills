@@ -36,6 +36,8 @@
   --taste-surface: #d1c2af;
   --taste-surface-alt: #201e1f;
   --taste-ink: #f4efe8;
+  --taste-ink-on-surface-alt: #f4efe8;
+  --taste-ink-soft-on-surface-alt: rgba(244, 239, 232, 0.76);
   --taste-ink-on-surface: #201e1f;
   --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
   --taste-line-on-surface: rgba(32, 30, 31, 0.18);
@@ -161,6 +163,8 @@
   --taste-surface: #1a1a26;
   --taste-surface-alt: #f1f1f1;
   --taste-ink: #f1f1f1;
+  --taste-ink-on-surface-alt: #000016;
+  --taste-ink-soft-on-surface-alt: #3b3b52;
   --taste-ink-soft: #9797a5;
   --taste-accent: #e4032e;
   --taste-accent-ink: #f1f1f1;
@@ -221,6 +225,8 @@
   --taste-surface: #272819;
   --taste-surface-alt: #e8ded8;
   --taste-ink: #faf5f2;
+  --taste-ink-on-surface-alt: #18190f;
+  --taste-ink-soft-on-surface-alt: #4e4f3c;
   --taste-ink-soft: rgba(250, 245, 242, 0.72);
   --taste-accent: #ff9d00;
   --taste-accent-ink: #18190f;

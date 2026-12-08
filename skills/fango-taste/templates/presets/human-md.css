@@ -19,6 +19,8 @@
   --taste-surface: #d1c2af;
   --taste-surface-alt: #201e1f;
   --taste-ink: #f4efe8;
+  --taste-ink-on-surface-alt: #f4efe8;
+  --taste-ink-soft-on-surface-alt: rgba(244, 239, 232, 0.76);
   --taste-ink-on-surface: #201e1f;
   --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
   --taste-line-on-surface: rgba(32, 30, 31, 0.18);

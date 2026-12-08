@@ -47,6 +47,8 @@
   --taste-surface: #d1c2af;
   --taste-surface-alt: #201e1f;
   --taste-ink: #f4efe8;
+  --taste-ink-on-surface-alt: #f4efe8;
+  --taste-ink-soft-on-surface-alt: rgba(244, 239, 232, 0.76);
   --taste-ink-on-surface: #201e1f;
   --taste-ink-soft-on-surface: rgba(32, 30, 31, 0.7);
   --taste-line-on-surface: rgba(32, 30, 31, 0.18);
@@ -172,6 +174,8 @@
   --taste-surface: #1a1a26;
   --taste-surface-alt: #f1f1f1;
   --taste-ink: #f1f1f1;
+  --taste-ink-on-surface-alt: #000016;
+  --taste-ink-soft-on-surface-alt: #3b3b52;
   --taste-ink-soft: #9797a5;
   --taste-accent: #e4032e;
   --taste-accent-ink: #f1f1f1;
@@ -232,6 +236,8 @@
   --taste-surface: #272819;
   --taste-surface-alt: #e8ded8;
   --taste-ink: #faf5f2;
+  --taste-ink-on-surface-alt: #18190f;
+  --taste-ink-soft-on-surface-alt: #4e4f3c;
   --taste-ink-soft: rgba(250, 245, 242, 0.72);
   --taste-accent: #ff9d00;
   --taste-accent-ink: #18190f;
@@ -461,7 +467,8 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: var(--taste-glass, var(--taste-ground));
+  background: var(--taste-ground);
+  background: color-mix(in srgb, var(--taste-ground) 86%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--taste-line);
@@ -688,7 +695,7 @@
   border-radius: 5px;
   border: 1px solid var(--taste-line);
   background: var(--taste-surface-alt);
-  color: var(--taste-ink-soft);
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
   font-family: var(--taste-mono);
   font-size: 11px;
   line-height: 1;
@@ -725,7 +732,7 @@
   z-index: 1;
   border: 0;
   background: transparent;
-  color: var(--taste-ink-soft);
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
   font-family: var(--taste-sans);
   font-size: 13px;
   font-weight: 500;
@@ -752,12 +759,13 @@
   -webkit-backdrop-filter: blur(6px);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 160ms ease, visibility 160ms ease;
+  transition: opacity 160ms ease, visibility 0s linear 160ms;
 }
 
 .ft-cmdk-backdrop[data-open="true"] {
   opacity: 1;
   visibility: visible;
+  transition: opacity 160ms ease, visibility 0s;
 }
 
 .ft-cmdk {
@@ -818,6 +826,11 @@
   transition: background-color 110ms ease;
 }
 
+.ft-cmdk-item[hidden],
+.ft-row[hidden] {
+  display: none !important;
+}
+
 .ft-cmdk-item[aria-selected="true"],
 .ft-cmdk-item:hover {
   background: rgba(127, 127, 127, 0.12);
@@ -838,12 +851,13 @@
   background: rgba(8, 9, 12, 0.45);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 200ms ease, visibility 200ms ease;
+  transition: opacity 200ms ease, visibility 0s linear 200ms;
 }
 
 .ft-drawer-backdrop[data-open="true"] {
   opacity: 1;
   visibility: visible;
+  transition: opacity 200ms ease, visibility 0s;
 }
 
 .ft-drawer {
@@ -1109,19 +1123,19 @@
 .ft-ruler {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
 }
 
 .ft-tick {
-  width: 9px;
-  height: 24px;
+  min-width: 28px;
+  min-height: 40px;
   border: 0;
   padding: 0;
   background: transparent;
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: width 200ms ease-in-out;
+  transition: min-width 200ms ease-in-out;
 }
 
 .ft-tick::before {
@@ -1133,7 +1147,7 @@
 }
 
 .ft-tick[aria-current="true"] {
-  width: 26px;
+  min-width: 36px;
 }
 
 .ft-tick[aria-current="true"]::before {
@@ -1170,6 +1184,14 @@
 }
 
 /* 13. Responsive Breakpoints */
+@media (pointer: coarse), (max-width: 760px) {
+  .ft-tick,
+  .ft-tick[aria-current="true"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 900px) {
   .ft-hero-split {
     grid-template-columns: 1fr;
@@ -1347,12 +1369,16 @@ a { color: inherit; }
   font-weight: 600;
   line-height: 1.35;
 }
+.sc-ruler-stage .sc-muted, .sc-ruler-stage .ft-eyebrow {
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
+}
 .sc-ruler-stage {
   margin-top: 18px;
   padding: 18px;
   border-radius: calc(var(--taste-radius) - 2px);
   border: 1px solid var(--taste-line);
   background: var(--taste-surface-alt);
+  color: var(--taste-ink-on-surface-alt, var(--taste-ink));
   min-height: 148px;
   display: flex;
   flex-direction: column;
@@ -1376,7 +1402,7 @@ a { color: inherit; }
   font-family: var(--taste-mono);
   font-size: 11.5px;
   line-height: 1.55;
-  color: var(--taste-ink-soft-on-surface, var(--taste-ink-soft));
+  color: var(--taste-ink-soft-on-surface-alt, var(--taste-ink-on-surface-alt, var(--taste-ink-soft)));
   background: var(--taste-surface-alt);
   border: 1px solid var(--taste-line);
   border-radius: calc(var(--taste-radius) - 3px);
@@ -1402,6 +1428,7 @@ a { color: inherit; }
   border-radius: var(--taste-radius);
   border: 1px solid var(--taste-line);
   background: var(--taste-surface-alt);
+  color: var(--taste-ink-on-surface-alt, var(--taste-ink));
   overflow-x: auto;
   margin: 12px 0;
 }
@@ -1744,11 +1771,11 @@ a { color: inherit; }
 
 <script>
 /*!
- * fango-taste v2 · Zero-Dependency Micro-Interaction Engine (<10 KB)
+ * fango-taste v2 · Zero-Dependency Micro-Interaction Engine (<12 KB)
  * Works as a plain <script src="motion.js"> (exposes window.FangoMotion) or ES module.
- * Features: 1px pointer border spotlight, spring segmented control, Cmd+K command palette,
- * numeric odometer roll, optical tick-ruler scrubber, split media parallax, mask-clip reveal,
- * drawer control, LO-FI toggle, and optional muted-by-default Web Audio tactile ticks.
+ * Features: 1px pointer border spotlight, spring segmented control, modal Cmd+K command palette
+ * & slide-over drawer with focus trap + focus restore, numeric odometer roll, optical tick-ruler,
+ * split media parallax, mask-clip reveal, LO-FI toggle, teardown handle, and muted-by-default ticks.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -1765,6 +1792,9 @@ a { color: inherit; }
   const isLofi = () =>
     typeof document !== 'undefined' &&
     document.documentElement.getAttribute('data-lofi') === 'true';
+
+  const FOCUSABLE_SEL =
+    'a[href], button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   let soundEnabled = false;
   let audioCtx = null;
@@ -1790,30 +1820,56 @@ a { color: inherit; }
     } catch {}
   }
 
-  function initSpotlights(scope = document) {
-    const els = scope.querySelectorAll('.ft-spotlight, [data-ft-spotlight]');
-    els.forEach((el) => {
+  function getFocusable(container) {
+    return [...container.querySelectorAll(FOCUSABLE_SEL)].filter(
+      (el) => !el.hidden && el.offsetParent !== null
+    );
+  }
+
+  function trapFocusKeydown(e, container) {
+    if (e.key !== 'Tab') return;
+    const focusables = getFocusable(container);
+    if (!focusables.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function initSpotlights(scope, signal) {
+    scope.querySelectorAll('.ft-spotlight, [data-ft-spotlight]').forEach((el) => {
       if (el.dataset.ftSpotlightBound) return;
       el.dataset.ftSpotlightBound = '1';
       let raf = 0;
-      el.addEventListener('pointermove', (e) => {
-        if (prefersReduced() || isLofi()) return;
-        const rect = el.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        if (raf) return;
-        raf = requestAnimationFrame(() => {
-          el.style.setProperty('--ft-mx', `${x.toFixed(1)}px`);
-          el.style.setProperty('--ft-my', `${y.toFixed(1)}px`);
-          raf = 0;
-        });
-      });
+      el.addEventListener(
+        'pointermove',
+        (e) => {
+          if (prefersReduced() || isLofi()) return;
+          const rect = el.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            el.style.setProperty('--ft-mx', `${x.toFixed(1)}px`);
+            el.style.setProperty('--ft-my', `${y.toFixed(1)}px`);
+            raf = 0;
+          });
+        },
+        { signal }
+      );
     });
   }
 
-  function initSegmented(scope = document) {
-    const groups = scope.querySelectorAll('[data-ft-segmented]');
-    groups.forEach((group) => {
+  function initSegmented(scope, signal) {
+    scope.querySelectorAll('[data-ft-segmented]').forEach((group) => {
       if (group.dataset.ftSegmentedBound) return;
       group.dataset.ftSegmentedBound = '1';
       let thumb = group.querySelector('.ft-segmented-thumb');
@@ -1825,12 +1881,16 @@ a { color: inherit; }
       }
       const buttons = [...group.querySelectorAll('.ft-segmented-btn')];
       const syncThumb = (btn) => {
-        if (!btn) return;
+        if (!btn || !group.isConnected) return;
         thumb.style.width = `${btn.offsetWidth}px`;
         thumb.style.transform = `translateX(${btn.offsetLeft - 3}px)`;
       };
       const select = (btn, emit = true) => {
-        buttons.forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.tabIndex = active ? 0 : -1;
+        });
         syncThumb(btn);
         if (emit) {
           playTick(720);
@@ -1843,22 +1903,37 @@ a { color: inherit; }
         }
       };
       buttons.forEach((btn, idx) => {
-        btn.addEventListener('click', () => select(btn, true));
-        btn.addEventListener('keydown', (e) => {
-          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-          e.preventDefault();
-          const next = buttons[(idx + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
-          next.focus();
-          select(next, true);
-        });
+        btn.addEventListener('click', () => select(btn, true), { signal });
+        btn.addEventListener(
+          'keydown',
+          (e) => {
+            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+            e.preventDefault();
+            let targetIdx = idx;
+            if (e.key === 'ArrowRight') targetIdx = (idx + 1) % buttons.length;
+            else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + buttons.length) % buttons.length;
+            else if (e.key === 'Home') targetIdx = 0;
+            else if (e.key === 'End') targetIdx = buttons.length - 1;
+            const next = buttons[targetIdx];
+            next.focus();
+            select(next, true);
+          },
+          { signal }
+        );
       });
       const initial = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
       if (initial) {
+        buttons.forEach((b) => (b.tabIndex = b === initial ? 0 : -1));
         requestAnimationFrame(() => syncThumb(initial));
-        window.addEventListener('resize', () => {
-          const cur = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
-          syncThumb(cur);
-        });
+        window.addEventListener(
+          'resize',
+          () => {
+            if (!group.isConnected) return;
+            const cur = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+            syncThumb(cur);
+          },
+          { signal }
+        );
       }
     });
   }
@@ -1895,7 +1970,7 @@ a { color: inherit; }
     }
   }
 
-  function initOdometers(scope = document) {
+  function initOdometers(scope) {
     scope.querySelectorAll('[data-ft-odometer]').forEach((el) => {
       if (el.dataset.ftOdoBound) return;
       el.dataset.ftOdoBound = '1';
@@ -1903,7 +1978,7 @@ a { color: inherit; }
     });
   }
 
-  function initRulers(scope = document) {
+  function initRulers(scope, signal) {
     scope.querySelectorAll('[data-ft-ruler]').forEach((ruler) => {
       if (ruler.dataset.ftRulerBound) return;
       ruler.dataset.ftRulerBound = '1';
@@ -1920,49 +1995,61 @@ a { color: inherit; }
         );
       };
       ticks.forEach((tick, idx) => {
-        tick.addEventListener('click', () => activate(idx));
-        tick.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            const n = (idx + 1) % ticks.length;
-            ticks[n].focus();
-            activate(n);
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            const p = (idx - 1 + ticks.length) % ticks.length;
-            ticks[p].focus();
-            activate(p);
-          }
-        });
+        tick.addEventListener('click', () => activate(idx), { signal });
+        tick.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              const n = (idx + 1) % ticks.length;
+              ticks[n].focus();
+              activate(n);
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              const p = (idx - 1 + ticks.length) % ticks.length;
+              ticks[p].focus();
+              activate(p);
+            }
+          },
+          { signal }
+        );
       });
     });
   }
 
-  function initParallax(scope = document) {
+  function initParallax(scope, signal) {
     scope.querySelectorAll('[data-ft-parallax]').forEach((stage) => {
       if (stage.dataset.ftParallaxBound) return;
       stage.dataset.ftParallaxBound = '1';
       const strength = Number(stage.dataset.ftParallax) || 10;
-      stage.addEventListener('pointermove', (e) => {
-        if (prefersReduced() || isLofi()) return;
-        const r = stage.getBoundingClientRect();
-        const nx = (e.clientX - r.left) / r.width - 0.5;
-        const ny = (e.clientY - r.top) / r.height - 0.5;
-        stage.style.setProperty('--ft-px', `${(-nx * strength).toFixed(1)}px`);
-        stage.style.setProperty('--ft-py', `${(-ny * strength).toFixed(1)}px`);
-        stage.style.setProperty('--ft-px-s', `${(nx * strength * 1.4).toFixed(1)}px`);
-        stage.style.setProperty('--ft-py-s', `${(ny * strength * 1.4).toFixed(1)}px`);
-      });
-      stage.addEventListener('pointerleave', () => {
-        stage.style.setProperty('--ft-px', '0px');
-        stage.style.setProperty('--ft-py', '0px');
-        stage.style.setProperty('--ft-px-s', '0px');
-        stage.style.setProperty('--ft-py-s', '0px');
-      });
+      stage.addEventListener(
+        'pointermove',
+        (e) => {
+          if (prefersReduced() || isLofi()) return;
+          const r = stage.getBoundingClientRect();
+          const nx = (e.clientX - r.left) / r.width - 0.5;
+          const ny = (e.clientY - r.top) / r.height - 0.5;
+          stage.style.setProperty('--ft-px', `${(-nx * strength).toFixed(1)}px`);
+          stage.style.setProperty('--ft-py', `${(-ny * strength).toFixed(1)}px`);
+          stage.style.setProperty('--ft-px-s', `${(nx * strength * 1.4).toFixed(1)}px`);
+          stage.style.setProperty('--ft-py-s', `${(ny * strength * 1.4).toFixed(1)}px`);
+        },
+        { signal }
+      );
+      stage.addEventListener(
+        'pointerleave',
+        () => {
+          stage.style.setProperty('--ft-px', '0px');
+          stage.style.setProperty('--ft-py', '0px');
+          stage.style.setProperty('--ft-px-s', '0px');
+          stage.style.setProperty('--ft-py-s', '0px');
+        },
+        { signal }
+      );
     });
   }
 
-  function initReveals(scope = document) {
+  function initReveals(scope, cleanups) {
     const els = [...scope.querySelectorAll('[data-ft-reveal]')];
     if (!els.length) return;
     if (prefersReduced() || isLofi() || typeof IntersectionObserver === 'undefined') {
@@ -1981,37 +2068,25 @@ a { color: inherit; }
       { threshold: 0.01, rootMargin: '80px 0px 80px 0px' }
     );
     els.forEach((el) => io.observe(el));
+    cleanups.push(() => io.disconnect());
   }
 
-  function initCmdk(scope = document) {
+  function initCmdk(scope, signal) {
     const backdrop = scope.querySelector('[data-ft-cmdk]');
     if (!backdrop || backdrop.dataset.ftCmdkBound) return;
     backdrop.dataset.ftCmdkBound = '1';
+    const panel = backdrop.querySelector('.ft-cmdk') || backdrop;
     const input = backdrop.querySelector('.ft-cmdk-input');
     const items = [...backdrop.querySelectorAll('.ft-cmdk-item')];
     const emptyEl = backdrop.querySelector('.ft-cmdk-empty');
     let activeIdx = 0;
+    let lastFocused = null;
 
     const visibleItems = () => items.filter((it) => !it.hidden);
     const highlight = (idx) => {
       const vis = visibleItems();
       activeIdx = vis.length ? ((idx % vis.length) + vis.length) % vis.length : 0;
       vis.forEach((it, i) => it.setAttribute('aria-selected', i === activeIdx ? 'true' : 'false'));
-    };
-
-    const open = () => {
-      backdrop.setAttribute('data-open', 'true');
-      playTick(680);
-      if (input) {
-        input.value = '';
-        filter('');
-        requestAnimationFrame(() => input.focus());
-      }
-      highlight(0);
-    };
-
-    const close = () => {
-      backdrop.setAttribute('data-open', 'false');
     };
 
     const filter = (q) => {
@@ -2027,73 +2102,153 @@ a { color: inherit; }
       highlight(0);
     };
 
+    const open = () => {
+      if (!backdrop.isConnected) return;
+      lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      backdrop.setAttribute('data-open', 'true');
+      playTick(680);
+      if (input) {
+        input.value = '';
+        filter('');
+        input.focus();
+      } else {
+        const f = getFocusable(panel)[0];
+        if (f) requestAnimationFrame(() => f.focus());
+      }
+      highlight(0);
+    };
+
+    const close = () => {
+      backdrop.setAttribute('data-open', 'false');
+      if (lastFocused && lastFocused.isConnected) {
+        lastFocused.focus();
+      }
+      lastFocused = null;
+    };
+
     if (input) {
-      input.addEventListener('input', () => filter(input.value));
-      input.addEventListener('keydown', (e) => {
-        const vis = visibleItems();
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          highlight(activeIdx + 1);
-          playTick(540, 0.012);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          highlight(activeIdx - 1);
-          playTick(540, 0.012);
-        } else if (e.key === 'Enter' && vis[activeIdx]) {
-          e.preventDefault();
-          vis[activeIdx].click();
-          close();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          close();
-        }
-      });
+      input.addEventListener('input', () => filter(input.value), { signal });
+      input.addEventListener(
+        'keydown',
+        (e) => {
+          const vis = visibleItems();
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            highlight(activeIdx + 1);
+            playTick(540, 0.012);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            highlight(activeIdx - 1);
+            playTick(540, 0.012);
+          } else if (e.key === 'Enter' && vis[activeIdx]) {
+            e.preventDefault();
+            vis[activeIdx].click();
+            close();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        },
+        { signal }
+      );
     }
 
+    backdrop.addEventListener(
+      'keydown',
+      (e) => {
+        if (backdrop.getAttribute('data-open') === 'true') trapFocusKeydown(e, panel);
+      },
+      { signal }
+    );
+
     items.forEach((it) => {
-      it.addEventListener('click', () => {
-        playTick(780);
-        close();
-      });
+      it.addEventListener(
+        'click',
+        () => {
+          playTick(780);
+          close();
+        },
+        { signal }
+      );
     });
 
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) close();
+    backdrop.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === backdrop) close();
+      },
+      { signal }
+    );
+
+    scope.querySelectorAll('[data-ft-cmdk-trigger]').forEach((btn) => {
+      btn.addEventListener('click', open, { signal });
     });
 
-    document.querySelectorAll('[data-ft-cmdk-trigger]').forEach((btn) => {
-      btn.addEventListener('click', open);
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        backdrop.getAttribute('data-open') === 'true' ? close() : open();
-      } else if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') {
-        close();
-      }
-    });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!backdrop.isConnected) return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          backdrop.getAttribute('data-open') === 'true' ? close() : open();
+        } else if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') {
+          close();
+        }
+      },
+      { signal }
+    );
   }
 
-  function initDrawers(scope = document) {
+  function initDrawers(scope, signal) {
     scope.querySelectorAll('[data-ft-drawer-trigger]').forEach((btn) => {
       if (btn.dataset.ftDrawerBound) return;
       btn.dataset.ftDrawerBound = '1';
       const targetId = btn.dataset.ftDrawerTrigger;
       const backdrop = document.getElementById(targetId);
       if (!backdrop) return;
-      const close = () => backdrop.setAttribute('data-open', 'false');
-      btn.addEventListener('click', () => {
+      const panel = backdrop.querySelector('.ft-drawer') || backdrop;
+      if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+      let lastFocused = null;
+
+      const open = () => {
+        if (!backdrop.isConnected) return;
+        lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : btn;
         backdrop.setAttribute('data-open', 'true');
         playTick(620);
-      });
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) close();
-      });
-      backdrop.querySelectorAll('[data-ft-drawer-close]').forEach((c) => c.addEventListener('click', close));
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') close();
-      });
+        const firstFocus = panel.querySelector('[data-ft-drawer-close]') || getFocusable(panel)[0] || panel;
+        firstFocus.focus();
+      };
+
+      const close = () => {
+        backdrop.setAttribute('data-open', 'false');
+        if (lastFocused && lastFocused.isConnected) lastFocused.focus();
+        lastFocused = null;
+      };
+
+      btn.addEventListener('click', open, { signal });
+      backdrop.addEventListener(
+        'click',
+        (e) => {
+          if (e.target === backdrop) close();
+        },
+        { signal }
+      );
+      backdrop.addEventListener(
+        'keydown',
+        (e) => {
+          if (backdrop.getAttribute('data-open') === 'true') trapFocusKeydown(e, panel);
+        },
+        { signal }
+      );
+      backdrop.querySelectorAll('[data-ft-drawer-close]').forEach((c) => c.addEventListener('click', close, { signal }));
+      window.addEventListener(
+        'keydown',
+        (e) => {
+          if (!backdrop.isConnected) return;
+          if (e.key === 'Escape' && backdrop.getAttribute('data-open') === 'true') close();
+        },
+        { signal }
+      );
     });
   }
 
@@ -2107,28 +2262,41 @@ a { color: inherit; }
     }
   }
 
-  function initLofiToggles(scope = document) {
+  function initLofiToggles(scope, signal) {
     scope.querySelectorAll('[data-ft-lofi-toggle]').forEach((btn) => {
       if (btn.dataset.ftLofiBound) return;
       btn.dataset.ftLofiBound = '1';
-      btn.addEventListener('click', () => {
-        const next = !isLofi();
-        setLofi(next);
-        playTick(next ? 420 : 680);
-      });
+      btn.addEventListener(
+        'click',
+        () => {
+          const next = !isLofi();
+          setLofi(next);
+          playTick(next ? 420 : 680);
+        },
+        { signal }
+      );
     });
   }
 
   function init(scope = document) {
-    initSpotlights(scope);
-    initSegmented(scope);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const signal = controller ? controller.signal : undefined;
+    const cleanups = [];
+
+    initSpotlights(scope, signal);
+    initSegmented(scope, signal);
     initOdometers(scope);
-    initRulers(scope);
-    initParallax(scope);
-    initReveals(scope);
-    initCmdk(scope);
-    initDrawers(scope);
-    initLofiToggles(scope);
+    initRulers(scope, signal);
+    initParallax(scope, signal);
+    initReveals(scope, cleanups);
+    initCmdk(scope, signal);
+    initDrawers(scope, signal);
+    initLofiToggles(scope, signal);
+
+    return function destroy() {
+      if (controller) controller.abort();
+      cleanups.forEach((fn) => fn());
+    };
   }
 
   return {
@@ -2295,7 +2463,27 @@ a { color: inherit; }
     picker.addEventListener('change', () => applyPreset(picker.value));
   }
 
-  // Build Cmd+K commands
+  async function copyText(text, okMsg) {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      showToast('当前环境不支持自动复制，请手动复制');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg);
+    } catch {
+      showToast('复制失败，请检查剪贴板权限');
+    }
+  }
+
+  function scrollTopSafe() {
+    const reduced =
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      document.documentElement.getAttribute('data-lofi') === 'true';
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  // Build Cmd+K commands (pure DOM textContent — zero HTML injection surface)
   const cmdkList = $('cmdkList');
   if (cmdkList) {
     PRESETS.forEach((p) => {
@@ -2303,7 +2491,23 @@ a { color: inherit; }
       btn.type = 'button';
       btn.className = 'ft-cmdk-item';
       btn.dataset.keywords = `${p.slug} ${p.name} ${p.archetype} ${p.archetypeZh || ''}`;
-      btn.innerHTML = `<span><strong>${p.name}</strong> <span style="opacity:.65;margin-left:6px;">${p.archetypeZh || p.archetype}</span></span><span class="ft-mono" style="font-size:11px;opacity:.65">${p.slug}</span>`;
+
+      const left = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.textContent = p.name;
+      const sub = document.createElement('span');
+      sub.style.opacity = '0.68';
+      sub.style.marginLeft = '6px';
+      sub.textContent = p.archetypeZh || p.archetype || '';
+      left.append(strong, sub);
+
+      const right = document.createElement('span');
+      right.className = 'ft-mono';
+      right.style.fontSize = '11px';
+      right.style.opacity = '0.68';
+      right.textContent = p.slug;
+
+      btn.append(left, right);
       btn.addEventListener('click', () => applyPreset(p.slug));
       cmdkList.appendChild(btn);
     });
@@ -2312,7 +2516,12 @@ a { color: inherit; }
     lofiCmd.type = 'button';
     lofiCmd.className = 'ft-cmdk-item';
     lofiCmd.dataset.keywords = 'lofi quiet flat reading 纯净模式';
-    lofiCmd.innerHTML = `<span><strong>切换 LO-FI 纯净阅读模式</strong></span><kbd class="ft-kbd">LO-FI</kbd>`;
+    const lofiLabel = document.createElement('strong');
+    lofiLabel.textContent = '切换 LO-FI 纯净阅读模式';
+    const lofiKbd = document.createElement('kbd');
+    lofiKbd.className = 'ft-kbd';
+    lofiKbd.textContent = 'LO-FI';
+    lofiCmd.append(lofiLabel, lofiKbd);
     lofiCmd.addEventListener('click', () => {
       const next = document.documentElement.getAttribute('data-lofi') !== 'true';
       window.FangoMotion?.setLofi(next);
@@ -2321,36 +2530,61 @@ a { color: inherit; }
     cmdkList.appendChild(lofiCmd);
   }
 
-  // Build AI Asset Studio cards
+  // Build AI Asset Studio cards (pure DOM textContent)
   const assetGrid = $('assetGrid');
   if (assetGrid) {
     AI_ASSETS.forEach((item) => {
       const card = document.createElement('article');
       card.className = 'ft-card ft-spotlight sc-asset-card';
       card.setAttribute('data-ft-reveal', '');
-      card.innerHTML = `
-        <div class="ft-stage-media sc-asset-media" data-ft-parallax="10">
-          <span class="ft-stage-media-shadow" aria-hidden="true"></span>
-          <img src="${item.src}" alt="${item.title}" loading="lazy" />
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <strong style="font-size:15px;">${item.title}</strong>
-          <span class="ft-badge"><i class="ft-badge-dot"></i>${item.size}</span>
-        </div>
-        <p class="sc-asset-prompt">${item.prompt}</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-apply-preset="${item.preset}">套用匹配风格</button>
-          <button type="button" class="ft-btn ft-btn-ghost ft-btn-sm" data-copy-prompt>复制生图配方</button>
-        </div>
-      `;
-      card.querySelector('[data-apply-preset]').addEventListener('click', () => {
+
+      const stage = document.createElement('div');
+      stage.className = 'ft-stage-media sc-asset-media';
+      stage.setAttribute('data-ft-parallax', '10');
+      const shadow = document.createElement('span');
+      shadow.className = 'ft-stage-media-shadow';
+      shadow.setAttribute('aria-hidden', 'true');
+      const img = document.createElement('img');
+      img.src = item.src;
+      img.alt = item.title;
+      img.loading = 'lazy';
+      stage.append(shadow, img);
+
+      const header = document.createElement('div');
+      header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
+      const titleEl = document.createElement('strong');
+      titleEl.style.fontSize = '15px';
+      titleEl.textContent = item.title;
+      const badge = document.createElement('span');
+      badge.className = 'ft-badge';
+      const dot = document.createElement('i');
+      dot.className = 'ft-badge-dot';
+      badge.append(dot, document.createTextNode(item.size));
+      header.append(titleEl, badge);
+
+      const promptEl = document.createElement('p');
+      promptEl.className = 'sc-asset-prompt';
+      promptEl.textContent = item.prompt;
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'ft-btn ft-btn-ghost ft-btn-sm';
+      applyBtn.textContent = '套用匹配风格';
+      applyBtn.addEventListener('click', () => {
         applyPreset(item.preset);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollTopSafe();
       });
-      card.querySelector('[data-copy-prompt]').addEventListener('click', () => {
-        navigator.clipboard?.writeText(item.prompt).catch(() => {});
-        showToast('已复制美术指导 Prompt 配方');
-      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'ft-btn ft-btn-ghost ft-btn-sm';
+      copyBtn.textContent = '复制生图配方';
+      copyBtn.addEventListener('click', () => copyText(item.prompt, '已复制美术指导 Prompt 配方'));
+
+      actions.append(applyBtn, copyBtn);
+      card.append(stage, header, promptEl, actions);
       assetGrid.appendChild(card);
     });
   }
@@ -2406,8 +2640,7 @@ a { color: inherit; }
   // Copy AI brief button in drawer
   $('copyPromptBtn')?.addEventListener('click', () => {
     const txt = `Use $fango-taste with preset "${currentPreset.slug}" (${currentPreset.archetype}).\nRules:\n- ${(currentPreset.rules || []).join('\n- ')}`;
-    navigator.clipboard?.writeText(txt).catch(() => {});
-    showToast('已复制当前风格施工指令');
+    copyText(txt, '已复制当前风格施工指令');
   });
 
   // URL param support (?taste=<slug>)

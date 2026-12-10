@@ -12,6 +12,16 @@ import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path';
 
 export const CONFIG_FILENAME = '.fango-cut.json';
 
+export const ASSET_BIN_KEYS = new Set([
+  'intros',
+  'outros',
+  'broll',
+  'overlays',
+  'transitions',
+  'bgm',
+  'sfx',
+]);
+
 export const ALLOWED_CONFIG_KEYS = new Set([
   'outputDir',
   'workSubdir',
@@ -20,11 +30,19 @@ export const ALLOWED_CONFIG_KEYS = new Set([
   'palette',
   'mood',
   'beauty',
+  'mascot',
   'sticker',
   'avatar',
+  'assets',
   'audioLibrary',
   'python',
 ]);
+
+export function resolveMascotSetting(source) {
+  if (!source || typeof source !== 'object') return undefined;
+  if (source.mascot !== undefined) return source.mascot;
+  return source.sticker;
+}
 
 export function expandHome(value, home = homedir()) {
   if (typeof value !== 'string') return value;
@@ -82,6 +100,30 @@ export function loadProjectConfig({ cwd = process.cwd(), env = process.env, home
     ? env.FANGO_CUT_WORK_SUBDIR
     : (raw.workSubdir !== undefined ? raw.workSubdir : '_work');
 
+  const rawMascot = raw.mascot !== undefined ? raw.mascot : raw.sticker;
+  const resolvedMascot = rawMascot === false
+    ? false
+    : (rawMascot ? resolveConfigPath(rawMascot, configDir, home) : undefined);
+
+  let resolvedAssets = {};
+  if (raw.assets !== undefined) {
+    if (!raw.assets || typeof raw.assets !== 'object' || Array.isArray(raw.assets)) {
+      throw new Error(`Invalid "assets" in ${configPath || CONFIG_FILENAME}: expected a JSON object`);
+    }
+    for (const [bin, val] of Object.entries(raw.assets)) {
+      if (!ASSET_BIN_KEYS.has(bin)) {
+        throw new Error(`Unknown asset bin "${bin}" in ${configPath || CONFIG_FILENAME}. Allowed bins: ${[...ASSET_BIN_KEYS].join(', ')}`);
+      }
+      if (typeof val === 'string' && val.trim()) {
+        resolvedAssets[bin] = resolveConfigPath(val.trim(), configDir, home);
+      } else if (val === null || val === false || val === '') {
+        resolvedAssets[bin] = null;
+      } else {
+        throw new Error(`Invalid path for asset bin "${bin}" in ${configPath || CONFIG_FILENAME}: expected a string path`);
+      }
+    }
+  }
+
   return {
     configPath,
     configDir,
@@ -92,8 +134,11 @@ export function loadProjectConfig({ cwd = process.cwd(), env = process.env, home
     palette: raw.palette || 'Y1',
     mood: raw.mood || 'workflow',
     beauty: raw.beauty === false ? 'off' : (typeof raw.beauty === 'string' && raw.beauty.trim() ? raw.beauty.trim().toLowerCase() : 'natural'),
-    sticker: raw.sticker === false ? false : (raw.sticker ? resolveConfigPath(raw.sticker, configDir, home) : undefined),
+    mascot: resolvedMascot,
+    // Legacy alias kept in sync for older callers reading config.sticker.
+    sticker: resolvedMascot,
     avatar: raw.avatar === false ? false : (raw.avatar ? resolveConfigPath(raw.avatar, configDir, home) : undefined),
+    assets: resolvedAssets,
     audioLibrary: audioLibRaw ? resolveConfigPath(audioLibRaw, audioLibBase, home) : null,
     python: env.FANGO_CUT_PYTHON || raw.python || 'python3',
   };

@@ -15,7 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeF
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { probeVideo } from './subtitles.mjs';
-import { resolveEpisodeDirs } from './config.mjs';
+import { resolveEpisodeDirs, resolveMascotSetting } from './config.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = resolve(SCRIPT_DIR, '..');
@@ -77,6 +77,7 @@ export function buildTalkingHeadSkeleton({
   beauty = 'natural',
   handle = '',
   cta = '',
+  mascot = undefined,
   sticker = undefined,
   avatar = undefined,
   videoRel = './talk.mp4',
@@ -136,7 +137,7 @@ export function buildTalkingHeadSkeleton({
     backgroundStyle: 'studio-warm',
     ...(handle ? { handle } : {}),
     ...(cta ? { cta } : {}),
-    ...(sticker !== undefined ? { sticker } : {}),
+    ...(mascot !== undefined ? { mascot } : (sticker !== undefined ? { sticker } : {})),
     ...(avatar !== undefined ? { avatar } : {}),
     video: videoRel,
     transcript: transcriptRel,
@@ -160,6 +161,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
   beauty = undefined,
   handle = undefined,
   cta = undefined,
+  mascot = undefined,
   sticker = undefined,
   avatar = undefined,
   transcriptPath = null,
@@ -224,7 +226,8 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
     beauty: beauty !== undefined ? beauty : config.beauty,
     handle: handle !== undefined ? handle : config.handle,
     cta: cta !== undefined ? cta : config.cta,
-    sticker: sticker !== undefined ? sticker : config.sticker,
+    mascot: mascot !== undefined ? mascot : (sticker !== undefined ? undefined : config.mascot),
+    sticker: mascot === undefined ? sticker : undefined,
     avatar: avatar !== undefined ? avatar : config.avatar,
     videoRel,
     transcriptRel: existsSync(targetTranscript) ? './transcript.json' : undefined,
@@ -250,7 +253,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
     duration: vid.duration,
     bgmEnterAt: episode.audio.bgmEnterAt,
     sceneCount: episode.scenes.length,
-    usesDemoMascot: episode.sticker === undefined || episode.avatar === undefined,
+    usesDemoMascot: resolveMascotSetting(episode) === undefined || episode.avatar === undefined,
   };
 }
 
@@ -276,8 +279,9 @@ async function main() {
       '  --mood <name>           Audio bed mood (default: config or workflow)',
       '  --handle "<@name>"      Creator handle for signoff card (default: config or empty)',
       '  --cta "<text>"          Signoff CTA label (default: config or empty)',
-      '  --sticker <path|false>  Custom mascot sticker image path, or false to disable',
-      '  --avatar <path|false>   Custom avatar image path, or false to disable',
+      '  --mascot <path|false>   Custom progress-bar mascot image path, or false to disable',
+      '  --sticker <path|false>  Legacy alias for --mascot',
+      '  --avatar <path|false>   Custom signoff avatar image path, or false to disable',
       '  --no-mascot             Disable built-in demo mascot and avatar (clean text progress bar)',
       '  --transcript <path>     Reuse an existing transcript.json',
       '  --clean-noise           Run mouth-noise cleanup before scaffolding',
@@ -323,7 +327,8 @@ async function main() {
     beauty: has('--no-beauty') ? 'off' : (opt('--beauty') !== null ? opt('--beauty') : undefined),
     handle: opt('--handle') !== null ? opt('--handle') : undefined,
     cta: opt('--cta') !== null ? opt('--cta') : undefined,
-    sticker: parseAssetFlag('--sticker'),
+    mascot: parseAssetFlag('--mascot'),
+    sticker: opt('--mascot') === null && !has('--no-mascot') ? parseAssetFlag('--sticker') : undefined,
     avatar: parseAssetFlag('--avatar'),
     transcriptPath: opt('--transcript'),
     cleanNoise: has('--clean-noise'),
@@ -341,7 +346,7 @@ async function main() {
     ...res,
     beautyCheck: 'Inspect raw footage before rendering: if camera/app beauty smoothing is already sufficient, set beauty to "off" (or pass --no-beauty) to avoid double-smoothing.',
     ...(res.usesDemoMascot ? {
-      mascotCheck: 'framed-ip currently falls back to the built-in 0xFANGO demo mascot/avatar (demo use only). Before publishing, ask the user whether to plug in their own IP/logo (--sticker/--avatar or .fango-cut.json) or disable them (--no-mascot / "sticker": false, "avatar": false).',
+      mascotCheck: 'framed-ip currently falls back to the built-in 0xFANGO demo mascot/avatar (demo use only). Before publishing, ask the user whether to plug in their own IP/logo (--mascot/--avatar or .fango-cut.json) or disable them (--no-mascot / "mascot": false, "avatar": false).',
     } : {}),
     nextSteps: [
       `node ${quoteArg(join(SCRIPT_DIR, 'editor-server.mjs'))} ${quoteArg(res.epPath)}`,

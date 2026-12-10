@@ -51,18 +51,29 @@ Example `.fango-cut.json` (place in a content repo to render directly into your 
   "cta": "See you next episode",
   "palette": "Y1",
   "mood": "workflow",
-  "sticker": "./brand/mascot.png",
-  "avatar": "./brand/avatar.jpg"
+  "mascot": "./brand/mascot.png",
+  "avatar": "./brand/avatar.jpg",
+  "assets": {
+    "intros": "./editing-assets/intros",
+    "outros": "./editing-assets/outros",
+    "broll": "./editing-assets/broll",
+    "overlays": "./editing-assets/overlays",
+    "transitions": "./editing-assets/transitions",
+    "bgm": "./editing-assets/bgm",
+    "sfx": "./editing-assets/sfx"
+  }
 }
 ```
+
+Use `mascot` for the `framed-ip` progress-bar character (legacy `sticker` remains supported as an alias) so it stays distinct from scene-level `overlays` (inline stickers, IP poses, and concept callouts). See [`references/asset-taxonomy.md`](./references/asset-taxonomy.md) for the six editing-asset bins and hybrid NLE/ChatCut handoff rules.
 
 ### Built-in Demo Mascot & Usage Terms
 
 - **Code & themes (CC BY-NC 4.0)**: all scripts, themes, frame geometry, progress bar, and motion templates in `fango-cut` are licensed under CC BY-NC 4.0 for non-commercial use. Personal study, research, and other non-commercial uses are permitted directly; commercial use (including selling, use within paid products or services, client deliverables, or internal for-profit company use) requires prior written confirmation from 0xFANGO (see repository `LICENSE`).
 - **Bundled mascot artwork (0xFANGO IP)**: the default `framed-ip` mascot (`themes/framed-ip/assets/fango-sticker.png`) and avatar (`themes/framed-ip/assets/fango-avatar.jpg`) belong to the author (0xFANGO) and are bundled solely so first-time test renders work out of the box.
-- **Agent rule before publishable renders**: when using `framed-ip`, check whether `.fango-cut.json` or `episode.json` explicitly configures `sticker` and `avatar`. If either is unset, ask the user before rendering a publishable cut whether they want to:
-  1. Plug in their own IP mascot, logo, or avatar via `.fango-cut.json` (`sticker` / `avatar`) or CLI (`--sticker` / `--avatar`);
-  2. Disable both (`--no-mascot`, or `"sticker": false` and `"avatar": false`) for a clean text-only progress bar; or
+- **Agent rule before publishable renders**: when using `framed-ip`, check whether `.fango-cut.json` or `episode.json` explicitly configures `mascot` (or legacy `sticker`) and `avatar`. If either is unset, ask the user before rendering a publishable cut whether they want to:
+  1. Plug in their own IP mascot, logo, or avatar via `.fango-cut.json` (`mascot` / `avatar`) or CLI (`--mascot` / `--avatar`);
+  2. Disable both (`--no-mascot`, or `"mascot": false` and `"avatar": false`) for a clean text-only progress bar; or
   3. Keep the built-in demo mascot for a local test preview only.
 
 ## Workflow (Three Gates)
@@ -78,7 +89,7 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
   --mood workflow
 ```
 
-Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--sticker <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
+Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--mascot <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
 
 ### Open the visual editor
 
@@ -134,7 +145,7 @@ Choose **导出 MP4** to render and download the movie, **下载 MP4** for a mat
    npx --prefix "$SKILL" hyperframes preview _work/hyperframes
    ```
 4. Check raw footage finishing before rendering: `framed-ip` defaults to `"beauty": "natural"` for unretouched camera footage. When the source video already has enough in-camera or app beauty smoothing, set `"beauty": "off"` directly in `episode.json` before rendering (or pass `--no-beauty` / set `"beauty": "off"` in `.fango-cut.json` when scaffolding new episodes with `init-talking-head.mjs`) to avoid double-smoothing facial detail.
-5. Check brand assets before rendering: if `framed-ip` has no explicit `sticker` / `avatar` configured in `.fango-cut.json` or `episode.json`, confirm with the user whether to replace the built-in 0xFANGO demo mascot with their own artwork or disable it (`"sticker": false`, `"avatar": false` / `--no-mascot`) before producing a publishable video.
+5. Check brand assets before rendering: if `framed-ip` has no explicit `mascot` (or legacy `sticker`) / `avatar` configured in `.fango-cut.json` or `episode.json`, confirm with the user whether to replace the built-in 0xFANGO demo mascot with their own artwork or disable it (`"mascot": false`, `"avatar": false` / `--no-mascot`) before producing a publishable video.
 6. Render a contact sheet with real footage, subtitles, and PiP cutout for visual inspection:
    ```bash
    node "$SKILL/scripts/compose.mjs" _work/episode.json --sheet _work/sheet.jpg
@@ -202,6 +213,7 @@ For concept-heavy explainers that need animated hand-drawn diagrams alongside li
 |---|---|
 | [`references/visual-grammar.md`](./references/visual-grammar.md) | Layout safety zones, contrast thresholds, cold-hook pacing, audio ducking & LUFS specs, studio lighting tips |
 | [`references/visual-assets-strategy.md`](./references/visual-assets-strategy.md) | Preparing illustrations and screen captures for portrait overlays |
+| [`references/asset-taxonomy.md`](./references/asset-taxonomy.md) | Six semantic editing-asset bins, `mascot` vs `overlays`, cover/reference separation, and NLE/ChatCut hybrid workflow |
 | [`references/landscape-and-audio-cleanup.md`](./references/landscape-and-audio-cleanup.md) | 16:9 screencast focus pipeline, speech-rhythm tightening, tactile SFX pack, and mouth-noise DSP cleanup |
 | [`references/sketchnote-motion-rules.md`](./references/sketchnote-motion-rules.md) | Living Sketchnote aesthetic, 4 hard locked-camera/zone-isolation invariants, and automated framing audit |
 

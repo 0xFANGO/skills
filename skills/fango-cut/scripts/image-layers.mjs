@@ -73,12 +73,13 @@ export function listImageLayers(episode, themeAssets = {}, duration = episode.du
     portrait &&
     activeScenes.some((scene) => showsFrameChrome(scene, { orientation: 'portrait', episode }))
   ) {
+    const mascotSource = episode.mascot !== undefined ? episode.mascot : episode.sticker;
     add(
       episode,
       -1,
       'sticker',
-      '进度条贴纸',
-      episode.sticker ?? themeAssets.sticker,
+      '进度条小人',
+      mascotSource ?? themeAssets.sticker,
       0,
       duration ?? scenes.at(-1)?.to
     );
@@ -129,9 +130,11 @@ export function applyImageEdits(episode) {
   if (!episode.hiddenImages?.length && !episode.scenes?.some((sc) => sc.hiddenImages?.length))
     return episode;
   const result = { ...episode };
-  for (const key of ['sticker', 'avatar']) {
-    if (episode.hiddenImages?.includes(key)) result[key] = false;
+  if (episode.hiddenImages?.includes('sticker') || episode.hiddenImages?.includes('mascot')) {
+    result.sticker = false;
+    result.mascot = false;
   }
+  if (episode.hiddenImages?.includes('avatar')) result.avatar = false;
   result.scenes = (episode.scenes || []).map((scene) => {
     if (!scene.hiddenImages?.length) return scene;
     const copy = mapSceneImages(scene, (value, slot) => (scene.hiddenImages.includes(slot) ? null : value));

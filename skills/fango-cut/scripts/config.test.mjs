@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  ASSET_BIN_KEYS,
   defaultRenderOutputPath,
   expandHome,
   loadProjectConfig,
   resolveEpisodeDirs,
+  resolveMascotSetting,
   sanitizeSlug,
 } from './config.mjs';
 
@@ -92,6 +94,52 @@ test('loadProjectConfig accepts optional beauty override in .fango-cut.json', ()
     writeFileSync(join(dir, '.fango-cut.json'), JSON.stringify({ beauty: 'off' }));
     const cfg = loadProjectConfig({ cwd: dir, env: {} });
     assert.equal(cfg.beauty, 'off');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadProjectConfig supports semantic mascot + assets bins and preserves legacy sticker alias', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fango-cut-assets-cfg-'));
+  try {
+    mkdirSync(join(dir, '.git'));
+    writeFileSync(join(dir, '.fango-cut.json'), JSON.stringify({
+      mascot: './brand/mascot.png',
+      avatar: './brand/avatar.jpg',
+      assets: {
+        intros: './bins/intros',
+        outros: './bins/outros',
+        broll: '~/Media/broll',
+        overlays: './bins/overlays',
+        transitions: './bins/transitions',
+        bgm: './bins/bgm',
+        sfx: './bins/sfx',
+      },
+    }));
+    const cfg = loadProjectConfig({ cwd: dir, env: {}, home: '/Users/demo' });
+    assert.equal(cfg.mascot, join(dir, 'brand/mascot.png'));
+    assert.equal(cfg.sticker, join(dir, 'brand/mascot.png'));
+    assert.equal(cfg.avatar, join(dir, 'brand/avatar.jpg'));
+    assert.equal(cfg.assets.intros, join(dir, 'bins/intros'));
+    assert.equal(cfg.assets.broll, '/Users/demo/Media/broll');
+    assert.equal(cfg.assets.overlays, join(dir, 'bins/overlays'));
+    assert.equal(ASSET_BIN_KEYS.has('overlays'), true);
+
+    // Legacy sticker alias continues working when mascot is omitted
+    writeFileSync(join(dir, '.fango-cut.json'), JSON.stringify({
+      sticker: './brand/legacy-mascot.png',
+    }));
+    const legacy = loadProjectConfig({ cwd: dir, env: {}, home: '/Users/demo' });
+    assert.equal(legacy.mascot, join(dir, 'brand/legacy-mascot.png'));
+    assert.equal(legacy.sticker, join(dir, 'brand/legacy-mascot.png'));
+    assert.equal(resolveMascotSetting({ mascot: false, sticker: './x.png' }), false);
+    assert.equal(resolveMascotSetting({ sticker: './x.png' }), './x.png');
+
+    // Unknown asset bin rejects cleanly
+    writeFileSync(join(dir, '.fango-cut.json'), JSON.stringify({
+      assets: { randomFolder: './bad' },
+    }));
+    assert.throws(() => loadProjectConfig({ cwd: dir, env: {} }), /Unknown asset bin "randomFolder"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -463,8 +463,9 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   try {
     themeJson = loadTheme(resolveDefaultThemeId(episode, orientation || 'portrait')).theme;
   } catch {}
-  if (themeJson.id === 'framed-ip' && (episode.sticker === undefined || episode.avatar === undefined)) {
-    warnings.push('framed-ip is using the built-in 0xFANGO demo mascot/avatar (demo use only); before publishing, set custom "sticker"/"avatar" in .fango-cut.json or episode.json, or set them to false.');
+  const mascotSetting = episode.mascot !== undefined ? episode.mascot : episode.sticker;
+  if (themeJson.id === 'framed-ip' && (mascotSetting === undefined || episode.avatar === undefined)) {
+    warnings.push('framed-ip is using the built-in 0xFANGO demo mascot/avatar (demo use only); before publishing, set custom "mascot"/"avatar" (or legacy "sticker") in .fango-cut.json or episode.json, or set them to false.');
   }
   try {
     const cues = episode.subtitleCues || (epDir && episode.subtitles ? loadOrBuildSubtitles(episode, epDir) : []);
@@ -621,9 +622,10 @@ function readEpisodeStage(episodePath, destination) {
   const { episode: ep, missing } = resolveSceneAssets(episode, epDir, projectDir);
   if (missing.length) throw new Error(missing.join('; '));
   const themeAssets = {};
-  if (episode.sticker !== false) {
-    const customSticker = typeof episode.sticker === 'string' ? resolveRel(epDir, expandHome(episode.sticker)) : null;
-    const sp = customSticker || (themePack.theme?.assets?.sticker ? join(themePack.themeDir, themePack.theme.assets.sticker) : null);
+  const mascotVal = episode.mascot !== undefined ? episode.mascot : episode.sticker;
+  if (mascotVal !== false) {
+    const customMascot = typeof mascotVal === 'string' ? resolveRel(epDir, expandHome(mascotVal)) : null;
+    const sp = customMascot || (themePack.theme?.assets?.sticker ? join(themePack.themeDir, themePack.theme.assets.sticker) : null);
     if (sp && existsSync(sp)) themeAssets.stickerUrl = copyAsset(projectDir, sp);
   }
   if (episode.avatar !== false) {

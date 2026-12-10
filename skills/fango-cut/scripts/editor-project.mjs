@@ -118,9 +118,12 @@ function mediaVersions(episode, dir, themeDir, theme) {
     if (typeof path === 'string' && path) files.add(resolve(dir, path));
   }
   for (const field of ['dryVideo', 'subtitles', 'transcript', 'fixes']) add(episode[field]);
-  for (const key of ['sticker', 'avatar']) {
-    if (episode[key] === false) continue;
-    add(typeof episode[key] === 'string' ? expandHome(episode[key]) : theme.assets?.[key] && join(themeDir, theme.assets[key]));
+  const mascotVal = episode.mascot !== undefined ? episode.mascot : episode.sticker;
+  if (mascotVal !== false) {
+    add(typeof mascotVal === 'string' ? expandHome(mascotVal) : theme.assets?.sticker && join(themeDir, theme.assets.sticker));
+  }
+  if (episode.avatar !== false) {
+    add(typeof episode.avatar === 'string' ? expandHome(episode.avatar) : theme.assets?.avatar && join(themeDir, theme.assets.avatar));
   }
   if (episode.scenes[0]?.opening) {
     add(openingFrameStamp);
@@ -146,11 +149,16 @@ const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avi
 
 function themeImages(episode, theme, themeDir) {
   const images = {};
-  for (const slot of ['sticker', 'avatar']) {
-    if (episode[slot] === false) continue;
-    const fallback = theme.assets?.[slot] && join(themeDir, theme.assets[slot]);
-    if (typeof episode[slot] === 'string') images[slot] = episode[slot];
-    else if (fallback && existsSync(fallback)) images[slot] = fallback;
+  const mascotVal = episode.mascot !== undefined ? episode.mascot : episode.sticker;
+  if (mascotVal !== false) {
+    const fallback = theme.assets?.sticker && join(themeDir, theme.assets.sticker);
+    if (typeof mascotVal === 'string') images.sticker = mascotVal;
+    else if (fallback && existsSync(fallback)) images.sticker = fallback;
+  }
+  if (episode.avatar !== false) {
+    const fallback = theme.assets?.avatar && join(themeDir, theme.assets.avatar);
+    if (typeof episode.avatar === 'string') images.avatar = episode.avatar;
+    else if (fallback && existsSync(fallback)) images.avatar = fallback;
   }
   return images;
 }

@@ -158,6 +158,22 @@ test('scaffoldTalkingHeadEpisode reports usesDemoMascot and respects sticker/ava
     const valDisabled = validateEpisode(epDisabled, { duration: 8, width: 1080, height: 1920 }, resDisabled.workDir, { dryAudio: true });
     assert.deepEqual(valDisabled.errors, []);
     assert.equal(valDisabled.warnings.some(w => w.includes('demo mascot/avatar')), false);
+
+    // Preferred semantic "mascot" field also satisfies demo check without warning
+    const resMascot = scaffoldTalkingHeadEpisode(mp4, {
+      outDir: join(dir, 'ep-semantic-mascot'),
+      title: 'Semantic Mascot Episode',
+      mascot: false,
+      avatar: false,
+      skipTranscribe: true,
+    });
+    assert.equal(resMascot.usesDemoMascot, false);
+    const epMascot = JSON.parse(readFileSync(resMascot.epPath, 'utf8'));
+    assert.equal(epMascot.mascot, false);
+    assert.equal(epMascot.avatar, false);
+    const valMascot = validateEpisode(epMascot, { duration: 8, width: 1080, height: 1920 }, resMascot.workDir, { dryAudio: true });
+    assert.deepEqual(valMascot.errors, []);
+    assert.equal(valMascot.warnings.some(w => w.includes('demo mascot/avatar')), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

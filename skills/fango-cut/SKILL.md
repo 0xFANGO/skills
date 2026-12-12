@@ -65,7 +65,9 @@ Example `.fango-cut.json` (place in a content repo to render directly into your 
 }
 ```
 
-Use `mascot` for the `framed-ip` progress-bar character (legacy `sticker` remains supported as an alias) so it stays distinct from scene-level `overlays` (inline stickers, IP poses, and concept callouts). See [`references/asset-taxonomy.md`](./references/asset-taxonomy.md) for the six editing-asset bins and hybrid NLE/ChatCut handoff rules.
+Use `mascot` for the `framed-ip` progress-bar character (legacy `sticker` remains supported as an alias) so it stays distinct from scene-level `overlays` (inline stickers, IP poses, and concept callouts).
+
+When editing with an Eagle library, reuse the requested version from the current project if available. Otherwise, import the selected original from Eagle into the matching project bin. See [Editing assets and NLE handoff](./references/asset-taxonomy.md) for the six bins and workflow.
 
 ### Built-in Demo Mascot & Usage Terms
 

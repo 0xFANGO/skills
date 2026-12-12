@@ -19,6 +19,14 @@ Map your local folders, Eagle library, or NLE media pool (such as ChatCut Deskto
 
 In `framed-ip`, the small character riding the bottom progress bar is configured via `mascot` (CLI `--mascot <path|false>`, legacy alias `sticker` / `--sticker`). Keep `mascot` distinct from scene-level `overlays` (stickers and callout graphics placed inside talking-head or screencast scenes) so agents never confuse progress-bar chrome with inline visual callouts.
 
+### Reuse an Eagle asset in ChatCut
+
+When the editor uses Eagle as the master library, archive reusable originals there. Each ChatCut project keeps a working copy of the assets it uses.
+
+1. Check the current project's media pool for the requested asset and version. Reuse a match. If two files share a name, check their source or contents before choosing.
+2. If the project needs a copy, find the original in the corresponding Eagle category and import that file into the matching project bin. For example, bring the selected outro into **片头片尾**.
+3. For a cut using existing media, if the requested original is missing, ask which file to use. Keep any media generation or library-wide sync as a separate request.
+
 ## 2. Keep Non-Timeline Buckets Separate
 
 - **Covers & Thumbnails (封面与图文素材)**: Live-action portrait cutouts (`transparent PNG` / high-res stills), finished covers, and static illustrations belong in a dedicated cover/editorial bucket. Creators who record live talking-head footage rarely place static portrait cutouts on the video timeline.

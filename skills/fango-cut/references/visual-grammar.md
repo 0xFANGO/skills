@@ -7,6 +7,11 @@ Engineering rules for talking-head and screencast video composition in `fango-cu
 1. **Scene length**: Leave the result visible long enough to read at playback speed. Return to the speaker or the actual screen once the explanation is complete. See [scene selection](scene-selection.md).
 2. **Typography & contrast**: Use `font-variant-numeric: tabular-nums` for counters, metrics, and timers, and `font-synthesis: none` on CJK headings. Enforce WCAG AA contrast (`>= 4.5:1` for body text, `>= 3.0:1` for large text), verified automatically by `--check`.
 3. **Safe zones**: Keep titles and overlays clear of platform UI chrome (top status bar, right-edge action icons on 9:16 feeds, and bottom caption area).
+4. **On-demand knowledge cards & frameless whiteboard craft**: Keep clear screencasts and self-explanatory camera footage **card-free** by default. Only introduce a knowledge graphic or B-roll when the frame cannot carry the explanation on its own (pure talking-head without visual proof, hidden logic behind a UI click, or measured comparison figures). Avoid sterile box-inside-box SaaS/Notion card templates (rounded white panels, 1px gray borders, pill badges, green-checkbox lists, dark CTA buttons, or bouncy springs). Prefer frameless paper-and-ink whiteboard grammar: warm fibre paper with `>= 45%` open whitespace, semantic two-ink coding (e.g., cobalt for what to do / baseline, coral for what to stop / struck through, plus at most one restrained highlighter stroke), left-to-right writing reveal, and crisp hard cuts on picture cuts.
+5. **Zero-AI-slop copywriting (intros, outros, chapter slates & cards)**: Keep every on-screen word restrained, concrete, and accurate—written the way a real teacher speaks.
+   - Cut hollow buzzword soup and marketing clichés (e.g., "赋能 / 沉淀 / 闭环 / 工业化流水线 / 工程组件 / 爆款 / 留存翻倍" or decorative meaningless English eyebrow labels).
+   - Never invent unverified metrics, episode runtimes, or speedup multipliers in template defaults or finished cuts; use explicitly labeled neutral placeholders or source-verified figures only.
+   - Prefer omission over filler: leave subtitles, eyebrows, roadmaps, and margin notes blank whenever the primary title or live footage already communicates the point.
 
 ## 2. Portrait Chassis: `framed-ip`
 
@@ -34,6 +39,7 @@ When an episode explicitly configures `scenes[0].opening`:
 3. **Silence before emphasis**: Before a `frostedBeat` key statement, pull music out briefly (`0.85s`) rather than blasting loud alert chimes.
 4. **Zero SFX on plain jump cuts**: Reserve subtle organic foley for genuine layout transitions (`circleAvatar`, `tiltAside`, `splitStage`, `splitWipe`). `framed-editorial` caps automatic SFX at `<= 5/min` with `>= 0.85s` minimum spacing.
 5. **Commercial-safe audio & loudness normalization**: `audio-mix.mjs` allows only verified commercial-safe licenses (`CC0-1.0`, `Apache-2.0`, `MIT`, and documented royalty-free packs) and rejects `CC-BY-NC` or non-commercial tracks. Final output runs two-pass EBU R128 normalization (`-14 LUFS` portrait, `-16 LUFS` landscape, true peak `<= -1.0 dBTP`).
+6. **Course & dense-explainer BGM restraint**: Avoid busy drum-and-bass groove beds (funk, heavy lo-fi percussion) under dense explanations or long-form 16:9 courses—they compete with vocal clarity and cause listener fatigue. Default 16:9 long courses to **clean dry voice (zero BGM)** during technical walkthroughs, reserving minimal drumless felt piano or quiet ambient beds for intros, chapter transitions, and outros (or `-24 to -28 dB` under voice only when a continuous bed is explicitly wanted).
 
 ## 6. Animation & Shooting Guidelines
 

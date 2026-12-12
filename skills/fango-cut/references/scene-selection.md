@@ -51,3 +51,18 @@ For visual references, Lemomo's Lemo-Opuscar gallery includes examples of [seque
 - **Pixel-exact spotlight measurement (never eyeball from contact sheets)**: Before rendering ANY `spotlight`, run `python3 scripts/measure-spotlight.py <video> <t> --box x,y,w,h --crop cx,cy,cw,ch --out verify.png` on the full-resolution frame and inspect the 1:1 zoomed PNG to verify `top/bottom/left/right` border collisions are clean (zero sliced letters, avatars, or panel edges).
 - **Editorial focus aesthetic & true 1:1 brightness**: Never apply `scale=in_range=full:out_range=tv` onto an `rgba` stream before `format=yuv420p` (causes double limited-range compression and grays out white screens from 255 down to ~217). Always keep `rgba` untouched through compositing and convert once at output with `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`. On non-spotlighted `screenFocus` clips, preserve 100% original screen brightness with zero dimming. On spotlighted clips, prefer subtle adaptive corner brackets (`#22529A` on light UI, `#F5B82E` on dark UI) + hairline trace + a single gentle entrance glint over thick solid QA rectangles, keeping the focused target at 100% original brightness.
 - **Opening spoiler discipline (comparison / PK / reveal videos)**: Never show the final side-by-side comparison card or PK result during the opening hook (0–5s). Open directly on the real triggering subject (e.g., the inspiring post, tweet, or live app being discussed) and reserve the dual-card comparison verdict for the payoff climax at the end.
+
+## Format-specific restraint (long course vs. clip vs. talking-head)
+
+Do not copy loud talking-head framing onto long-form technical lessons, and do not stack knowledge cards on top of footage that already explains itself:
+
+| Delivery format | Default visual posture | When to bring in graphics / whiteboard |
+|---|---|---|
+| **16:9 Long-Form Course** | Full-resolution screen and clean dry voice come first. Keep screen recordings card-free; use a minimal top chapter rail and optional `< 40%` L-bracket spotlight only when guiding the eye. | Cut briefly (3–6s) to a frameless warm-paper hand-drawn whiteboard page only when explaining an abstract mechanism, process order, or verified comparison; cut cleanly back to footage once explained. |
+| **9:16 Course Clip** | Seat 16:9 screen footage cleanly inside a centered cutout window on warm fibre paper (no black bars, no rounded UI callout boxes). Leave the lower margin blank whenever the screen speaks for itself; respect right-edge icons and the bottom `390px` feed safe zone. | Use brief frameless handwritten notes or a clean 3-point handwritten summary at the end, avoiding fake runtimes or hype claims. |
+| **3:4 / 9:16 Talking-Head** | Keep the speaker as the visual anchor inside `framed-ip` or clean full-frame cuts. | Place transparent whiteboard ink directly on open wall/frame space (`old habit struck → arrow → circled answer`) rather than floating opaque cards over the speaker. |
+
+### Lightweight whiteboard patterns vs. full Living Sketchnote
+
+- **Single-beat explanations (3–6s)**: Use lightweight, frameless hand-drawn patterns on warm fibre paper (`>= 45%` whitespace, no card boxes, no filler doodles)—transparent `strike → arrow → circle` ink over talking-head footage, a 2-word contrast or 3-step pen-arrow flow, a felt-tip marker bar chart for verified numbers, or a 3–4 branch gapped-line concept map.
+- **Multi-beat concept walkthroughs (30–180s)**: Escalate to the deterministic Canvas `Living Sketchnote` engine (`sketchnote-motion-rules.md`) with locked-camera holds, breath-gap whip pans, strict zone isolation, and automated `sketchnote-audit.mjs` checks.

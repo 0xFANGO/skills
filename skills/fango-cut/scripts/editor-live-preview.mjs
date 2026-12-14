@@ -10,7 +10,7 @@ import { lightModeAtTime, resolveSubtitlePreset, subtitleHiddenAtTime, subtitleY
 
 export function buildLivePreview({ episode, theme, orientation, video, duration, dir, imageLayers, themeAssets, preset, config, bgmTrack, mediaUrl }) {
   if (!video) return null;
-  const { canvas: layoutCanvas, layout } = resolveThemeLayout(theme, orientation);
+  const { canvas: layoutCanvas, layout } = resolveThemeLayout(theme, orientation, episode);
   const canvas = episode.videoPrecomposed
     ? { ...layoutCanvas, width: video.w, height: video.h } : layoutCanvas;
   const geometry = { srcW: video.w, srcH: video.h, outW: canvas.width, outH: canvas.height, layout };

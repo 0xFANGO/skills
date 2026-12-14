@@ -2261,3 +2261,25 @@ html, body {
 .fip-explainer.is-portrait .fip-parts-whole { font-size: 48px; }
 .fip-explainer.is-portrait .fip-parts-whole,
 .fip-explainer.is-portrait .fip-part-node { padding: 20px; }
+
+.fip-top-wave {
+  position: absolute;
+  top: 238px;
+  left: 119px;
+  width: 776px;
+  height: 42px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 31px/1.2 var(--fip-font-hand);
+  white-space: nowrap;
+}
+.fip-wave-avatar {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fffdf8;
+  background: #fffdf8;
+}

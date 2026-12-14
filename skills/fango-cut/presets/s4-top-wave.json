@@ -1,0 +1,53 @@
+{
+  "name": "s4-top-wave",
+  "description": "Single line below a portrait speaker, with space for the right action rail.",
+  "fontFamily": "'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', sans-serif",
+  "monoFamily": "'Maple Mono NF CN', 'JetBrains Mono', monospace",
+  "fontWeight": 700,
+  "fontSizeRatio": 0.048,
+  "monoScale": 0.94,
+  "color": "#FFFDF8",
+  "backingColor": "#171B23E0",
+  "strokeWidthRatio": 0,
+  "shadow": "none",
+  "letterSpacing": "0em",
+  "yRatio": 0.696,
+  "maxCharsPerLine": 14,
+  "pipOffset": {
+    "left": {
+      "left": 0.37,
+      "right": 0.1713
+    },
+    "right": {
+      "left": 0.1112,
+      "right": 0.37
+    },
+    "none": {
+      "left": 0.1112,
+      "right": 0.1713
+    }
+  },
+  "landscape": {
+    "fontSizeRatio": 0.02,
+    "yRatio": 0.865,
+    "maxCharsPerLine": 22,
+    "pipOffset": {
+      "left": {
+        "left": 0.37,
+        "right": 0.06
+      },
+      "right": {
+        "left": 0.06,
+        "right": 0.37
+      },
+      "none": {
+        "left": 0.06,
+        "right": 0.06
+      }
+    }
+  },
+  "licenses": [
+    "Noto Sans SC / Noto Sans CJK SC: SIL Open Font License 1.1",
+    "Maple Mono NF CN: SIL Open Font License 1.1"
+  ]
+}

@@ -93,6 +93,10 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
 
 Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--mascot <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
 
+### Portrait commentary with timed chapters
+
+For a 9:16 talking head with a top progress rail, speech budget or continuous acoustic bed, read [Portrait commentary](references/portrait-commentary.md). Use the opt-in `--top-wave chapters.json` scaffold when a top rail is requested. This profile takes precedence over the legacy footer, dry opening and automatic chapter mutes. Recompute pacing and check measured caption bounds and music continuity after each recut.
+
 ### Open the visual editor
 
 When the user wants to review or adjust a cut, open the episode with the finished MP4 from the same revision. Give the user the local address and keep the server running while they edit.
@@ -179,10 +183,11 @@ Useful render flags & defaults:
 
 ### Custom-Font Subtitles (`scripts/subtitles.mjs`)
 
-Four built-in presets in `presets/`:
+Five built-in presets in `presets/`:
 - `h1-hannotate-soft`: hand-lettered style (`Hannotate SC` on macOS, SIL OFL rounded fallback cross-platform) + `Maple Mono NF CN`
 - `f1-cream-round`: warm cream rounded sans + dark stroke (`Resource Han Rounded CN` / `Noto Sans CJK SC`)
 - `s2-clean-shadow`: clean white sans with soft shadow, auto-switches to dark ink on light B-roll backgrounds
+- `s4-top-wave`: high-contrast, single-line portrait captions for the top progress rail.
 - `s3-contrast`: bold sans on a fitted translucent charcoal backing for mixed footage and diagrams. Select with `--preset s3-contrast` or `"subtitlePreset": "s3-contrast"` in an episode. Uses the portrait frame window and picture-in-picture insets by default.
 
 ```bash

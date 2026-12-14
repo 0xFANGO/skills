@@ -19,6 +19,7 @@ export { collectFontsCss };
 import { copyAsset, writeProject, renderProject, snapshotProject } from './hyperframes.mjs';
 import { cutoutFrame, cutoutClipToMov, detectFaceBox } from './cutout.mjs';
 import { validateEpisodeAudio, renderEpisodeAudioMix, shouldMixEpisodeAudio } from './audio-mix.mjs';
+import { checkTopWave } from './portrait-plan.mjs';
 import { resolvePalette as resolveFramedPalette, computeSplitWipeRatio, explainerInputErrors } from '../themes/framed-ip/scenes.js';
 import {
   loadPreset,
@@ -88,7 +89,7 @@ export function resolveOrientation(episode) {
   return null;
 }
 
-export function resolveThemeLayout(theme, orientation = 'portrait') {
+export function resolveThemeLayout(theme, orientation = 'portrait', episode = {}) {
   const orient = orientation === 'landscape'
     ? 'landscape'
     : (orientation === 'standard' ? 'standard' : 'portrait');
@@ -113,6 +114,12 @@ export function resolveThemeLayout(theme, orientation = 'portrait') {
   }
   const canvas = { width: 1080, height: 1920, fps: 30, ...(theme?.canvas || {}), ...(spec?.canvas || {}) };
   const layout = { ...(theme?.layout || {}), ...(spec?.layout || {}), minFontSize: spec?.layout?.minFontSize ?? 26 };
+  if (episode.topWave && theme?.id === 'framed-ip') {
+    layout.topWave = episode.topWave;
+    layout.framedWindow = { x: 84, y: 364, w: 912, h: 1188, radius: 36 };
+    layout.safeArea = { left: 108, top: 231, right: 173, bottom: 480 };
+    layout.subtitleBox = [120/1080, 1330/1920, 895/1080, 1436/1920];
+  }
   return { orientation: orient, canvas, layout };
 }
 
@@ -463,6 +470,13 @@ export function validateEpisode(episode, videoInfo = null, epDir = null, { dryAu
   try {
     themeJson = loadTheme(resolveDefaultThemeId(episode, orientation || 'portrait')).theme;
   } catch {}
+  if (episode.topWave != null) {
+    if (themeJson.id !== 'framed-ip' || orientation !== 'portrait' || episode.frameChrome === false)
+      errors.push('topWave requires portrait framed-ip with the frame visible');
+    errors.push(...checkTopWave(episode.topWave, episode.duration || totalSec));
+    if (scenes.some(s => s?.template === 'splitStage'))
+      errors.push('topWave and splitStage need different window layouts');
+  }
   const mascotSetting = episode.mascot !== undefined ? episode.mascot : episode.sticker;
   if (themeJson.id === 'framed-ip' && (mascotSetting === undefined || episode.avatar === undefined)) {
     warnings.push('framed-ip is using the built-in 0xFANGO demo mascot/avatar (demo use only); before publishing, set custom "mascot"/"avatar" (or legacy "sticker") in .fango-cut.json or episode.json, or set them to false.');
@@ -612,8 +626,8 @@ function readEpisodeStage(episodePath, destination) {
   if (!Array.isArray(episode.scenes) || !episode.scenes.length) throw new Error('episode.scenes must be a non-empty array');
   const orientation = resolveOrientation(episode) || 'portrait';
   const themePack = loadTheme(resolveDefaultThemeId(episode, orientation));
-  const { canvas, layout } = resolveThemeLayout(themePack.theme, orientation);
-  const subtitlePreset = loadPreset(episode.subtitlePreset || themePack.theme.subtitlePreset || 'f1-cream-round');
+  const { canvas, layout } = resolveThemeLayout(themePack.theme, orientation, episode);
+  const subtitlePreset = loadPreset(episode.subtitlePreset || (layout.topWave && 's4-top-wave') || themePack.theme.subtitlePreset || 'f1-cream-round');
   const videoPath = resolveRel(epDir, episode.video);
   const vid = videoPath && existsSync(videoPath) ? probeVideo(videoPath) : null;
   const fps = episode.fps || vid?.fps || canvas.fps;

@@ -179,10 +179,11 @@ Useful render flags & defaults:
 
 ### Custom-Font Subtitles (`scripts/subtitles.mjs`)
 
-Three built-in presets in `presets/`:
+Four built-in presets in `presets/`:
 - `h1-hannotate-soft`: hand-lettered style (`Hannotate SC` on macOS, SIL OFL rounded fallback cross-platform) + `Maple Mono NF CN`
 - `f1-cream-round`: warm cream rounded sans + dark stroke (`Resource Han Rounded CN` / `Noto Sans CJK SC`)
 - `s2-clean-shadow`: clean white sans with soft shadow, auto-switches to dark ink on light B-roll backgrounds
+- `s3-contrast`: bold sans on a fitted translucent charcoal backing for mixed footage and diagrams. Select with `--preset s3-contrast` or `"subtitlePreset": "s3-contrast"` in an episode. Uses the portrait frame window and picture-in-picture insets by default.
 
 ```bash
 # Semantic line alignment (recommended when Whisper punctuation is mechanical)

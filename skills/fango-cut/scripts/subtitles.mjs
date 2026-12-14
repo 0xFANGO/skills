@@ -470,8 +470,10 @@ function subtitleProjectHtml({ projectDir, width: W, height: H, cues, scenes, pr
       const light = lightSpec && lightModeForCue(scenes, cue);
       const cueYRatio = subtitleYRatioForCue(scenes, cue, eff.yRatio || 0.735, { isLandscape });
       const topStyle = Math.round(H * cueYRatio) !== yPx ? `;top:${Math.round(H * cueYRatio)}px` : '';
+      const text = formatSubtitleHtml(cue.text);
+      const content = eff.backingColor && text ? `<span class="backing">${text}</span>` : text;
       return `<div hidden class="line${light ? ' on-light' : ''}" data-from="${Number(cue.start)}" data-to="${Number(cue.end)}"
-        style="left:${Math.round(W * box.left)}px;right:${Math.round(W * box.right)}px${topStyle}">${formatSubtitleHtml(cue.text)}</div>`;
+        style="left:${Math.round(W * box.left)}px;right:${Math.round(W * box.right)}px${topStyle}">${content}</div>`;
     });
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     ${findLocalFontsCss(projectDir)}
@@ -497,6 +499,16 @@ function subtitleProjectHtml({ projectDir, width: W, height: H, cues, scenes, pr
       color: ${lightSpec.color || '#2B2520'};
       -webkit-text-stroke: ${lightStrokeW}px ${lightSpec.strokeColor || 'rgba(255,251,248,0.9)'};
       text-shadow: ${lightSpec.shadow || '0 2px 8px rgba(255,251,248,0.85)'};
+    }` : ''}
+    ${eff.backingColor ? `.line > .backing {
+      display: inline-block;
+      vertical-align: top;
+      max-width: 100%;
+      padding: 0.15em 0.36em;
+      border-radius: 0.23em;
+      background-color: ${eff.backingColor};
+      word-break: normal;
+      overflow-wrap: anywhere;
     }` : ''}
     .line code {
       font-family: ${eff.monoFamily};

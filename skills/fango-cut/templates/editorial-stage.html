@@ -211,6 +211,22 @@
           font-weight: 700;
         }
       `;
+      if (eff.backingColor) {
+        css += `
+          #preview-sub > .backing {
+            display: inline-block;
+            vertical-align: top;
+            box-sizing: border-box;
+            max-width: 100%;
+            padding: 0.15em 0.36em;
+            border-radius: 0.23em;
+            background-color: ${eff.backingColor};
+            word-break: normal;
+            overflow-wrap: anywhere;
+          }
+          #preview-sub code { padding: 0 ${Math.round(fs * 0.08)}px; }
+        `;
+      }
       if (eff.onLight) {
         const lsr = eff.onLight.strokeWidthRatio === undefined ? sr : eff.onLight.strokeWidthRatio;
         const lsw = lsr > 0 ? Math.max(1, Number((W * lsr).toFixed(1))) : 0;
@@ -404,11 +420,18 @@
         if (preview.subtitleHtml && !preview.hideSubtitle) {
           if (typeof preview.subtitleTopPx === 'number') subEl.style.top = `${Math.round(preview.subtitleTopPx)}px`;
           else if (effSub) subEl.style.top = `${Math.round(CANVAS.height * (effSub.yRatio || 0.725))}px`;
-          subEl.innerHTML = preview.subtitleHtml;
+          subEl.innerHTML = effSub?.backingColor
+            ? `<span class="backing">${preview.subtitleHtml}</span>`
+            : preview.subtitleHtml;
           subEl.style.display = 'block';
           const isLight = Boolean(preview.isLight ?? (sc && (typeof sc.lightBg === 'boolean' ? sc.lightBg : sc.mode === 'broll-full')));
           subEl.classList.toggle('on-light', Boolean(isLight && effSub?.onLight));
-          if (ORIENTATION === 'portrait' && sc?.mode === 'broll-pip' && sc.pip === 'left') {
+          const side = sc?.pip === 'left' || sc?.pip === 'right' ? sc.pip : 'none';
+          const inset = effSub?.backingColor && effSub.pipOffset?.[side];
+          if (inset) {
+            subEl.style.left = `${Math.round(W * inset.left)}px`;
+            subEl.style.right = `${Math.round(W * inset.right)}px`;
+          } else if (ORIENTATION === 'portrait' && sc?.mode === 'broll-pip' && sc.pip === 'left') {
             subEl.style.left = `${Math.round(W * 0.34)}px`;
             subEl.style.right = `${Math.round(W * 0.05)}px`;
           } else if (ORIENTATION === 'portrait' && sc?.mode === 'broll-pip' && sc.pip === 'right') {

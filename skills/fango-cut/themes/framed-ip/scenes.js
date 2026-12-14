@@ -300,6 +300,26 @@ export function showsFrameChrome(scene, ctx = {}) {
     scene?.mode !== 'broll-full' && scene?.template !== 'chatMockup' && !FULL_DARK_TEMPLATES.has(scene?.template);
 }
 
+function renderTopWave(ctx, pal, t, dur, mascot) {
+  const chapters = ctx.layout.topWave;
+  const active = chapters.findLastIndex(c => c.at <= t);
+  const p = clamp(t / dur);
+  const point = u => [158 + 701 * u, 321 + Math.sin(34 * Math.PI * u) * 4];
+  const line = Array.from({ length: 257 }, (_, i) => point(i / 256).join(',')).join(' ');
+  const [x, y] = point(p);
+  const labels = chapters.map((ch, i) =>
+    `<span style="padding:2px 8px;border-radius:10px;${i === active ? 'font-weight:700;background:' + pal.fillHex + '24' : ''}">${esc(ch.label)}</span>`
+  ).join('');
+  return `<div class="fip-top-wave" style="color:${pal.titleColor}">${labels}</div>
+    <svg class="fip-frame-svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+      <polyline points="${line}" fill="none" stroke="${pal.restHex}" stroke-width="5"/>
+      <polyline points="${line}" fill="none" stroke="${pal.fillHex}" stroke-width="6"
+        pathLength="1" stroke-dasharray="${p} 1"/>
+    </svg>
+    ${mascot ? `<img class="fip-wave-avatar" src="${esc(mascot)}" data-image-slot="sticker" alt=""
+      style="left:${x - 34}px;top:${y - 34}px">` : ''}`;
+}
+
 export function renderFrameChromeHtml(scene, t, ctx = {}) {
   if (!showsFrameChrome(scene, ctx)) return '';
 
@@ -352,6 +372,7 @@ export function renderFrameChromeHtml(scene, t, ctx = {}) {
           fill="none" stroke="${pal.border}" stroke-width="2.5" />
       </svg>
       ${grainUrl ? `<svg class="fip-frame-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><image href="${grainUrl}" width="${W}" height="${H}" preserveAspectRatio="none" mask="url(#${bezelMaskId})" opacity="0.055" /></svg>` : ''}
+      ${ctx.layout?.topWave ? renderTopWave(ctx, pal, t, dur, stickerUrl) : `
       <div class="fip-footer" data-qa-bg="${pal.bg}">
         <div class="fip-progress-wrap">
           ${stickerUrl ? `<img class="fip-ip-mini" src="${esc(stickerUrl)}" data-image-slot="sticker" alt="" style="left:${ipLeftPx}px;transform:translateX(-50%) translateY(${gentleBob}px)" />` : ''}
@@ -363,7 +384,7 @@ export function renderFrameChromeHtml(scene, t, ctx = {}) {
           </div>
         </div>
         ${rawCoverTitle ? `<div class="fip-cover-title" style="color:${pal.titleColor};font-size:${titleFontPx}px">${esc(rawCoverTitle)}</div>` : ''}
-      </div>
+      </div>`}
     </div>
   `;
 }

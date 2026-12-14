@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkTopWave } from './portrait-plan.mjs';
 import { probeVideo } from './subtitles.mjs';
 import { resolveEpisodeDirs, resolveMascotSetting } from './config.mjs';
 
@@ -84,6 +85,7 @@ export function buildTalkingHeadSkeleton({
   transcriptRel = './transcript.json',
   fixesRel = './fixes.json',
   duration = 36,
+  topWave = undefined,
   transcript = null,
 } = {}) {
   const tpl = JSON.parse(readFileSync(join(TEMPLATE_DIR, 'episode.template.json'), 'utf8'));
@@ -149,6 +151,15 @@ export function buildTalkingHeadSkeleton({
     },
     scenes,
   };
+  if (topWave !== undefined) {
+    const issues = checkTopWave(topWave, dur);
+    if (issues.length) throw new Error(issues.join(' / '));
+    episode.topWave = topWave;
+    episode.subtitlePreset = 's4-top-wave';
+    // Start with clean speech. Add a licensed bed explicitly after the cut.
+    episode.audio = { bgm: false, sfx: false };
+    episode.scenes = [{ id: 'S01', from: 0, to: dur, mode: 'speaker' }];
+  }
   return episode;
 }
 
@@ -164,6 +175,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
   mascot = undefined,
   sticker = undefined,
   avatar = undefined,
+  topWave = undefined,
   transcriptPath = null,
   cleanNoise = false,
   skipTranscribe = false,
@@ -220,6 +232,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
   const videoRel = relVideo.startsWith('..') ? relVideo : `./${relVideo}`;
 
   const episode = buildTalkingHeadSkeleton({
+    topWave,
     title: resolvedTitle,
     palette: palette || config.palette,
     mood: mood || config.mood,
@@ -251,7 +264,7 @@ export function scaffoldTalkingHeadEpisode(videoPath, {
     fixesPath,
     videoPath: activeVideo,
     duration: vid.duration,
-    bgmEnterAt: episode.audio.bgmEnterAt,
+    bgmEnterAt: episode.audio.bgmEnterAt ?? 0,
     sceneCount: episode.scenes.length,
     usesDemoMascot: resolveMascotSetting(episode) === undefined || episode.avatar === undefined,
   };
@@ -273,6 +286,7 @@ async function main() {
       '  --out-dir <dir>         Episode output directory (overrides FANGO_CUT_OUTPUT_DIR and .fango-cut.json)',
       '  --slug <name>           Folder and deliverable filename under outputDir (defaults to --title or video stem)',
       '  --title "<text>"        Episode cover title',
+      '  --top-wave <file>       Portrait chapter JSON [{at,label}, ...], high contrast captions, explicit music',
       '  --palette <Y1..Y6>      framed-ip frame palette (default: config or Y1)',
       '  --beauty <preset|off>   Portrait beauty preset: natural | warm | off (default: config or natural)',
       '  --no-beauty             Disable FFmpeg beauty filter when raw footage is already beauty-filtered',
@@ -323,6 +337,7 @@ async function main() {
     slug: opt('--slug'),
     title: opt('--title'),
     palette: opt('--palette'),
+    topWave: opt('--top-wave') ? JSON.parse(readFileSync(opt('--top-wave'), 'utf8')) : undefined,
     mood: opt('--mood'),
     beauty: has('--no-beauty') ? 'off' : (opt('--beauty') !== null ? opt('--beauty') : undefined),
     handle: opt('--handle') !== null ? opt('--handle') : undefined,

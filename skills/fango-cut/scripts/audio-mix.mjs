@@ -162,7 +162,12 @@ export function resolveAudioConfig(episode, themeJson = {}, orientation = 'portr
   const orientBase = themeJson?.orientations?.[orientation]?.audio
     || (orientation === 'standard' ? themeJson?.orientations?.landscape?.audio : null)
     || {};
-  const merged = { ...themeBase, ...themeInlineOrientBase, ...orientBase, ...(epAudio || {}) };
+  // Continuous narration bed. Only use an explicitly selected, licensed track.
+  const bed = episode?.topWave && themeJson.id === 'framed-ip' && orientation === 'portrait'
+    ? { bgm: false, fallbackMoods: [], bgmEnterAt: 0, autoMuteOnBeats: false,
+        bgmUnderVoiceDb: -21, duckingDb: 2, bgmFadeInSec: 0.5, bgmFadeOutSec: 1.3 }
+    : {};
+  const merged = { ...themeBase, ...themeInlineOrientBase, ...orientBase, ...bed, ...(epAudio || {}) };
 
   const libraryDir = merged.libraryDir
     ? (isAbsolute(merged.libraryDir) ? merged.libraryDir : resolve(epDir, merged.libraryDir))

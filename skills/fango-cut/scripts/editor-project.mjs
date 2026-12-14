@@ -212,7 +212,7 @@ function snapshot(path, mediaFiles) {
   const episode = readEpisode(path);
   const orientation = resolveOrientation(episode) || 'portrait';
   const { theme, themeDir, themeCss, scenesJs } = loadTheme(resolveDefaultThemeId(episode, orientation));
-  const preset = loadPreset(episode.subtitlePreset || theme.subtitlePreset || 'f1-cream-round');
+  const preset = loadPreset(episode.subtitlePreset || (episode.topWave && 's4-top-wave') || theme.subtitlePreset || 'f1-cream-round');
   const subtitles = loadOrBuildSubtitles(episode, dir, { orientation, subtitlePreset: preset });
   if (!Array.isArray(subtitles) || !subtitles.every(record)) throw failure('字幕数据需要 cues 数组。');
   const video = inspectVideo(dir, episode.video);

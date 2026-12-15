@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+* {box-sizing:border-box}
+body {margin:0; color:#1b212a; background:radial-gradient(#ded8c9 1.2px, transparent 1.5px) 0 0/26px 26px,#faf7ef; font:600 38px "PingFang SC",sans-serif}
+main {position:relative;width:1920px;height:1080px;overflow:hidden}
+main>* {position:absolute}
+.hand {font-family:"Hannotate SC","PingFang SC",sans-serif;font-weight:700}
+.ink {color:#2454a1}
+.label {font-size:29px;letter-spacing:2px}
+img {object-fit:contain}
+.avatar {border-radius:50%}
+.portrait {object-fit:cover;object-position:center 32%;border-radius:38px;box-shadow:-13px 12px #f3c856}
+.caption {background:#171b23ed;color:#fffdf8;border-radius:14px;padding:9px 24px;font-size:48px;white-space:nowrap}
+</style>
+<main></main>
+<script>
+window.draw = async s => {
+  const root = document.querySelector('main');
+  root.replaceChildren();
+  function box(tag,x,y,w,h,cls='') {
+    const el=document.createElement(tag);
+    el.className=cls;
+    Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+    root.append(el);
+    return el;
+  }
+  function line(str,x,y,w,size,cls='',align='left') {
+    const el=box('div',x,y,w,Math.ceil(size*1.48),cls);
+    Object.assign(el.style,{fontSize:size+'px',textAlign:align,whiteSpace:'nowrap',lineHeight:'1.45'});
+    el.textContent=str;
+    return el;
+  }
+  function img(src,x,y,w,h,cls) {box('img',x,y,w,h,cls).src=src}
+  function stroke(d,color='#2454a1',width=6) {
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('width',1920);
+    svg.setAttribute('height',1080);
+    svg.innerHTML='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+    root.append(svg);
+  }
+  const end=115+1690*s.progress;
+  const wave=x=>101+4*Math.sin((x-115)/26);
+  for(const [to,color] of [[1805,'#d7d2c6'],[end,'#2e62ce']]){
+    let d='M115 101';
+    for(let x=116;x<=to;x+=3) d+=' L'+x+' '+wave(x);
+    stroke(d,color,5);
+  }
+  const slot=1690/s.chapters.length;
+  s.chapters.forEach((name,i)=>{
+    const t=line(name,115+i*slot+40,12,slot-80,30,i===s.chapter?'ink':'','center');
+    if(i!==s.chapter)t.style.color='#77766f';
+  });
+  if(s.avatar) img(s.avatar,end-38,wave(end)-38,76,76,'avatar');
+  else stroke('M'+end+' '+wave(end)+'h.01','#2454a1',22);
+  switch(s.layout) {
+    case 'question':
+      img(s.portrait,113,166,697,735,'portrait');
+      stroke('M926 514 Q1190 486 1420 503','#f3c856',32);
+      line(s.headline,913,329,920,136,'ink');
+      line(s.question,916,558,920,83,'hand');
+      stroke('M930 711 Q1240 688 1560 699 M1470 714 L1570 710');
+      break;
+    case 'evidence':
+      img(s.portrait,112,175,563,726,'portrait');
+      line(s.headline,765,196,1055,62,'hand ink');
+      img(s.image,765,330,1056,440);
+      stroke('M880 785 Q890 835 951 844 M929 823 L951 844 L925 855');
+      line(s.note,987,786,850,58,'hand ink');
+      break;
+    case 'comparison':
+      line(s.headline,120,155,1680,78,'hand','center');
+      for(const [x,image,note] of [[90,s.left,s.leftNote],[990,s.right,s.rightNote]]){
+        img(image,x,328,840,350);
+        stroke('M'+(x+420)+' 706 q3 28 -2 59 m-19 -20 l19 20 l20 -20');
+        line(note,x,776,840,62,'hand ink','center');
+      }
+      break;
+    case 'fork':
+      img(s.portrait,109,218,486,650,'portrait');
+      line(s.headline,653,189,1180,69,'hand','center');
+      stroke('M728 609 Q870 593 1082 605','#f3c856',25);
+      line(s.input,670,506,465,64,'hand','center');
+      stroke('M1150 553 C1280 550 1250 407 1390 411 m-25 -20 l25 20 l-25 18 M1150 553 C1280 555 1250 697 1390 702 m-25 -20 l25 20 l-25 18');
+      line(s.first,1428,355,400,69,'hand ink');
+      line(s.second,1428,648,400,69,'hand ink');
+      break;
+  }
+  if(s.caption){
+    const cap=box('span',960,930,0,0,'caption');
+    Object.assign(cap.style,{width:'max-content',height:'auto',transform:'translateX(-50%)'});
+    cap.textContent=s.caption;
+  }
+  await Promise.all([...document.images].map(i=>i.decode()));
+  await document.fonts.ready;
+  for(const el of root.querySelectorAll('div,span')){
+    const b=el.getBoundingClientRect();
+    if(el.scrollWidth>el.clientWidth+1 || b.left<70 || b.right>1850) throw Error('Text exceeds safe area: '+el.textContent);
+  }
+};
+</script>

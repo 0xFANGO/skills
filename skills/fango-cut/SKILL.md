@@ -93,6 +93,10 @@ node "$SKILL/scripts/init-talking-head.mjs" talk.mp4 \
 
 Add `--clean-noise` to strip lip-smacks and swallows first, `--no-beauty` (or `--beauty off`) when the raw footage already has sufficient in-camera/app beauty smoothing, `--no-mascot` (or `--mascot <path>` / `--avatar <path>`) to disable or replace the built-in `framed-ip` demo mascot, `--transcript transcript.json` to reuse existing ASR output, or `--out-dir <path>` to target a specific folder.
 
+### Landscape commentary proofs
+
+To review portrait footage in four 16:9 still layouts before editing, see [Landscape commentary proofs](references/landscape-proof.md).
+
 ### Portrait commentary with timed chapters
 
 For a 9:16 talking head with a top progress rail, speech budget or continuous acoustic bed, read [Portrait commentary](references/portrait-commentary.md). Use the opt-in `--top-wave chapters.json` scaffold when a top rail is requested. This profile takes precedence over the legacy footer, dry opening and automatic chapter mutes. Recompute pacing and check measured caption bounds and music continuity after each recut.

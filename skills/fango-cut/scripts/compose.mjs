@@ -101,6 +101,20 @@ export function resolveThemeLayout(theme, orientation = 'portrait', episode = {}
       ...(spec?.layout || {}),
       cameraPip: { ...DEFAULT_LANDSCAPE_LAYOUT.cameraPip, ...(spec?.layout?.cameraPip || {}) },
     };
+    if (episode.cameraPip?.source && episode.cameraPip.preset === 'classic-inset') {
+      // Reserve the note column and leave the chapter rail above the camera.
+      const { width, height } = canvas;
+      const w = 2 * Math.round(width * 0.11);
+      const inset = {
+        ...layout.cameraPip, w, h: 2 * Math.round(w * 9 / 32),
+        x: Math.round(width * 0.96) - w, y: Math.round(height * 0.164),
+      };
+      const dest = resolveRectPx(episode.cameraPip.dest, width, height);
+      layout.cameraPip = { ...inset, ...dest };
+      const [left, top, right, bottom] = layout.safeStageBox;
+      const edge = layout.cameraPip.x / width - 0.03;
+      if (edge > left) layout.safeStageBox = [left, top, Math.min(right, edge), bottom];
+    }
     return { orientation: orient, canvas, layout };
   }
   if (orient === 'standard') {
@@ -1133,7 +1147,8 @@ export function buildLandscapeFilterParts({
   if (camPip) {
     const keepWindows = segs
       .filter(s => !s.scene || s.scene.keepPip !== false)
-      .map(s => `between(t,${s.from.toFixed(3)},${s.to.toFixed(3)})`);
+      // End before the first full-screen frame, including at fractional frame rates.
+      .map(s => `between(t,${(s.startFrame - 0.5) / fps},${(s.endFrame - 0.5) / fps})`);
     if (keepWindows.length === segs.length) {
       pipEnable = '1';
     } else if (keepWindows.length > 0) {
@@ -2257,7 +2272,7 @@ export async function checkEpisode(episodePath, { dryAudio = false } = {}) {
   if (videoInfo && episode?.cameraPip?.source && isHorizontalOrientation(resolveOrientation(episode))) {
     const orient = resolveOrientation(episode);
     const themePackPre = loadTheme(resolveDefaultThemeId(episode, orient));
-    const { canvas: preCanvas, layout: preLayout } = resolveThemeLayout(themePackPre.theme, orient);
+    const { canvas: preCanvas, layout: preLayout } = resolveThemeLayout(themePackPre.theme, orient, episode);
     const camPip = resolveCameraPip(episode, { srcW: videoInfo.w || videoInfo.width, srcH: videoInfo.h || videoInfo.height, outW: preCanvas.width, outH: preCanvas.height, layout: preLayout });
     const bleedErr = inspectCameraPipBleed(videoPath, camPip, episode.duration || videoInfo.duration);
     if (bleedErr) val.errors.push(bleedErr);

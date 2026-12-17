@@ -272,10 +272,14 @@ function syncClip(scene, placement, time) {
   if (video.paused) clip.pause(); else if (clip.paused) void clip.play().catch(() => {});
 }
 
-function drawCameraPip() {
+function drawCameraPip(scene) {
   const pip = options.cameraPip;
-  if (!pip || video.readyState < 2) return;
+  if (!pip) return;
   const wrap = frame.contentDocument.getElementById('preview-camera-pip');
+  if (scene?.keepPip === false || video.readyState < 2) {
+    wrap.style.display = 'none';
+    return;
+  }
   let canvas = wrap.querySelector('canvas');
   if (!canvas) {
     canvas = frame.contentDocument.createElement('canvas');
@@ -315,7 +319,7 @@ export function drawLive(time) {
   if (!status.hidden) status.textContent = stageFailed ? '实时画面载入失败，请刷新重试' : '正在载入实时画面…';
   if (frame.hidden) return;
   paintStage(t, index, place);
-  drawCameraPip();
+  drawCameraPip(scene);
 }
 
 export function setLiveSelection(key) {

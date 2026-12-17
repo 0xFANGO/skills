@@ -309,6 +309,29 @@ test('resolveFocusGeometry auto-fits cropped screencast and maps source-space re
   assert.equal(camPip.dest.x, 1552);
 });
 
+test('classic-inset reserves space for a measured webcam only in landscape', () => {
+  const { theme } = loadTheme('framed-ip');
+  const cameraPip = { preset: 'classic-inset', source: [1440, 80, 448, 252] };
+  const ep = { cameraPip };
+  const resolve = (o, e) => resolveThemeLayout(theme, o, e).layout;
+  const layout = resolve('landscape', ep);
+  const geometry = { srcW: 1920, srcH: 1080, outW: 1920, outH: 1080, layout };
+  const { dest } = resolveCameraPip(ep, geometry);
+  assert.equal(dest.w, 422);
+  assert.equal(dest.h, 238);
+  assert.ok(dest.x + dest.w <= 1920 && dest.y >= 170);
+  const scene = { focus: { crop: [0, 360, 1600, 620] } };
+  const notes = resolveFocusGeometry(scene, { ...geometry, hasCameraPip: true });
+  assert.ok(notes.dest.x + notes.dest.w < dest.x);
+  assert.ok(resolveFocusGeometry(scene, geometry).dest.w > notes.dest.w);
+  assert.equal(resolve('landscape', { cameraPip: { preset: 'classic-inset' } }).cameraPip.w, 336);
+  assert.deepEqual(resolve('standard', ep), resolve('standard', {}));
+  assert.deepEqual(resolve('portrait', ep), resolve('portrait', {}));
+  const custom = { cameraPip: { ...cameraPip, dest: [1360, 180, 480, 270] } };
+  assert.equal(resolve('landscape', custom).cameraPip.x, 1360);
+  assert.equal(resolve('landscape', {}).cameraPip.w, 336);
+});
+
 test('validateEpisode validates landscape orientation, screen-focus mode, and cameraPip', () => {
   const bad = validateEpisode({
     orientation: 'weird',
@@ -365,7 +388,9 @@ test('buildLandscapeFilterParts builds zoom, boxblur redaction, matte fit, and c
   assert.match(joined, /gblur=/);
   assert.match(joined, /color=c=0xF3C856/);
   assert.match(joined, /concat=n=3/);
-  assert.equal(pipEnable, 'between(t,0.000,4.000)+between(t,4.000,8.000)');
+  const windows = [...pipEnable.matchAll(/between\(t,([^,]+),([^)]+)\)/g)];
+  const visible = frame => windows.some(([, a, b]) => frame / 30 >= Number(a) && frame / 30 <= Number(b));
+  assert.deepEqual([0, 119, 120, 239, 240, 299].map(visible), [true, true, true, true, false, false]);
 });
 
 import {

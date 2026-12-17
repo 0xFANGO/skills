@@ -52,6 +52,23 @@ For visual references, Lemomo's Lemo-Opuscar gallery includes examples of [seque
 - **Editorial focus aesthetic & true 1:1 brightness**: Never apply `scale=in_range=full:out_range=tv` onto an `rgba` stream before `format=yuv420p` (causes double limited-range compression and grays out white screens from 255 down to ~217). Always keep `rgba` untouched through compositing and convert once at output with `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`. On non-spotlighted `screenFocus` clips, preserve 100% original screen brightness with zero dimming. On spotlighted clips, prefer subtle adaptive corner brackets (`#22529A` on light UI, `#F5B82E` on dark UI) + hairline trace + a single gentle entrance glint over thick solid QA rectangles, keeping the focused target at 100% original brightness.
 - **Opening spoiler discipline (comparison / PK / reveal videos)**: Never show the final side-by-side comparison card or PK result during the opening hook (0–5s). Open directly on the real triggering subject (e.g., the inspiring post, tweet, or live app being discussed) and reserve the dual-card comparison verdict for the payoff climax at the end.
 
+## Classic inset for 16:9 commentary
+
+For a landscape recording with a small webcam already in the picture, keep the original aspect ratio and use the measured camera crop. A half-screen enlargement makes compression and tight headroom more visible. Dedicated camera footage and deliberate enlarged demonstrations can still use the larger speaker layout.
+
+Example for a 1920×1080 source with a 448×252 camera at (1440, 80). Replace the example source rectangle with the actual camera bounds in input pixels.
+
+```json
+{
+  "orientation": "landscape",
+  "cameraPip": { "preset": "classic-inset", "source": [1440, 80, 448, 252] }
+}
+```
+
+- **Explanation** — keep the camera visible. The preset reserves the upper right below the chapter rail, about 22% of the output width. Place the main question and one supporting note on the left. Keep any existing progress avatar and subtitle band clear. A custom `cameraPip.dest` takes precedence.
+- **Full-screen board or comparison** — set `"keepPip": false` on that scene. This hides the overlay only. Use a clean slide or crop the original camera out of the underlying recording too. Resume the inset on the next explanation. Keep live actions in motion.
+- **Review** — preview a short passage including a cut to the full-screen view and back. Check both sides of the cut for a second face, clipped hair, visible desktop edges and covered labels. When editing an existing timeline, retain its source trims, playback rates, dialogue, captions and music. Apply the approved placement to the remaining explanation shots only.
+
 ## Format-specific restraint (long course vs. clip vs. talking-head)
 
 Do not copy loud talking-head framing onto long-form technical lessons, and do not stack knowledge cards on top of footage that already explains itself:

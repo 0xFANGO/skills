@@ -124,10 +124,12 @@ Choose **导出 MP4** to render and download the movie, **下载 MP4** for a mat
    node "$SKILL/scripts/transcribe.mjs" talk.mp4 _work/transcript.json --language zh
    ```
 2. Record term corrections in `_work/fixes.json`.
+   - Before tightening pauses, [review false starts and retakes](references/landscape-and-audio-cleanup.md#speech-review) across transcript boundaries. Keep one complete delivery and any unique context. Review the resulting dialogue again after cuts. A silence scan alone cannot verify speech edits.
 3. Choose the delivery frame in `episode.json`: `landscape` (16:9), `standard` (4:3), or `portrait` (9:16). The talking-head scaffold starts in portrait. Set the requested frame before reviewing the cut.
 4. Plan from the corrected transcript. For each passage choose what the viewer needs to see and time its reveals against the spoken words. Use the [scene selection guide](references/scene-selection.md) for real footage, a process, a mechanism, comparable figures or a set of parts. Write the chosen scenes into `episode.json` before handing off the workbench. Keep the speaker's opening words and their order.
    - **Restraint, frameless whiteboard & zero-AI-slop copy**: Leave clear screencasts and self-explanatory camera shots card-free by default; only cut in a frameless paper-and-ink whiteboard explainer (or B-roll) when the current frame cannot explain the point alone. Never use sterile box-inside-box SaaS/Notion cards, fabricated numbers, or AI buzzword filler in intros, outros, chapter slates, or knowledge cards—write plain, accurate phrasing and leave optional subtitles/notes empty when unnecessary. For 16:9 long courses, prefer dry voice over busy rhythmic BGM. See [`references/visual-grammar.md`](references/visual-grammar.md) and [`references/scene-selection.md`](references/scene-selection.md).
    - For 16:9 classic commentary (经典版) recorded with a small embedded webcam, use the [classic inset](references/scene-selection.md#classic-inset-for-169-commentary). Keep the speaker small in the upper right during explanations and hide the inset on full-screen comparisons.
+   - For a [long course with a presenter inset](references/scene-selection.md#long-course-focus), keep the presenter visible throughout, including comparisons. Apply subtle outside dimming and optional zoom to the lesson layer only. This takes priority over the general webcam and spotlight styling below.
 5. For desktop demonstrations use `screen-focus` with `screenFocus`. Keep the real interface visible while the viewer needs to follow an action.
      - **Subtle privacy redactions (`scene.redactions`)**: default `style: "soft-blur"` applies a feathered FFmpeg Gaussian blur (`blur: 18`, `feather: 10`, zero dashed box or mismatched tint) so unrelated personal chats, session lists, notifications, or quota cards melt invisibly into the host UI; use `style: "frost"` for a borderless glass veil or `style: "pill"` + `label` only when an explicit caption is wanted. Works on both cropped and full-frame `screen-focus` scenes.
      - **Speech-rhythm & pause tightening (before scene timing)**: after mouth-noise cleanup, scan true acoustic dead air (`5ms` RMS hop, `-44 dB` threshold) and tighten awkward pauses via 4-tier cadence: mid-phrase stumbles/hesitations → `0.067s` (2 frames, keeping `>= 26ms` tail/onset inside dead air), normal sentence breaks → `0.200s` (6 frames), major chapter/rhetorical beats → `0.300s` (9 frames), while protecting live screencast UI scroll/click frames (masked pixel diff `> 4%`). Use zero-drift in-place `10ms` cosine-squared fades + frame-quantized `30fps` concat (`0.000ms` A/V drift), emit `cut_map.json` + remapped `transcript_edited.json`, and run `subtitles.mjs align` on the remapped transcript.
@@ -141,7 +143,7 @@ Choose **导出 MP4** to render and download the movie, **下载 MP4** for a mat
 
 ### Gate 2: Declarative `episode.json`, QA & Contact Sheet
 
-1. Plan or align subtitles (see Standalone Subtitles below for presets):
+1. Plan or align subtitles (see Standalone Subtitles below for presets). In a long course, simplifying the graphics still leaves [spoken captions](references/scene-selection.md#course-captions) on by default. Use the final edited speech timings, including speed changes. Honor explicit requests to omit captions.
    ```bash
    node "$SKILL/scripts/subtitles.mjs" plan _work/transcript.json \
      --fixes _work/fixes.json --preset h1-hannotate-soft \
@@ -163,6 +165,7 @@ Choose **导出 MP4** to render and download the movie, **下载 MP4** for a mat
    node "$SKILL/scripts/compose.mjs" _work/episode.json --sheet _work/sheet.jpg
    ```
    For custom Canvas animation scenes, render a strip with `scripts/render-anim.mjs --strip`. Confirm layout before full render.
+7. After any recut or speed change, verify the retained speech at joins and inspect every course focus at entry, hold and exit against the final audio timing. Recheck affected passages after fixes. Report any unverified listening or visual checks.
 
 ### Gate 3: Audio Preview & Final Render
 

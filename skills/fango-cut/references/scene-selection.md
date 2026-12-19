@@ -52,6 +52,21 @@ For visual references, Lemomo's Lemo-Opuscar gallery includes examples of [seque
 - **Editorial focus aesthetic & true 1:1 brightness**: Never apply `scale=in_range=full:out_range=tv` onto an `rgba` stream before `format=yuv420p` (causes double limited-range compression and grays out white screens from 255 down to ~217). Always keep `rgba` untouched through compositing and convert once at output with `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`. On non-spotlighted `screenFocus` clips, preserve 100% original screen brightness with zero dimming. On spotlighted clips, prefer subtle adaptive corner brackets (`#22529A` on light UI, `#F5B82E` on dark UI) + hairline trace + a single gentle entrance glint over thick solid QA rectangles, keeping the focused target at 100% original brightness.
 - **Opening spoiler discipline (comparison / PK / reveal videos)**: Never show the final side-by-side comparison card or PK result during the opening hook (0–5s). Open directly on the real triggering subject (e.g., the inspiring post, tweet, or live app being discussed) and reserve the dual-card comparison verdict for the payoff climax at the end.
 
+## Long course focus
+
+For a long lesson with a recorded presenter, use these rules in place of the general webcam showcase and classic comparison defaults.
+
+1. Separate the recorded inset from the lesson. Keep one synchronized presenter above both zoom and dimming, at a stable size, position and brightness, including during full-screen comparisons. Keep `keepPip` enabled when using the inset compositor. Follow any changes in the recorded camera bounds. Use a clean crop or the same unobstructed source diagram to prevent a duplicate face. Preserve live actions.
+2. Start with the whole diagram. On the spoken cue, keep the measured detail at original brightness and dim only its surroundings by 12–15%. A small zoom is optional. Prefer a plain soft edge without extra labels or brackets. Hold steady while explaining and restore the full view for comparisons. If the target conflicts with the inset, reframe the lesson or reduce the zoom.
+3. Recheck each entrance, hold and exit after final timing changes. Inspect the result at delivery size for clipped labels, arrows, table edges, exposed desktop, duplicate faces and a missing or darkened presenter. Check both sides of layout changes and verify lip sync and progress against the new speech timing. Revisit the same frames after corrections.
+
+## Course captions
+
+Keep spoken captions when reducing annotations, cutaways or chapter graphics. Follow the approved subtitle treatment. For a 16:9 course without a prior style, use the existing `s3-contrast` preset or a matching single line of white sans-serif text on a fitted charcoal background. Reserve space below the lesson, clear of the presenter, diagrams and controls. In a timeline editor, set shared appearance and placement on the caption track.
+
+- Use the final dialogue once. Exclude duplicate webcam audio and silent screen overlays. Align the transcript to the retained ranges and playback rates. Check technical names against the slide and speech. Keep a name or unit together when splitting phrases.
+- After a trim or rate change, verify that visible cues cover the retained speech in every chapter. Check the first and last words, both sides of chapter cuts, the widest mixed-language lines and bright screens during zooms. Look for duplicate lines, truncated words, missing backing and overlap with slide text. Inspect the actual composite before delivery.
+
 ## Classic inset for 16:9 commentary
 
 For a landscape recording with a small webcam already in the picture, keep the original aspect ratio and use the measured camera crop. A half-screen enlargement makes compression and tight headroom more visible. Dedicated camera footage and deliberate enlarged demonstrations can still use the larger speaker layout.
@@ -75,7 +90,7 @@ Do not copy loud talking-head framing onto long-form technical lessons, and do n
 
 | Delivery format | Default visual posture | When to bring in graphics / whiteboard |
 |---|---|---|
-| **16:9 Long-Form Course** | Full-resolution screen and clean dry voice come first. Keep screen recordings card-free; use a minimal top chapter rail and optional `< 40%` L-bracket spotlight only when guiding the eye. | Cut briefly (3–6s) to a frameless warm-cream dot-grid whiteboard page (`#F8F4E8`, `Hannotate SC` + clean sans) only when explaining an abstract mechanism, process order, or verified comparison; cut cleanly back to footage once explained. |
+| **16:9 Long-Form Course** | Keep the screen, dry voice, [spoken captions](#course-captions), a thin progress rail and a short chapter title. Follow [long course focus](#long-course-focus) for the presenter and diagram. | Prefer the original diagram. Use a brief frameless illustration only for a missing explanation and retain the presenter. |
 | **9:16 Course Clip** | Seat 16:9 screen footage cleanly inside a centered cutout window on warm cream dot-grid paper (`#F8F4E8`, no black bars, no rounded UI callout boxes). Leave the lower margin blank whenever the screen speaks for itself; respect right-edge icons and the bottom `390px` feed safe zone. | Use brief frameless `Hannotate SC` / clean sans notes or a clean 3-point summary at the end, avoiding fake runtimes or hype claims. |
 | **3:4 / 9:16 Talking-Head** | Keep the speaker as the visual anchor inside `framed-ip` or clean full-frame cuts. | Place transparent whiteboard ink directly on open wall/frame space (`old habit struck → arrow → circled answer`) rather than floating opaque cards over the speaker. |
 

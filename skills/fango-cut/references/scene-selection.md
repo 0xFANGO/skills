@@ -54,11 +54,22 @@ For visual references, Lemomo's Lemo-Opuscar gallery includes examples of [seque
 
 ## Long course focus
 
-For a long lesson with a recorded presenter, use these rules in place of the general webcam showcase and classic comparison defaults.
+Use these rules for long lessons. When a presenter is recorded, they take precedence over the general webcam showcase and classic comparison defaults.
 
 1. Separate the recorded inset from the lesson. Keep one synchronized presenter above both zoom and dimming, at a stable size, position and brightness, including during full-screen comparisons. Keep `keepPip` enabled when using the inset compositor. Follow any changes in the recorded camera bounds. Use a clean crop or the same unobstructed source diagram to prevent a duplicate face. Preserve live actions.
-2. Start with the whole diagram. On the spoken cue, keep the measured detail at original brightness and dim only its surroundings by 12–15%. A small zoom is optional. Prefer a plain soft edge without extra labels or brackets. Hold steady while explaining and restore the full view for comparisons. If the target conflicts with the inset, reframe the lesson or reduce the zoom.
-3. Recheck each entrance, hold and exit after final timing changes. Inspect the result at delivery size for clipped labels, arrows, table edges, exposed desktop, duplicate faces and a missing or darkened presenter. Check both sides of layout changes and verify lip sync and progress against the new speech timing. Revisit the same frames after corrections.
+2. Start wide to establish the layout. Test the smallest detail the viewer needs at delivery size. Choose a view for each passage on the edited speech clock.
+
+   | Viewer task | Framing |
+   | --- | --- |
+   | Compare paths, follow arrows, see a whole table | Keep the full relationship visible. Restore this view when the comparison resumes. |
+   | Locate a readable item among peers | Keep the scale. A soft 12–15% shade outside the measured target is enough. Leave the target at source brightness. |
+   | Read a command, argument, code branch or result, or follow a small control | **Magnify the live recording.** Dimming alone leaves the text the same size. Keep a nearby anchor such as the function name, input label or column header. |
+
+3. For each close view, record the spoken cue, source region, action, resulting state and return point. Measure the usable lesson area after reserving space for the presenter, captions and chapter rail. Fit the smallest rectangle containing the action and its context into that area, preserving aspect ratio. Compare a letter or button with its size in the overview. If it is still too small, split the input and result into two readable views. Skip the spotlight when framing already directs the eye.
+4. On a stable page, ease in once over about 0.4–0.5 seconds so the view settles by the action. Hold through the click, execution or selection and leave time to read the result. Preserve meaningful motion when cutting silent waits. Share one view across nearby steps and ignore idle cursor movement. Cut directly on window changes. Remeasure after scrolling, reflow or an expanding panel.
+5. Check the overview, moving frame, settled action, result and return after every timing change. Inspect the actual composite for clipped arguments, arrows, returned values, duplicate content during a move, desktop edges and missing caption backing on bright screens. Recheck the same frames after corrections. Verify presenter sync and progress against final speech.
+
+Example: establish the editor, enlarge a function and its arguments, then cut to the terminal when the window changes. Hold the command through execution, reframe the output if it scrolls, and return wide when comparing runs. A passing review can read the input and identify its corresponding output without pausing.
 
 ## Course captions
 
